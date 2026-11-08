@@ -111,3 +111,18 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 - **한 사람당 진행 중인 공유는 1개**: 새 공유를 시작하면 이전 링크는 끝나요.
 - **SOS**: 보호자가 없어도 기록과 신고 문안은 진행해요. 긴급 공유는 시간 만료 없이 상황 종료 때까지 가요.
 - **아직 정할 것**: 링크 유효시간·긴급 기록 보존 기간 (설계 단계 확정 사항), 테이블 구조를 바꿀 때 쓸 마이그레이션 도구(Alembic) 도입 여부, 서버를 올릴 클라우드
+
+## 7. 클라우드(Render)에 올리기
+
+설정은 프로젝트 최상위의 `render.yaml` 에 다 들어 있어서, Render 화면에서는 DB 주소 두 개만 붙여넣으면 돼요.
+
+1. render.com → GitHub로 가입 → 오른쪽 위 **New** → **Blueprint**
+2. 저장소 `andy040317/anshim-web` 연결 → `render.yaml` 을 읽어서 서비스 `anshim-api` 가 보임
+3. 값을 묻는 칸 두 개에 `backend/.env` 의 값을 그대로 붙여넣기: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`
+4. **Apply**(또는 Deploy Blueprint) → 빌드가 끝나면 `https://(서비스 주소).onrender.com/health` 에서 `{"ok":true}` 확인
+5. Vercel → 프로젝트 Settings → Environment Variables → `VITE_API_URL` = 4번 주소 (끝에 `/` 없이) → Deployments 에서 **Redeploy**
+6. 팀 사이트 → 구조·시연 도구 → API 기록에 **진짜 서버** 가 보이면 끝
+
+- 무료 서버는 15분 동안 요청이 없으면 잠들고, 다음 요청 때 깨어나는 데 1분쯤 걸려요. 발표 전에 `/health` 를 한 번 열어 깨워 두세요.
+- `main` 에 서버 코드가 합쳐지면 Render가 자동으로 다시 배포해요.
+- 프론트 주소가 바뀌면 Render 의 `CORS_ORIGINS` 값을 고쳐야 해요 (쉼표로 여러 개).
