@@ -1,0 +1,25 @@
+# Render 배포 설정 (Blueprint): 백엔드 서버(backend 폴더)를 Render 무료 서버에 올림
+# 사용법은 backend/README.md 의 "7. 클라우드(Render)에 올리기"
+# 비밀값(DB 주소)은 여기 적지 않고, Render 화면에서 처음 만들 때 직접 붙여넣음 (sync: false)
+services:
+  - type: web
+    name: anshim-api                 # 주소가 https://anshim-api.onrender.com 처럼 만들어짐 (이미 쓰는 이름이면 뒤에 글자가 붙음)
+    runtime: python
+    rootDir: backend                 # 서버 코드가 있는 폴더
+    region: singapore                # 한국에서 가까운 곳 (Neon DB도 싱가포르)
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health         # Render가 서버·DB 상태를 확인하는 주소
+    autoDeployTrigger: commit        # main 에 합쳐지면 자동으로 다시 배포
+    envVars:
+      - key: PYTHON_VERSION          # 테스트한 3.13 계열로 고정 (Render 기본값은 더 최신 버전)
+        value: 3.13.5
+      - key: DATABASE_URL            # Neon 연결 묶음 주소: backend/.env 의 같은 이름 값을 붙여넣기
+        sync: false
+      - key: DATABASE_URL_UNPOOLED   # Neon 직접 연결 주소: backend/.env 의 같은 이름 값을 붙여넣기
+        sync: false
+      - key: JWT_SECRET              # 로그인 토큰 비밀키: Render가 임의 값을 만들어 줌
+        generateValue: true
+      - key: CORS_ORIGINS            # 이 서버를 불러도 되는 프론트 주소 (팀 사이트 + 내 PC)
+        value: https://anshim-web.vercel.app,http://localhost:5173
