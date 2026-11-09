@@ -4,7 +4,7 @@
 // - API 기록: 실제로 호출된 순서
 import { useApp } from '../AppContext';
 import { META, GROUPS, API_STATUS } from '../lib/meta';
-import { USE_SERVER, NIGHT_HOURS } from '../config';
+import { NIGHT_HOURS } from '../config';
 import { Switch } from './ui';
 import Icon from './Icon';
 
@@ -17,7 +17,6 @@ export default function Panel() {
       <div className="panel-head">
         <div className="panel-title">
           <b>North Star · 앱 구성 프로토타입</b>
-          <span>카카오맵 · 대구 공공데이터 · {USE_SERVER ? '진짜 서버' : '가짜 API'} · 시연 시각 {app.clockText}</span>
         </div>
         <button className="icon-btn panel-close" aria-label="패널 닫기" onClick={() => app.setPanelOpen(false)}><Icon name="close" /></button>
       </div>
@@ -157,9 +156,8 @@ function ApiLog() {
   if (!app.logs.length) return <p className="empty">아직 호출한 API가 없어요.</p>;
   return (
     <section className="psec">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        {/* 서버 주소(VITE_API_URL)가 있으면 진짜 서버, 없으면 브라우저 안의 가짜 API */}
-        <span className="sec-label">최근 호출 (최신이 위) · {USE_SERVER ? '진짜 서버' : '가짜 API'}</span>
+      {/* 기록 지우기 버튼만 오른쪽에 둠 (최신 기록이 위) */}
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn btn-ghost btn-sm" onClick={() => app.setLogs([])}>기록 지우기</button>
       </div>
       <div>
