@@ -93,7 +93,13 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .check input{width:20px;height:20px;margin:0;accent-color:var(--accent);flex-shrink:0}
 
 /* 인증 */
-.brand{display:flex;flex-direction:column;align-items:center;gap:10px;padding:32px 0 32px} /* align-items:center = 가운데 정렬 */
+.brand{display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 0 32px} /* align-items:center = 가운데 정렬 */
+/* keep-all: 단어 중간에서 줄이 바뀌지 않게, balance: 두 줄이 되면 길이를 비슷하게 나눔 (지원 안 하는 브라우저는 그냥 무시) */
+.brand-sub{font-size:13px;color:var(--text-2);text-align:center;word-break:keep-all;text-wrap:balance}
+/* 로그인 화면 세로 가운데: 부모를 세로 flex 로 만들고 안쪽 묶음의 위아래 여백을 auto 로
+   (justify-content:center 대신 margin:auto 를 쓰면 화면보다 내용이 길 때 위쪽이 잘리지 않음) */
+.login-scroll{display:flex;flex-direction:column}
+.login-body{margin:auto 0}
 .brand-mark{width:52px;height:52px;border-radius:16px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center}
 .brand-name{font-size:28px;font-weight:700;letter-spacing:-.5px}
 .consent-list{display:flex;flex-direction:column;gap:12px}

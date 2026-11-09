@@ -21,28 +21,32 @@ export default function LoginScreen() {
 
   return (
     <div className="screen">
-      <div className="scroll pad">
-        {/* 앱 이름만 가운데에 (방패 아이콘·설명 문구는 뺌) */}
-        <div className="brand">
-          <h1 className="brand-name">안심귀갓길</h1>
-        </div>
-        <form className="stack" onSubmit={submit} noValidate>
-          <Field id="login-id" label="아이디" value={id} onChange={setId} autoComplete="username" />
-          <PasswordField id="login-pw" label="비밀번호" value={pw} onChange={setPw} autoComplete="current-password" />
-          {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
-          <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
-          <SlowHint active={busy} />
-          {/* 두 줄을 div 로 묶어서 줄 사이가 너무 벌어지지 않게 함 */}
-          <div>
-            {/* 아이디·비밀번호 찾기 (뼈대만: FindAccountScreen) */}
-            <p className="center muted">
-              <button type="button" className="link-btn" onClick={() => app.openFind('id')}>아이디 찾기</button>
-              <span aria-hidden="true"> · </span>
-              <button type="button" className="link-btn" onClick={() => app.openFind('pw')}>비밀번호 찾기</button>
-            </p>
-            <p className="center muted">처음이신가요?<button type="button" className="link-btn" onClick={() => app.go('signup')}>회원가입</button></p>
+      {/* login-scroll + login-body: 내용 전체를 화면 세로 가운데에 둠 (화면이 작으면 위에서부터 스크롤) */}
+      <div className="scroll pad login-scroll">
+        <div className="login-body">
+          {/* 앱 이름 + 부제 (가운데 정렬) */}
+          <div className="brand">
+            <h1 className="brand-name">안심귀갓길</h1>
+            <p className="brand-sub">유동인구·범죄안전데이터 기반 도보 안심귀갓길 서비스</p>
           </div>
-        </form>
+          <form className="stack" onSubmit={submit} noValidate>
+            <Field id="login-id" label="아이디" value={id} onChange={setId} autoComplete="username" />
+            <PasswordField id="login-pw" label="비밀번호" value={pw} onChange={setPw} autoComplete="current-password" />
+            {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
+            <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
+            <SlowHint active={busy} />
+            {/* 두 줄을 div 로 묶어서 줄 사이가 너무 벌어지지 않게 함 */}
+            <div>
+              {/* 아이디·비밀번호 찾기 (뼈대만: FindAccountScreen) */}
+              <p className="center muted">
+                <button type="button" className="link-btn" onClick={() => app.openFind('id')}>아이디 찾기</button>
+                <span aria-hidden="true"> · </span>
+                <button type="button" className="link-btn" onClick={() => app.openFind('pw')}>비밀번호 찾기</button>
+              </p>
+              <p className="center muted">처음이신가요?<button type="button" className="link-btn" onClick={() => app.go('signup')}>회원가입</button></p>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );
