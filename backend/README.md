@@ -27,7 +27,7 @@ uvicorn app.main:app --reload     # 서버 켜기. --reload = 코드를 고치�
 **프론트와 연결하기**
 1. 프로젝트 최상위 폴더의 `.env` 에 한 줄 추가: `VITE_API_URL=http://localhost:8000`
 2. 프론트 터미널에서 `Ctrl + C` 로 끄고 `npm run dev` 다시 실행
-3. 화면 오른쪽 `구조·시연 도구 > API 기록` 에 **진짜 서버** 라고 나오면 연결된 거예요. 처음이면 회원가입부터 해 주세요.
+3. 회원가입 → 로그인한 뒤 **새로고침하고 같은 아이디로 다시 로그인**되면 연결된 거예요. (서버 없이 도는 가짜 API는 새로고침하면 가입 정보가 사라져요)
 
 **문제 해결**
 - `.venv\Scripts\activate` 에서 "스크립트를 실행할 수 없습니다" 오류 (Windows PowerShell): `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` 를 한 번 입력하고 `Y` 를 누른 뒤 다시 시도
@@ -121,7 +121,7 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 3. 값을 묻는 칸 두 개에 `backend/.env` 의 값을 그대로 붙여넣기: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`
 4. **Apply**(또는 Deploy Blueprint) → 빌드가 끝나면 `https://(서비스 주소).onrender.com/health` 에서 `{"ok":true}` 확인
 5. Vercel → 프로젝트 Settings → Environment Variables → `VITE_API_URL` = 4번 주소 (끝에 `/` 없이) → Deployments 에서 **Redeploy**
-6. 팀 사이트 → 구조·시연 도구 → API 기록에 **진짜 서버** 가 보이면 끝
+6. 팀 사이트에서 회원가입 → 새로고침 → 같은 아이디로 다시 로그인되면 끝
 
 - 무료 서버는 15분 동안 요청이 없으면 잠들고, 다음 요청 때 깨어나는 데 1분쯤 걸려요. 발표 전에 `/health` 를 한 번 열어 깨워 두세요.
 - `main` 에 서버 코드가 합쳐지면 Render가 자동으로 다시 배포해요.
