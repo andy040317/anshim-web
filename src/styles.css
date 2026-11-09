@@ -93,10 +93,9 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .check input{width:20px;height:20px;margin:0;accent-color:var(--accent);flex-shrink:0}
 
 /* 인증 */
-.brand{display:flex;flex-direction:column;gap:10px;padding:20px 0 28px}
+.brand{display:flex;flex-direction:column;align-items:center;gap:10px;padding:32px 0 32px} /* align-items:center = 가운데 정렬 */
 .brand-mark{width:52px;height:52px;border-radius:16px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center}
 .brand-name{font-size:28px;font-weight:700;letter-spacing:-.5px}
-.brand-sub{font-size:14px;color:var(--text-2);max-width:30ch}
 .consent-list{display:flex;flex-direction:column;gap:12px}
 .consent-item{display:flex;gap:12px;align-items:flex-start;font-size:14px}
 .consent-item .ic{width:36px;height:36px;border-radius:12px;background:var(--surface-2);color:var(--accent-text);display:flex;align-items:center;justify-content:center;flex-shrink:0}
