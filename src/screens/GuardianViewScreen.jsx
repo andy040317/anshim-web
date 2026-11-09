@@ -39,6 +39,7 @@ export default function GuardianViewScreen() {
       : s.status === 'expired' ? '공유 시간이 지나서 더 이상 위치를 볼 수 없어요.'
       : s.reason === 'arrived' ? name + '님이 목적지에 도착해서 공유가 끝났어요.'
       : s.reason === 'sos' ? '긴급 상황이 종료되어 공유가 끝났어요.'
+      : s.reason === 'consent' ? name + '님이 위치 동의를 철회해서 공유가 끝났어요.'
       : name + '님이 위치공유를 종료했어요.';
     return (
       <div className="screen">

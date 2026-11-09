@@ -11,14 +11,11 @@ export default function MyInfoScreen() {
   const denied = app.consent === false;
   const name = app.me ? app.me.name : '사용자';
 
+  // 서버 저장 + 철회 때 안내·공유 중단은 App.jsx 의 changeConsent 가 처리 (FR-07)
   const toggleConsent = () => {
     const next = denied; // 지금 거부 상태면 동의로, 아니면 철회로
-    app.call('PUT', '/users/me/consents', () => true, { note: '위치 동의: ' + (next ? '동의' : '철회') })
-      .then(() => {
-        app.setConsent(next);
-        if (!next && app.guide) { app.endGuide(); app.go('myinfo'); } // 권한을 끄면 추적 중단 (FR-07)
-        app.showToast(next ? '위치 사용에 동의했어요.' : '위치 동의를 철회했어요. 위치 추적을 멈췄어요.');
-      })
+    app.changeConsent(next)
+      .then(() => app.showToast(next ? '위치 사용에 동의했어요.' : '위치 동의를 철회했어요. 위치 추적과 공유를 멈췄어요.'))
       .catch(e => app.showToast(e.message));
   };
 

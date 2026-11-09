@@ -11,7 +11,7 @@ import KakaoMap from '../components/KakaoMap';
 import { fmtClock, fmtDist, fmtMin, distM, pathLength, projectOnPath } from '../lib/geo';
 import { shelterCandidates, FAC_NAME } from '../lib/facilities';
 import { rerouteFrom } from '../lib/router';
-import { SOS_CANCEL_SEC, COLORS, ARRIVE_M, OFF_ROUTE_M } from '../config';
+import { SOS_CANCEL_SEC, COLORS, ARRIVE_M, OFF_ROUTE_M, USE_SERVER } from '../config';
 
 const REFRESH_M = 100; // 처음 찾은 곳에서 100m 넘게 움직이면 대피 후보를 다시 찾음
 
@@ -84,7 +84,8 @@ export default function SosFlow() {
     setCands(list);
     if (!base) setViewKey(k => k + 1); // 처음 찾았을 때만 후보가 다 보이게 지도 맞춤
     setBase(pos);
-    app.pushLog('GET', '/facilities/shelters', 200, '가까운 대피 후보 ' + list.length + '곳');
+    // 대피 후보는 아직 브라우저에서 계산 → 진짜 서버 모드에서는 API 기록에 '브라우저 계산'으로 표시
+    app.pushLog('GET', '/facilities/shelters', 200, '가까운 대피 후보 ' + list.length + '곳', USE_SERVER);
   }, [phase, pos && pos.lat, pos && pos.lng, app.facVersion]);
 
   // 후보 고르기 → 도보 경로 받기

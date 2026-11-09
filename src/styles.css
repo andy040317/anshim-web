@@ -420,7 +420,29 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 /* ── 이 프로젝트에서 추가한 부분 ── */
 body{margin:0}
 .boot{flex-direction:column;text-align:center;padding:24px}
-.demo-hint{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 14px;border-radius:12px;border:1px dashed var(--line-2);font-size:13px;color:var(--text-2)}
+
+/* 비밀번호 칸 + 보기 버튼 (PasswordField): 버튼을 입력칸 오른쪽 안에 겹쳐 놓음 */
+.pw-wrap{position:relative;flex:1;min-width:0}
+.pw-wrap .input{padding-right:52px}
+.pw-toggle{position:absolute;top:2px;right:2px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:10px;color:var(--text-3);cursor:pointer}
+.pw-toggle:hover{color:var(--text)}
+.pw-toggle[aria-pressed="true"]{color:var(--accent-text)}
+
+/* 회원가입: 동의 줄 아래 약관 보기 버튼 (체크박스 글자와 줄을 맞춤: 체크박스 20px + 간격 10px - 버튼 안쪽 여백 4px) */
+.terms-links{display:flex;flex-wrap:wrap;column-gap:12px;padding-left:26px;font-size:13px}
+.terms-meta{font-size:12px;color:var(--text-3)}
+.terms-sec{display:flex;flex-direction:column;gap:4px;padding-top:12px;border-top:1px solid var(--line)}
+.terms-sec h3{font-size:14px;font-weight:600}
+.terms-sec p{font-size:13px;color:var(--text-2);white-space:pre-line} /* pre-line: 글 안의 줄바꿈(\n)을 그대로 보여 줌 */
+.terms-sec p.todo{color:var(--text-3)}
+
+/* 서버가 잠들어 있을 때 보여 주는 안내 (로그인·가입이 오래 걸릴 때) */
+.slow-hint{font-size:12.5px;color:var(--text-2);text-align:center}
+
+/* 구조 패널: API 상태 표시 + API 기록의 '브라우저에서 계산' 표시 */
+.api-st{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-family:var(--font-ui);font-size:10.5px;font-weight:600;vertical-align:1px;white-space:nowrap}
+.api-st.ok{background:var(--good-soft);color:var(--good)}
+.api-st.next{background:var(--amber-soft);color:var(--amber-text)}
 
 /* 카카오맵: z-index:0 으로 지도 내부 요소가 우리 카드 위로 올라오지 않게 가둠 */
 .kmap{position:absolute;inset:0;z-index:0}

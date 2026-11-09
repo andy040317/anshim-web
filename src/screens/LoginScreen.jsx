@@ -1,7 +1,7 @@
 // 로그인 화면 (UC-01 / FR-01)
 import { useState } from 'react';
 import { useApp } from '../AppContext';
-import { Field } from '../components/ui';
+import { Field, PasswordField, SlowHint } from '../components/ui';
 import Icon from '../components/Icon';
 
 export default function LoginScreen() {
@@ -29,13 +29,10 @@ export default function LoginScreen() {
         </div>
         <form className="stack" onSubmit={submit} noValidate>
           <Field id="login-id" label="아이디" value={id} onChange={setId} autoComplete="username" />
-          <Field id="login-pw" label="비밀번호" type="password" value={pw} onChange={setPw} autoComplete="current-password" />
+          <PasswordField id="login-pw" label="비밀번호" value={pw} onChange={setPw} autoComplete="current-password" />
           {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
           <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
-          <div className="demo-hint">
-            <span>시연용 계정 <b className="mono">demo</b> / <b className="mono">safe1234</b></span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setId('demo'); setPw('safe1234'); setErr(''); }}>채우기</button>
-          </div>
+          <SlowHint active={busy} />
           <p className="center muted">처음이신가요?<button type="button" className="link-btn" onClick={() => app.go('signup')}>회원가입</button></p>
         </form>
       </div>
