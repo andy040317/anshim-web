@@ -33,6 +33,13 @@ export const CRIME_RISK_GAP = 1;
 export const DARK_RUN_MAX_M = 500;
 export const DARK_FAC_M = 50;
 
+// 안내 중 화면 (GuideScreen, src/lib/guideInfo.js)
+// 앞쪽 도움 장소: 편의점은 영업시간 자료가 없어서, 대부분 24시간 문을 여는 큰 브랜드만 안내
+export const HELP_STORE_BRANDS = ['CU', 'GS25', '세븐일레븐', '이마트24'];
+// 어두운 길 미리 알림 (위 '어두운 길'과 같은 기준): 이만큼 앞에서 알려 주고, 이보다 짧은 어두운 길은 알리지 않음 (임시값)
+export const DARK_ALERT_AHEAD_M = 150;
+export const DARK_ALERT_MIN_M = 60;
+
 // 위험도 반영 길 찾기 (src/lib/safepath.js, 데이터: public/data/graph/)
 export const GRAPH_DIR = '/data/graph';
 export const SAFE_DARK_MULT = 4;     // 어두운 시간에 어두운 길은 실제 길이의 4배로 쳐서 피하게 함 (임시값)

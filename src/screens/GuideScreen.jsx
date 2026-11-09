@@ -2,32 +2,35 @@
 // 위치는 두 가지 방식 (App.jsx)
 //   실제 위치(gps): 폰의 실시간 위치(watchPosition)를 경로 위에 맞춰서 진행
 //   시연 자동 이동(sim): 위치가 경로를 따라 자동으로 움직임 (PC 발표용)
-import { useMemo, useState } from 'react';
+// 지도 아래 안내 (src/lib/guideInfo.js)
+//   - 앞쪽 도움 장소 한 줄: 비상벨·편의점·지구대/파출소·119 중 경로를 따라 가장 가까운 곳. 누르면 종류별 목록(+CCTV)과 지도 번호 표시
+//   - 어두운 길 미리 알림: 어두운 시간(18~06시)에 보안등·CCTV·비상벨 없는 골목이 DARK_ALERT_AHEAD_M 앞에 있으면 알림
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../AppContext';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { TopBar } from '../components/ui';
-import { pointAlong, distM, distToPathM, fmtDist, fmtMin, fmtClock } from '../lib/geo';
+import { pointAlong, fmtDist, fmtMin, fmtClock } from '../lib/geo';
 import { nextManeuver } from '../lib/router';
-import { nearby } from '../lib/facilities';
-import { COLORS, SOS_CANCEL_SEC, WALK_MPS } from '../config';
-
-// 앞으로 갈 경로 근처의 가장 가까운 CCTV·비상벨
-function nextFacility(ahead, pos) {
-  let best = null;
-  ['cctv', 'bell'].forEach(type => nearby(type, pos, 200).forEach(f => {
-    const d = distM(pos, f);
-    if (d < 15 || distToPathM(f, ahead) > 25) return;
-    if (!best || d < best.d) best = { type, d };
-  }));
-  return best;
-}
+import { placesAlong, aheadList, darkRunsAlong } from '../lib/guideInfo';
+import { COLORS, SOS_CANCEL_SEC, WALK_MPS, DARK_ALERT_AHEAD_M } from '../config';
 
 export default function GuideScreen() {
   const app = useApp();
   const g = app.guide;
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false); // 앞쪽 시설 목록 펼침
   const view = useMemo(() => (g ? { type: 'fit', pts: g.route.pts.filter((_, i) => i % 3 === 0).concat([g.route.pts[g.route.pts.length - 1]]), pad: { top: 240, bottom: 250, left: 40, right: 40 }, key: 'guide-' + g.key } : null), [g && g.key]);
+  // 경로를 따라 지나는 시설: 경로가 바뀔 때(재탐색 포함)와 시설 데이터를 다 불러왔을 때만 다시 계산
+  const places = useMemo(() => (g ? placesAlong(g.route.pts) : []), [g && g.key, app.facVersion]);
+  // 어두운 길 구간: 위험도 파일을 읽어야 해서 비동기로 계산 (경로가 바뀔 때마다, 그때의 앱 시각 기준)
+  const [dark, setDark] = useState({ key: null, runs: [] });
+  useEffect(() => {
+    if (!g) return;
+    let alive = true; // 계산 중에 경로가 바뀌면 이전 결과는 버림
+    darkRunsAlong(g.route.pts, new Date(app.clock()).getHours()).then(runs => { if (alive) setDark({ key: g.key, runs }); });
+    return () => { alive = false; };
+  }, [g && g.key]);
 
   if (!g) return (
     <div className="screen">
@@ -42,16 +45,20 @@ export default function GuideScreen() {
   const pos = g.deviated ? g.devPos : onRoute;
   const remain = Math.max(0, g.total - g.d);
   const turn = nextManeuver(g.route, g.d, g.total);
-  const passed = [...pts.slice(0, p.seg + 1), onRoute];
+  // 남은 길만 그림 (지나온 길은 지움: 갈 방향이 한눈에 보이게)
   const ahead = [onRoute, ...pts.slice(p.seg + 1)];
-  const routes = [
-    { pts: passed, color: COLORS.passed, width: 6, opacity: 0.8 },
-    { pts: ahead, color: COLORS.safe, width: 6 },
-  ];
+  const routes = [{ pts: ahead, color: COLORS.safe, width: 6 }];
   if (g.deviated) routes.push({ pts: [pos, onRoute], color: COLORS.deviate, dotted: true, width: 5 });
   const s = app.share && app.share.status === 'active' ? app.share : null;
   const names = s ? app.guardians.filter(x => s.guardianIds.includes(x.id)).map(x => x.name).join(', ') : '';
-  const fac = g.deviated ? null : nextFacility(ahead, pos);
+  // 경로를 벗어나 있으면 '앞쪽' 정보가 맞지 않으니 숨김
+  const list = g.deviated ? [] : aheadList(places, g.d); // [0] = 한 줄로 보여 줄 곳
+  const top = list[0];
+  const runs = !g.deviated && dark.key === g.key ? dark.runs : [];
+  const darkNow = runs.find(r => r.from <= g.d && g.d < r.to);                                       // 지나는 중
+  const darkNext = !darkNow && runs.find(r => r.from > g.d && r.from - g.d <= DARK_ALERT_AHEAD_M);   // 곧 들어감
+  // 목록을 펼치면 지도에 같은 번호로 위치 표시
+  const marks = open ? list.map((x, i) => ({ lat: x.lat, lng: x.lng, label: String(i + 1), kind: x.type, title: x.label })) : undefined;
   const doReroute = () => { setBusy(true); app.reroute().catch(e => app.showToast(e.message)).finally(() => setBusy(false)); };
   const turnText = turn.kind === 'arrive' ? fmtDist(turn.meters) + ' 앞 목적지' : fmtDist(turn.meters) + ' 앞 ' + turn.text;
   const turnIcon = g.deviated ? 'alert' : turn.kind === 'arrive' ? 'flag' : turn.kind;
@@ -66,7 +73,7 @@ export default function GuideScreen() {
   return (
     <div className="screen">
       <div className="map-area">
-        <KakaoMap view={view} routes={routes} user={pos} userStale={userStale} dest={g.dest}
+        <KakaoMap view={view} routes={routes} user={pos} userStale={userStale} dest={g.dest} marks={marks}
           layers={{ cctv: true, bell: true }} facVersion={app.facVersion} follow mapType={app.mapType} label="안내 중인 경로 지도" />
         <div className="float-top">
           <section className="turn-card card" aria-live="polite">
@@ -123,7 +130,38 @@ export default function GuideScreen() {
           )}
         </div>
         <div className="map-bottom">
-          {fac && <span className="next-fac" style={{ marginLeft: 'var(--gl)' }}><span className={'ldot mk-bg-' + fac.type} />다음 {fac.type === 'cctv' ? 'CCTV' : '비상벨'} 약 {fmtDist(fac.d)}</span>}
+          {/* 화면 낭독기용: 거리 숫자가 바뀔 때마다 읽지 않도록, 어두운 길에 들어가고 나올 때만 바뀌는 문장 */}
+          <span className="sr-only" aria-live="polite">{darkNow ? '어두운 길을 지나는 중이에요' : darkNext ? '앞에 어두운 길이 있어요' : ''}</span>
+          {(top || darkNow || darkNext) && (
+            <div className="guide-chips">
+              {/* 순서: 어두운 길 알림 → (펼친 목록) → 도움 장소 버튼. 목록이 자기 버튼 바로 위에 붙게 */}
+              {(darkNow || darkNext) && (
+                <span className="next-fac dark-alert">
+                  <Icon name="moon" size={13} />
+                  {darkNow ? '어두운 길 지나는 중 · ' + fmtDist(darkNow.to - g.d) + ' 남음'
+                    : fmtDist(darkNext.from - g.d) + ' 앞 어두운 길 (약 ' + fmtDist(darkNext.to - darkNext.from) + ')'}
+                </span>
+              )}
+              {open && top && (
+                <ul id="ahead-list" className="ahead-list" aria-label="앞으로 지나갈 안전시설">
+                  {list.map((x, i) => (
+                    <li key={x.type}>
+                      <span className={'ahead-num mk-bg-' + x.type}>{i + 1}</span>
+                      <span className="grow"><b>{x.label}</b>{x.name && <small>{x.name}</small>}</span>
+                      <span className="ahead-d">{fmtDist(x.left)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {top && (
+                <button type="button" className="next-fac" aria-expanded={open ? 'true' : 'false'} aria-controls="ahead-list"
+                  aria-label={'앞쪽 ' + top.label + ' 약 ' + fmtDist(top.left) + '. 누르면 앞으로 지나갈 시설 목록'} onClick={() => setOpen(o => !o)}>
+                  <span className={'ldot mk-bg-' + top.type} />{top.label} 약 {fmtDist(top.left)}
+                  <Icon name={open ? 'chevron-down' : 'chevron-up'} size={14} />
+                </button>
+              )}
+            </div>
+          )}
           <section className="guide-bottom" aria-label="위치공유와 긴급 버튼">
             {s ? (
               <div className="share-row">
