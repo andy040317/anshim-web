@@ -4,7 +4,13 @@
 // - API 기록: 실제로 호출된 순서
 import { useApp } from '../AppContext';
 import { META, GROUPS, API_STATUS } from '../lib/meta';
-import { NIGHT_HOURS } from '../config';
+import { timeInfo } from '../lib/risk';
+
+// 시간대 이름: 메인 화면·경로 비교 화면과 같은 기준(timeInfo) — 심야 22~03시, 야간 18~21시·04~06시, 주간 07~17시
+const hourBand = h => {
+  const t = timeInfo(h);
+  return t.night ? '심야' : t.dark ? '야간' : '주간';
+};
 import { Switch } from './ui';
 import Icon from './Icon';
 
@@ -97,7 +103,7 @@ function DemoTools() {
           onChange={e => app.setDemoHour(e.target.value === 'real' ? null : Number(e.target.value))}>
           <option value="real">실제 시각</option>
           {Array.from({ length: 24 }, (_, h) => (
-            <option key={h} value={h}>{h}시{NIGHT_HOURS.includes(h) ? ' · 심야' : ''}</option>
+            <option key={h} value={h}>{h}시 · {hourBand(h)}</option>
           ))}
         </select>
         <p className="panel-hint">경로를 다시 검색하면 위험도 계산에 반영돼요.</p>
