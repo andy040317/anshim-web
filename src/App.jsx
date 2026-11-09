@@ -46,7 +46,7 @@ function baseTime(night) {
 }
 
 export default function App({ onReset }) {
-  const [users, setUsers] = useState([{ id: 'demo', pw: 'safe1234', name: '김안심' }]);
+  const [users, setUsers] = useState([]);             // 가짜 API 모드에서 가입한 사용자 (새로고침하면 사라짐)
   const [me, setMe] = useState(null);                 // 로그인한 사용자
   const [screen, setScreen] = useState('login');      // 지금 화면
   const [prefillId, setPrefillId] = useState('');
@@ -90,24 +90,27 @@ export default function App({ onReset }) {
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
   const showToast = msg => setToast({ msg, key: Date.now() });
-  const pushLog = useCallback((method, path, status, note) => {
-    setLogs(l => [{ id: Date.now() + Math.random(), at: fmtClock(clock(), true), method, path, status, ok: status === 200 || status === 201, note }, ...l].slice(0, 100));
+  // local: 서버를 부르지 않고 브라우저에서 계산한 것 (API 기록에 '브라우저 계산'으로 표시)
+  const pushLog = useCallback((method, path, status, note, local = false) => {
+    setLogs(l => [{ id: Date.now() + Math.random(), at: fmtClock(clock(), true), method, path, status, ok: status === 200 || status === 201, note, local }, ...l].slice(0, 100));
   }, [clock]);
 
   // 가짜 백엔드 API 호출: 기록을 남기고, 시연 도구의 "통신 오류"를 켜면 실패
+  // 진짜 서버 모드에서도 아직 서버로 옮기지 않은 것(경로 계산 등)은 이걸 써서 → '브라우저 계산'으로 기록
   const call = useCallback((method, path, run, opts = {}) => new Promise((resolve, reject) => {
+    const local = USE_SERVER && method !== 'EXT'; // EXT(카카오 등 외부 서비스)는 원래 브라우저가 부르는 것
     setTimeout(async () => {
       if (demoRef.current.commError) {
-        pushLog(method, path, '연결 실패', opts.note);
+        pushLog(method, path, '연결 실패', opts.note, local);
         reject({ code: 'NETWORK', message: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.' });
         return;
       }
       try {
         const r = run ? await run() : null;
-        pushLog(method, path, opts.status || 200, opts.note);
+        pushLog(method, path, opts.status || 200, opts.note, local);
         resolve(r);
       } catch (e) {
-        pushLog(method, path, e.status || 'ERR', e.message);
+        pushLog(method, path, e.status || 'ERR', e.message, local);
         reject(e);
       }
     }, opts.delay ?? 300);
@@ -130,8 +133,9 @@ export default function App({ onReset }) {
   // ── 시작할 때: 시설 데이터 + 카카오맵 불러오기 ──
   useEffect(() => {
     loadFacilities()
-      .then(s => { setFacVersion(v => v + 1); pushLog('GET', '/facilities', 200, 'CCTV ' + s.cctv.length + '곳 · 비상벨 ' + s.bell.length + '곳 · 119 ' + s.fire.length + '곳'); })
-      .catch(e => { pushLog('GET', '/facilities', 'ERR', e.message); showToast('안전시설 데이터를 불러오지 못했어요.'); });
+      // 시설 데이터는 아직 서버가 아니라 public/data 파일에서 읽음 → 진짜 서버 모드에서는 '브라우저 계산'으로 기록
+      .then(s => { setFacVersion(v => v + 1); pushLog('GET', '/facilities', 200, 'CCTV ' + s.cctv.length + '곳 · 비상벨 ' + s.bell.length + '곳 · 119 ' + s.fire.length + '곳', USE_SERVER); })
+      .catch(e => { pushLog('GET', '/facilities', 'ERR', e.message, USE_SERVER); showToast('안전시설 데이터를 불러오지 못했어요.'); });
     loadKakaoMap()
       .then(() => setKakaoState({ status: 'ready', error: '' }))
       .catch(e => setKakaoState({ status: 'error', error: e.message }));
@@ -188,7 +192,7 @@ export default function App({ onReset }) {
     if (USE_SERVER) {
       return srv('POST', '/auth/login', { id, pw }).then(async r => {
         tokenRef.current = r.token;
-        setGuardians(await srv('GET', '/guardians', undefined, { note: '내 보호자 목록' }));
+        await loadGuardians();
         setConsent(r.user.locationConsent); // 서버에 저장된 위치 동의 (처음이면 null → 동의 화면)
         done(r.user, r.user.locationConsent);
       });
@@ -209,12 +213,24 @@ export default function App({ onReset }) {
       setUsers(us => [...us, data]);
       return true;
     }, { status: 201 })).then(() => { setPrefillId(data.id); setScreen('login'); showToast('가입했어요. 로그인해 주세요.'); });
-  const decideConsent = ok => {
-    const note = '위치 동의: ' + (ok ? '동의' : '거부');
+  // 위치 동의 바꾸기: 동의 화면·내 정보·경로 비교의 '권한 허용'·시연 도구가 모두 이 함수 하나를 씀
+  // 진짜 서버면 서버에 저장 (저장 안 된 동의로는 서버가 위치공유를 막음)
+  // 동의를 거두면 안내와 위치공유를 멈춤 (FR-07, SR-01)
+  const changeConsent = ok => {
+    const note = '위치 동의: ' + (ok ? '동의' : consent === true ? '철회' : '거부');
     return (USE_SERVER ? srv('PUT', '/users/me/consents', { location: ok }, { note }) : call('PUT', '/users/me/consents', () => true, { note }))
-      .then(() => { setConsent(ok); setScreen('main'); if (!ok) showToast('지도를 누르거나 검색해서 출발지를 정해 주세요.'); })
-      .catch(e => { showToast(e.message); throw e; });
+      .then(() => {
+        setConsent(ok);
+        if (ok) return;
+        // 서버는 동의를 거두면 진행 중인 공유를 스스로 끝냄 → 화면에서도 끝난 상태로만 바꿈 (종료 요청을 또 보내지 않음)
+        setShare(s => (s && s.status === 'active' ? { ...s, status: 'ended', reason: 'consent' } : s));
+        if (guide) { setGuide(null); setSheet(null); if (screen === 'guide') setScreen('main'); }
+      });
   };
+  // 로그인 직후 동의 화면에서 고를 때
+  const decideConsent = ok => changeConsent(ok)
+    .then(() => { setScreen('main'); if (!ok) showToast('지도를 누르거나 검색해서 출발지를 정해 주세요.'); })
+    .catch(e => { showToast(e.message); throw e; });
   const logout = () => {
     if (share && share.status === 'active') endShare('user'); // 로그아웃하면 진행 중인 공유도 끝냄
     (USE_SERVER ? srv('POST', '/auth/logout') : call('POST', '/auth/logout', () => true)).catch(() => {});
@@ -263,7 +279,8 @@ export default function App({ onReset }) {
     setGpsInfo({ lastFixAt: null, acc: null, error: '' });
     setGuide({ key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine }, total: pathLength(r.pts), d: 0, deviated: false, devPos: null, arrived: false, routeName: r.name, dest: trip.dest, mode: resolveMode(demo.guideMode) });
     setScreen('guide');
-    if (withShare && guardians.length) createShare(guardians.map(g => g.id), 'normal').catch(() => {});
+    // 공유가 실패해도 안내는 계속하되, 실패했다는 건 알려 줌 (예: 서버에 위치 동의가 저장되지 않은 경우)
+    if (withShare && guardians.length) createShare(guardians.map(g => g.id), 'normal').catch(e => showToast('위치공유를 시작하지 못했어요. ' + e.message));
   };
   const endGuide = () => {
     if (share && share.status === 'active' && share.type === 'normal') endShare('user');
@@ -343,6 +360,10 @@ export default function App({ onReset }) {
   }, [arrived]);
 
   /* ── 보호자·위치공유 ── */
+  // 내 보호자 목록 받기 (로그인할 때, 보호자 화면을 열 때). 가짜 API 는 화면에 있는 목록이 곧 저장된 목록
+  const loadGuardians = () => (USE_SERVER
+    ? srv('GET', '/guardians', undefined, { note: '내 보호자 목록' }).then(list => { setGuardians(list); return list; })
+    : call('GET', '/guardians', () => guardians, { note: '내 보호자 목록' }));
   const addGuardian = g => (USE_SERVER
     ? srv('POST', '/guardians', { name: g.name, phone: g.phone }, { status: 201 }).then(n => { setGuardians(l => [...l, n]); return n; })
     : call('POST', '/guardians', () => { const n = { ...g, id: Date.now() }; setGuardians(l => [...l, n]); return n; }, { status: 201 }));
@@ -371,6 +392,8 @@ export default function App({ onReset }) {
     const req = USE_SERVER
       ? srv('POST', '/shares', shareBody(ids, type), { status: 201, note }).then(fromServerShare)
       : call('POST', '/shares', () => {
+        // 진짜 서버와 똑같이: 위치 동의를 안 했으면 일반 공유는 거절 (SOS 긴급 공유는 동의와 상관없이 진행)
+        if (type === 'normal' && consent !== true) fail(403, 'CONSENT_REQUIRED', '위치 수집에 동의해야 위치를 공유할 수 있어요. 내 정보에서 동의를 바꿀 수 있어요.');
         const t = clock();
         return { id: makeToken(6), token: makeToken(22), type, guardianIds: ids, startedAt: t, expiresAt: t + SHARE_EXPIRE_MIN * 60000, status: 'active', last: { pos: posRef.current, at: t } };
       }, { status: 201, note });
@@ -450,16 +473,21 @@ export default function App({ onReset }) {
   };
 
   /* ── 패널에서 화면으로 바로 이동 (시연용) ── */
+  // 시연 계정이 없으므로 로그인·위치 동의·보호자 등록을 건너뛰지 않음: 빠진 단계가 있으면 그 화면으로 보냄
   const jumpTo = key => {
     setPanelOpen(false); setSheet(null); setSos(null);
     if (key === 'login' || key === 'signup') { setViewAs('user'); setScreen(key); return; }
-    if (!me) setMe(users[0]);
+    if (!me) { setViewAs('user'); setScreen('login'); showToast('먼저 로그인해 주세요. 처음이면 회원가입부터 해요.'); return; }
     if (key === 'consent') { setViewAs('user'); setScreen('consent'); return; }
-    if (consent === null) setConsent(true);
+    if (consent === null) { setViewAs('user'); setScreen('consent'); showToast('위치 동의 여부를 먼저 정해 주세요.'); return; }
     const start = routeStart() || DEMO_LOCATION;
     if (key === 'guardianView') {
-      if (!shareActive) createShare(guardians.map(g => g.id), 'normal').catch(() => {});
-      setViewAs('guardian');
+      // 보호자 화면은 위치공유 링크가 있어야 볼 수 있음
+      if (shareActive) { setViewAs('guardian'); return; }
+      if (!guardians.length) { setViewAs('user'); setScreen('guardians'); showToast('보호자를 먼저 등록해 주세요.'); return; }
+      createShare(guardians.map(g => g.id), 'normal')
+        .then(() => setViewAs('guardian'))
+        .catch(e => showToast(e.message)); // 예: 위치 동의를 안 했으면 공유를 만들 수 없음
       return;
     }
     setViewAs('user');
@@ -478,7 +506,7 @@ export default function App({ onReset }) {
 
   const metaKey = viewAs === 'guardian' ? 'guardianView' : sos ? 'sos' : sheet === 'share' ? 'shareSheet' : sheet === 'pick' ? 'pickSheet' : screen;
   const ctx = {
-    users, me, screen, go: setScreen, prefillId, consent, setConsent, demo, setDemo, guardians, gpsInfo, setGuideMode,
+    users, me, screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, guardians, loadGuardians, gpsInfo, setGuideMode,
     myPos, locate, startPick, setStartPick, destPick, setDestPick, pickPoint, openPick, choosePlace, searchMode, setSearchMode, recent,
     trip, setTrip, guide, share, sos, setSos, sheet, setSheet, toast, showToast, logs, setLogs, viewAs, setViewAs, layers, setLayers, mapType, setMapType,
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion,

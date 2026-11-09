@@ -3,7 +3,7 @@
 // - 시연 도구: 오류 상황·이탈·보호자 시점 등을 직접 일으킴
 // - API 기록: 실제로 호출된 순서
 import { useApp } from '../AppContext';
-import { META, GROUPS } from '../lib/meta';
+import { META, GROUPS, API_STATUS } from '../lib/meta';
 import { USE_SERVER } from '../config';
 import { Switch } from './ui';
 import Icon from './Icon';
@@ -17,7 +17,7 @@ export default function Panel() {
       <div className="panel-head">
         <div className="panel-title">
           <b>North Star · 앱 구성 프로토타입</b>
-          <span>카카오맵 · 대구 공공데이터 · 시연 시각 {app.clockText}</span>
+          <span>카카오맵 · 대구 공공데이터 · {USE_SERVER ? '진짜 서버' : '가짜 API'} · 시연 시각 {app.clockText}</span>
         </div>
         <button className="icon-btn panel-close" aria-label="패널 닫기" onClick={() => app.setPanelOpen(false)}><Icon name="close" /></button>
       </div>
@@ -50,10 +50,10 @@ function Structure({ m }) {
           {m.parts.map(p => <span key={p} className="t-child">└ &lt;{p} /&gt;</span>)}
         </div>
         <div className="api-list" aria-label="이 화면이 호출하는 API">
-          {m.apis.map(([meth, path, desc]) => (
+          {m.apis.map(([meth, path, desc, st]) => (
             <div key={meth + path} className="api-row">
               <span className={'method m-' + meth}>{meth === 'EXT' ? '외부' : meth}</span>
-              <span className="api-path">{path}</span>
+              <span className="api-path">{path}{st && <span className={'api-st ' + st}>{API_STATUS[st]}</span>}</span>
               <span className="api-desc">{desc}</span>
             </div>
           ))}
@@ -73,7 +73,7 @@ function Structure({ m }) {
           </div>
         ))}
       </section>
-      <p className="panel-hint">API 경로는 프론트·백엔드가 맞춰 볼 수 있도록 제안한 이름이에요. 확정되면 src/lib/meta.js 에서 바꿔 주세요.</p>
+      <p className="panel-hint">API 경로는 backend 서버와 같아요 (backend/README.md 4장). 서버 연결: 진짜 서버가 처리 · 연결 예정: 아직 브라우저가 public/data 파일로 계산하거나 화면 연결 전이에요. 바뀌면 src/lib/meta.js 에서 고쳐 주세요.</p>
     </>
   );
 }
@@ -82,6 +82,10 @@ function DemoTools() {
   const app = useApp();
   const d = app.demo;
   const set = patch => app.setDemo(x => ({ ...x, ...patch }));
+  const setConsent = ok => {
+    if (app.consent === ok) return; // 이미 그 상태면 서버를 다시 부르지 않음
+    app.changeConsent(ok).then(() => app.showToast(ok ? '위치 사용에 동의했어요.' : '위치 동의를 거뒀어요. 안내·공유가 있었다면 멈췄어요.')).catch(e => app.showToast(e.message));
+  };
   const guiding = !!app.guide && !app.guide.arrived;
   const gpsMode = guiding && app.guide.mode === 'gps'; // 실제 위치로 안내 중
   const shareOn = !!app.share && app.share.status === 'active';
@@ -98,11 +102,12 @@ function DemoTools() {
       </section>
       <section className="psec">
         <span className="sec-label">위치</span>
+        {/* 내 정보 화면과 같은 함수(changeConsent)로 바꿈 → 진짜 서버에도 저장되고, 철회하면 안내·공유가 멈춤 */}
         <div className="seg" role="group" aria-label="위치 권한">
-          <button aria-pressed={app.consent !== false ? 'true' : 'false'} onClick={() => app.setConsent(true)}>위치 동의</button>
-          <button aria-pressed={app.consent === false ? 'true' : 'false'} onClick={() => app.setConsent(false)}>동의 안 함</button>
+          <button aria-pressed={app.consent === true ? 'true' : 'false'} disabled={!app.me} onClick={() => setConsent(true)}>위치 동의</button>
+          <button aria-pressed={app.consent === false ? 'true' : 'false'} disabled={!app.me} onClick={() => setConsent(false)}>동의 안 함</button>
         </div>
-        <p className="panel-hint">지금 내 위치: {posText}</p>
+        <p className="panel-hint">{app.me ? '' : '로그인하면 바꿀 수 있어요. · '}지금 내 위치: {posText}</p>
         <button className="btn btn-secondary btn-sm" disabled={app.consent === false} onClick={app.locate}><Icon name="locate" size={16} />현재 위치 다시 받기</button>
       </section>
       <section className="psec">
@@ -163,7 +168,9 @@ function ApiLog() {
           <div key={l.id} className="log-row">
             <span className="log-time">{l.at}</span>
             <span className={'method m-' + l.method}>{l.method === 'EXT' ? '외부' : l.method}</span>
-            <span className="api-path">{l.path} <b className={l.ok ? 'st-ok' : 'st-err'}>{l.status}</b></span>
+            <span className="api-path">{l.path} <b className={l.ok ? 'st-ok' : 'st-err'}>{l.status}</b>
+              {/* 진짜 서버 모드인데 아직 서버로 옮기지 않아 브라우저가 처리한 것 */}
+              {l.local && <span className="api-st next">브라우저 계산</span>}</span>
             {l.note && <span className="log-note">{l.note}</span>}
           </div>
         ))}

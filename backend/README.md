@@ -27,7 +27,7 @@ uvicorn app.main:app --reload     # 서버 켜기. --reload = 코드를 고치�
 **프론트와 연결하기**
 1. 프로젝트 최상위 폴더의 `.env` 에 한 줄 추가: `VITE_API_URL=http://localhost:8000`
 2. 프론트 터미널에서 `Ctrl + C` 로 끄고 `npm run dev` 다시 실행
-3. 화면 오른쪽 `구조·시연 도구 > API 기록` 에 **진짜 서버** 라고 나오면 연결된 거예요. 회원가입부터 새로 해야 해요 (시연 계정 demo 는 가짜 API 전용).
+3. 화면 오른쪽 `구조·시연 도구 > API 기록` 에 **진짜 서버** 라고 나오면 연결된 거예요. 처음이면 회원가입부터 해 주세요.
 
 **문제 해결**
 - `.venv\Scripts\activate` 에서 "스크립트를 실행할 수 없습니다" 오류 (Windows PowerShell): `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` 를 한 번 입력하고 `Y` 를 누른 뒤 다시 시도

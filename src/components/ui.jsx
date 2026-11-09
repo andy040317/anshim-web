@@ -1,6 +1,7 @@
 // 여러 화면에서 같이 쓰는 작은 부품들
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useApp } from '../AppContext';
+import { USE_SERVER } from '../config';
 import Icon from './Icon';
 
 // 이름표 + 입력칸 + 안내/오류 문구
@@ -17,6 +18,47 @@ export function Field({ id, label, type = 'text', value, onChange, placeholder, 
       {msg && <p id={id + '-msg'} className={'field-msg ' + (msgKind || '')}>{msg}</p>}
     </div>
   );
+}
+
+// 비밀번호 칸 + 눈 모양 버튼: 누르면 입력한 비밀번호를 글자로 보여 주고, 다시 누르면 가림
+export function PasswordField({ id, label, value, onChange, msg, msgKind, autoComplete }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="pw-wrap">
+        {/* 글자로 보일 때 폰이 첫 글자를 대문자로 바꾸거나 자동 수정하지 않게 끔 */}
+        <input id={id} className="input" type={show ? 'text' : 'password'} value={value} autoComplete={autoComplete}
+          autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          aria-invalid={msg && msgKind === 'err' ? 'true' : 'false'} aria-describedby={msg ? id + '-msg' : undefined}
+          onChange={e => onChange(e.target.value)} />
+        {/* aria-pressed: 화면 낭독기에 '켜짐/꺼짐' 상태를 알려 줌 */}
+        <button type="button" className="pw-toggle" aria-label={label + ' 보기'} aria-pressed={show ? 'true' : 'false'} aria-controls={id}
+          onClick={() => setShow(s => !s)}>
+          <Icon name={show ? 'eye-off' : 'eye'} size={20} />
+        </button>
+      </div>
+      {msg && <p id={id + '-msg'} className={'field-msg ' + (msgKind || '')}>{msg}</p>}
+    </div>
+  );
+}
+
+// active 가 ms(밀리초) 넘게 계속 true 면 true 를 돌려줌 (예: 서버 응답이 5초 넘게 없을 때)
+export function useSlow(active, ms = 5000) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) { setSlow(false); return; }
+    const t = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(t);
+  }, [active, ms]);
+  return slow;
+}
+
+// 무료 서버(Render)는 15분 쉬면 잠들어서 첫 요청이 1분쯤 걸림 → 오래 기다릴 때 이유를 알려 줌 (진짜 서버일 때만)
+export function SlowHint({ active }) {
+  const slow = useSlow(active);
+  if (!USE_SERVER || !slow) return null;
+  return <p className="slow-hint" role="status">서버를 깨우는 중이에요. 오래 쉬었다가 처음 접속하면 1분쯤 걸릴 수 있어요.</p>;
 }
 
 // 화면 위쪽 제목 줄

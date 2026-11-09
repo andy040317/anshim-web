@@ -125,8 +125,8 @@ export default function RouteCompareScreen() {
   const base = ready ? t.routes.find(r => r.id === 'fast') : null;
   const names = app.guardians.map(g => g.name).join(', ');
   const onStart = () => { if (app.consent === false) { setNeedPerm(true); return; } app.startGuide(withShare); };
-  const allowPerm = () => app.call('PUT', '/users/me/consents', () => true, { note: '위치 동의: 동의' })
-    .then(() => { app.setConsent(true); setNeedPerm(false); app.showToast('위치 권한을 허용했어요. 안내를 시작할 수 있어요.'); })
+  const allowPerm = () => app.changeConsent(true) // 서버에도 동의 저장 (App.jsx)
+    .then(() => { setNeedPerm(false); app.showToast('위치 권한을 허용했어요. 안내를 시작할 수 있어요.'); })
     .catch(e => app.showToast(e.message));
   const errTitle = { NETWORK: '서버에 연결하지 못했어요', OUT_OF_AREA: '서비스 지역 밖이에요', TOO_CLOSE: '이미 목적지 근처예요' }[t.error && t.error.code] || '경로를 만들지 못했어요';
 

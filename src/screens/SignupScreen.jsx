@@ -1,8 +1,9 @@
-// 회원가입 화면 (UC-01 / FR-01): 아이디 중복 확인, 비밀번호 규칙, 필수 동의
+// 회원가입 화면 (UC-01 / FR-01): 아이디 중복 확인, 비밀번호 규칙(보기 버튼), 필수 동의(약관 보기)
 import { useState } from 'react';
 import { useApp } from '../AppContext';
-import { Field, TopBar } from '../components/ui';
+import { Field, PasswordField, SlowHint, TopBar } from '../components/ui';
 import Icon from '../components/Icon';
+import TermsSheet from './TermsSheet';
 
 export default function SignupScreen() {
   const app = useApp();
@@ -11,6 +12,7 @@ export default function SignupScreen() {
   const [errs, setErrs] = useState({});
   const [formErr, setFormErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [terms, setTerms] = useState(null); // 열어 본 약관: 'service' | 'privacy' | null(닫힘)
 
   // 아이디를 고치면 중복 확인을 다시 해야 함
   const set = (k, v) => { setF(p => ({ ...p, [k]: v })); if (k === 'id') setIdState(null); };
@@ -40,7 +42,7 @@ export default function SignupScreen() {
   };
 
   const idMsg = errs.id || (idState === 'checking' ? '확인하는 중…' : idState === 'ok' ? '사용할 수 있는 아이디예요.'
-    : idState === 'taken' ? '이미 사용 중인 아이디예요. (시연: demo, admin)' : '영문 소문자·숫자 4~12자');
+    : idState === 'taken' ? '이미 사용 중인 아이디예요.' : '영문 소문자·숫자 4~12자');
   const idKind = errs.id || idState === 'taken' ? 'err' : idState === 'ok' ? 'ok' : '';
 
   return (
@@ -51,18 +53,27 @@ export default function SignupScreen() {
           <Field id="su-name" label="이름" value={f.name} onChange={v => set('name', v)} autoComplete="name" msg={errs.name} msgKind="err" />
           <Field id="su-id" label="아이디" value={f.id} onChange={v => set('id', v.toLowerCase())} autoComplete="username" msg={idMsg} msgKind={idKind}
             right={<button type="button" className="btn btn-secondary btn-sm" onClick={checkId} disabled={!f.id || idState === 'checking'}>중복 확인</button>} />
-          <Field id="su-pw" label="비밀번호" type="password" value={f.pw} onChange={v => set('pw', v)} autoComplete="new-password"
+          <PasswordField id="su-pw" label="비밀번호" value={f.pw} onChange={v => set('pw', v)} autoComplete="new-password"
             msg={errs.pw || '8자 이상, 영문과 숫자 포함'} msgKind={errs.pw ? 'err' : ''} />
-          <Field id="su-pw2" label="비밀번호 확인" type="password" value={f.pw2} onChange={v => set('pw2', v)} autoComplete="new-password" msg={errs.pw2} msgKind="err" />
-          <label className="check" htmlFor="su-agree">
-            <input id="su-agree" type="checkbox" checked={f.agree} onChange={e => set('agree', e.target.checked)} />
-            <span>(필수) 서비스 이용약관과 개인정보 수집·이용에 동의해요.
-              {errs.agree && <span className="field-msg err" style={{ display: 'block' }}>{errs.agree}</span>}</span>
-          </label>
+          <PasswordField id="su-pw2" label="비밀번호 확인" value={f.pw2} onChange={v => set('pw2', v)} autoComplete="new-password" msg={errs.pw2} msgKind="err" />
+          <div>
+            <label className="check" htmlFor="su-agree">
+              <input id="su-agree" type="checkbox" checked={f.agree} onChange={e => set('agree', e.target.checked)} />
+              <span>(필수) 서비스 이용약관과 개인정보 수집·이용에 동의해요.
+                {errs.agree && <span className="field-msg err" style={{ display: 'block' }}>{errs.agree}</span>}</span>
+            </label>
+            {/* 약관 보기 버튼은 label 밖에 둠: 눌러도 체크박스가 바뀌지 않게 */}
+            <div className="terms-links">
+              <button type="button" className="link-btn" onClick={() => setTerms('service')}>서비스 이용약관 보기</button>
+              <button type="button" className="link-btn" onClick={() => setTerms('privacy')}>개인정보 수집·이용 보기</button>
+            </div>
+          </div>
           {formErr && <p className="form-error" role="alert"><Icon name="alert" size={16} />{formErr}</p>}
           <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? '가입하는 중…' : '가입하기'}</button>
+          <SlowHint active={busy || idState === 'checking'} />
         </form>
       </div>
+      {terms && <TermsSheet kind={terms} onClose={() => setTerms(null)} />}
     </div>
   );
 }

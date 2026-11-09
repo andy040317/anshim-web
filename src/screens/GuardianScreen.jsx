@@ -20,7 +20,8 @@ export default function GuardianScreen() {
   const [confirmDel, setConfirmDel] = useState(null);
   const [loadErr, setLoadErr] = useState(false);
 
-  useEffect(() => { app.call('GET', '/guardians', () => true, { note: '내 보호자 목록' }).catch(() => setLoadErr(true)); }, []);
+  // 화면을 열 때 보호자 목록을 새로 받음 (진짜 서버면 서버에서). 실패하면 마지막으로 받은 목록을 보여 줌
+  useEffect(() => { app.loadGuardians().catch(() => setLoadErr(true)); }, []);
 
   const openNew = () => { setForm({ name: '', phone: '', agree: false }); setErrs({}); };
   const openEdit = g => { setForm({ ...g, agree: true }); setErrs({}); };
