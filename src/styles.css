@@ -251,7 +251,6 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 /* 검색 */
 .search-top{display:flex;align-items:center;gap:4px;padding:8px var(--gr) 8px calc(var(--gl) - 8px);border-bottom:1px solid var(--line);flex-shrink:0}
 .search-top .input{height:44px}
-.depart{display:flex;flex-direction:column;gap:8px;padding:16px var(--gr) 4px var(--gl)}
 .list-head{font-size:12px;font-weight:600;color:var(--text-3);padding:16px var(--gr) 6px var(--gl)}
 .place{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px var(--gr) 8px var(--gl);background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:var(--text)}
 .place:hover{background:var(--surface)}

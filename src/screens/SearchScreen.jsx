@@ -4,8 +4,7 @@ import { useApp } from '../AppContext';
 import Icon from '../components/Icon';
 import { loadKakaoMap } from '../lib/loadKakaoMap';
 import { inDaegu } from '../lib/geo';
-import { DAEGU_BOUNDS, NIGHT_HOURS } from '../config';
-import { timeInfo } from '../lib/risk';
+import { DAEGU_BOUNDS } from '../config';
 
 // 카카오 키워드 검색 → [{ id, name, addr, lat, lng, cat }]
 function searchPlaces(word) {
@@ -31,10 +30,7 @@ export default function SearchScreen() {
   const app = useApp();
   const mode = app.searchMode; // 'dest' 또는 'start'
   const [q, setQ] = useState('');
-  // 출발 시각: 기본은 시연 시계의 지금 시각. 바꾸면 그 시각 위험도로 경로를 비교함
-  const nowHour = new Date(app.clock()).getHours();
-  const [hour, setHour] = useState(nowHour);
-  const info = timeInfo(hour);
+  // 출발 시각은 고르지 않음: 경로는 앱 시계의 지금 시각으로 계산 (시연 도구 > 시간대에서 바꿀 수 있음)
   const [res, setRes] = useState({ status: 'idle', list: [] });
 
   // 입력을 멈추고 0.3초 뒤 검색
@@ -54,7 +50,7 @@ export default function SearchScreen() {
   const pick = p => {
     if (mode === 'start') { app.setStartPick(p); app.go('main'); app.showToast('출발지를 정했어요.'); return; }
     if (!app.routeStart()) { app.setDestPick(p); app.go('main'); app.showToast('목적지를 정했어요. 출발지도 정해 주세요.'); return; }
-    app.requestRoutes(p, { hour });
+    app.requestRoutes(p);
   };
   const useMyPos = () => { app.setStartPick(null); app.go('main'); };
 
@@ -68,17 +64,6 @@ export default function SearchScreen() {
           placeholder={mode === 'start' ? '출발지 이름이나 주소 (대구)' : '목적지 이름이나 주소 (대구)'} />
       </div>
       <div className="scroll">
-        {mode === 'dest' && (
-          <div className="depart">
-            <label htmlFor="depart-hour" className="small muted">출발 시각</label>
-            <select id="depart-hour" className="input" value={hour} onChange={e => setHour(Number(e.target.value))}>
-              {Array.from({ length: 24 }, (_, h) => (
-                <option key={h} value={h}>{h}시{h === nowHour ? ' (지금)' : ''}{NIGHT_HOURS.includes(h) ? ' · 심야' : ''}</option>
-              ))}
-            </select>
-            <p className="small muted">{info.desc}</p>
-          </div>
-        )}
         {mode === 'start' && app.consent !== false && app.myPos && (
           <button className="place" onClick={useMyPos}>
             <span className="pic"><Icon name="locate" size={18} /></span>

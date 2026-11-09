@@ -7,6 +7,7 @@ import { TabBar, TimePill, DragSheet } from '../components/ui';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { DAEGU_CENTER } from '../config';
+import { timeInfo } from '../lib/risk';
 
 // 지도 레이어 버튼 (유흥주점은 지도에 표시하지 않음: 위험도 계산과 경로 카드 근거에만 사용)
 const LAYER_LABEL = { cctv: 'CCTV', bell: '비상벨', lamp: '보안등', police: '지구대·파출소', fire: '119안전센터', store: '편의점' };
@@ -27,9 +28,9 @@ export default function MainScreen() {
     else setView({ type: 'center', p: DAEGU_CENTER, level: 8, key: 'daegu' });
   }, [start && start.lat, start && start.lng, dest && dest.lat, dest && dest.lng]);
 
-  // 지금 지도에 켜 둔 시설 종류 수 (시트 윗줄에 표시)
   const layerKeys = Object.keys(LAYER_LABEL);
-  const layersOn = layerKeys.filter(k => app.layers[k]).length;
+  // 지금 시간대 (앱 시계 기준. 시연 도구 > 시간대에서 바꿀 수 있음)
+  const nowTime = timeInfo(new Date(app.clock()).getHours());
 
   // 검색창 모양: 출발이 '현재 위치'이고 목적지를 아직 안 골랐으면 한 줄, 아니면 출발·도착 두 줄
   // (위치 동의를 안 했으면 현재 위치가 없어서 출발 줄이 필요하므로 두 줄)
@@ -116,9 +117,10 @@ export default function MainScreen() {
             <div className="ms-peek">
               <div>
                 <h2>안전시설 표시</h2>
-                <small>{app.facVersion ? `${layerKeys.length}종 중 ${layersOn}종 표시 · 올려서 고르기` : '안전시설 데이터를 불러오는 중이에요…'}</small>
+                {!app.facVersion && <small>안전시설 데이터를 불러오는 중이에요…</small>}
               </div>
-              <TimePill night={app.demo.night} />
+              {/* 앱 시계의 지금 시각 기준: 심야 / 야간 / 주간 (경로 비교 화면과 같은 표시) */}
+              <TimePill night={nowTime.dark} text={nowTime.label} />
             </div>
           }>
           {/* 펼쳤을 때 보이는 내용: 시설 종류별 켜기/끄기 */}

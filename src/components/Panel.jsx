@@ -4,7 +4,7 @@
 // - API 기록: 실제로 호출된 순서
 import { useApp } from '../AppContext';
 import { META, GROUPS, API_STATUS } from '../lib/meta';
-import { USE_SERVER } from '../config';
+import { USE_SERVER, NIGHT_HOURS } from '../config';
 import { Switch } from './ui';
 import Icon from './Icon';
 
@@ -73,7 +73,6 @@ function Structure({ m }) {
           </div>
         ))}
       </section>
-      <p className="panel-hint">API 경로는 backend 서버와 같아요 (backend/README.md 4장). 서버 연결: 진짜 서버가 처리 · 연결 예정: 아직 브라우저가 public/data 파일로 계산하거나 화면 연결 전이에요. 바뀌면 src/lib/meta.js 에서 고쳐 주세요.</p>
     </>
   );
 }
@@ -93,11 +92,15 @@ function DemoTools() {
   return (
     <>
       <section className="psec">
-        <span className="sec-label">시간대</span>
-        <div className="seg" role="group" aria-label="시연 시간대">
-          <button aria-pressed={d.night ? 'true' : 'false'} onClick={() => set({ night: true })}>밤 10:40 · 심야</button>
-          <button aria-pressed={!d.night ? 'true' : 'false'} onClick={() => set({ night: false })}>오후 2:00 · 주간</button>
-        </div>
+        <label htmlFor="demo-hour" className="sec-label">시간대</label>
+        {/* 실제 시각(기본) 또는 0~23시. 고른 시각의 정각부터 앱 시계가 흐름 (App.jsx 의 setDemoHour) */}
+        <select id="demo-hour" className="input" value={d.hour === null ? 'real' : d.hour}
+          onChange={e => app.setDemoHour(e.target.value === 'real' ? null : Number(e.target.value))}>
+          <option value="real">실제 시각</option>
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={h}>{h}시{NIGHT_HOURS.includes(h) ? ' · 심야' : ''}</option>
+          ))}
+        </select>
         <p className="panel-hint">경로를 다시 검색하면 위험도 계산에 반영돼요.</p>
       </section>
       <section className="psec">
@@ -124,10 +127,6 @@ function DemoTools() {
             <button key={k} aria-pressed={d.guideMode === k ? 'true' : 'false'} onClick={() => app.setGuideMode(k)}>{t}</button>
           ))}
         </div>
-        <p className="panel-hint">
-          {guiding ? '지금 안내: ' + (gpsMode ? '실제 위치를 따라가는 중' : '경로를 따라 자동으로 이동하는 중') + ' · '
-            : ''}실제 위치는 폰(HTTPS 주소)에서 걸으면서 확인해요. PC에서는 크롬 개발자 도구의 Sensors로 위치를 바꿔 볼 수 있어요.
-        </p>
       </section>
       <section className="psec">
         <span className="sec-label">경로 안내{guiding ? '' : ' · 안내 중일 때 쓸 수 있어요'}</span>
