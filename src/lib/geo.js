@@ -95,7 +95,11 @@ export function inDaegu(p) {
 }
 
 // 화면 표시용
-export const fmtDist = m => (m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.max(10, Math.round(m / 10) * 10) + 'm');
+// 거리 글자: 10m 단위로 반올림, 1000m 이상은 km (995m 처럼 반올림하면 1000m 가 되는 값도 1.0km 로)
+export const fmtDist = m => {
+  const r = Math.round(m / 10) * 10;
+  return r >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.max(10, r) + 'm';
+};
 export const walkMin = m => Math.max(1, Math.round(m / WALK_MPS / 60));
 export const fmtMin = m => walkMin(m) + '분';
 const pad2 = n => String(n).padStart(2, '0');

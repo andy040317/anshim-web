@@ -309,6 +309,19 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .banner small{display:block;font-size:12px;color:var(--amber-text)}
 .btn-amber{background:var(--amber);color:var(--accent-ink)}
 .next-fac{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--surface);border:1px solid var(--line);font-size:12px;color:var(--text-2);align-self:flex-start;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+/* 안내 중: 지도 아래 안내 칩(앞쪽 도움 장소·어두운 길) + 펼친 목록 */
+.guide-chips{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:0 var(--gr) 0 var(--gl)}
+button.next-fac{height:36px;font:inherit;font-size:12px;cursor:pointer}
+.next-fac.dark-alert{background:var(--amber-soft);border-color:var(--amber);color:var(--amber-text)}
+.ahead-list{list-style:none;margin:0;padding:2px 12px;width:min(100%,300px);border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.ahead-list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ahead-list li:last-child{border-bottom:0}
+.ahead-list .grow{flex:1;min-width:0}
+.ahead-list b{display:block;font-size:13px;font-weight:600}
+.ahead-list small{display:block;font-size:11.5px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ahead-num{width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#FFFFFF;font:700 12px/1 var(--font-ui)}
+.ahead-num.mk-bg-bell{background:#B8860B} /* 노란색 위 흰 글자가 잘 보이게 조금 어둡게 (지도 번호와 같은 색) */
+.ahead-d{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .guide-bottom{background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:14px var(--gr) calc(16px + var(--sb)) var(--gl);display:flex;flex-direction:column;gap:12px}
 .share-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:14px;background:var(--surface-2);border:0;text-align:left;color:var(--text)}
 .share-ic{width:36px;height:36px;border-radius:18px;background:var(--accent-soft);color:var(--accent-text);display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -476,6 +489,7 @@ body{margin:0}
 .mark-pin{position:relative;display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin-bottom:8px;border-radius:50%;border:2px solid #FFFFFF;color:#FFFFFF;font:700 13px/1 var(--font-ui);box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:pointer}
 .mark-pin::after{content:"";position:absolute;bottom:-9px;left:50%;margin-left:-6px;border:6px solid transparent;border-top:8px solid #FFFFFF}
 .mark-pin.mk-store{background:#2BA57A} .mark-pin.mk-police{background:#4F5BD5} .mark-pin.mk-fire{background:#E0533D} .mark-pin.mk-bell{background:#B8860B}
+.mark-pin.mk-cctv{background:#2E8BF0}
 .mark-pin.sel{width:38px;height:38px;font-size:15px;box-shadow:0 0 0 4px rgba(255,255,255,.55),0 3px 10px rgba(0,0,0,.5)}
 
 /* 메인: 출발·도착 줄 */

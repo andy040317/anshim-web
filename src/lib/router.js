@@ -120,17 +120,25 @@ function passedFacilities(pts) {
   return { cameras: [...cctv].reduce((s, f) => s + f.n, 0), bell: bell.size };
 }
 
-// 어두운 길이 가장 길게 이어지는 길이(m)
-//   보안등 없는 골목급 길(또는 자료 없음)인데 CCTV·비상벨도 DARK_FAC_M 안에 없는 점이 연속되는 길이
-function longestDarkRun(samples, noLamp) {
-  if (!noLamp) return 0; // 밝은 시간
-  let best = 0, run = 0;
+// 어두운 길이 이어지는 구간들: [{ from, to }] (출발점부터 경로를 따라간 거리 m, 점 간격 20m)
+//   보안등 없는 골목급 길(또는 자료 없음)인데 CCTV·비상벨도 DARK_FAC_M 안에 없는 점이 연속되는 곳
+//   경로 비교 화면('어두운 길 최대 …')과 안내 중 화면('… 앞 어두운 길')이 같은 기준을 씀
+export function darkRuns(samples, noLamp) {
+  if (!noLamp) return []; // 밝은 시간
+  const runs = [];
+  let start = -1;
   samples.forEach((p, i) => {
     const isDark = noLamp[i] && !nearby('cctv', p, DARK_FAC_M).length && !nearby('bell', p, DARK_FAC_M).length;
-    run = isDark ? run + 1 : 0;
-    best = Math.max(best, run);
+    if (isDark && start < 0) start = i;
+    if (!isDark && start >= 0) { runs.push({ from: start * 20, to: i * 20 }); start = -1; }
   });
-  return best * 20; // 점 간격 20m
+  if (start >= 0) runs.push({ from: start * 20, to: samples.length * 20 });
+  return runs;
+}
+
+// 어두운 길이 가장 길게 이어지는 길이(m)
+function longestDarkRun(samples, noLamp) {
+  return darkRuns(samples, noLamp).reduce((m, r) => Math.max(m, r.to - r.from), 0);
 }
 
 // 경로 하나 평가: 길이 + 출발 시각 위험도 + 근거
