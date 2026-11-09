@@ -73,8 +73,9 @@ export default function GuideScreen() {
   return (
     <div className="screen">
       <div className="map-area">
+        {/* layers: 메인 화면 시트에서 켜 둔 시설 종류를 그대로 따라감 (기본 6종 전부) */}
         <KakaoMap view={view} routes={routes} user={pos} userStale={userStale} dest={g.dest} marks={marks}
-          layers={{ cctv: true, bell: true }} facVersion={app.facVersion} follow mapType={app.mapType} label="안내 중인 경로 지도" />
+          layers={app.layers} facVersion={app.facVersion} follow mapType={app.mapType} label="안내 중인 경로 지도" />
         <div className="float-top">
           <section className="turn-card card" aria-live="polite">
             <div className="turn-top">
