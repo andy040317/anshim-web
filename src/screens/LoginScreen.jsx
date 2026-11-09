@@ -22,10 +22,9 @@ export default function LoginScreen() {
   return (
     <div className="screen">
       <div className="scroll pad">
+        {/* 앱 이름만 가운데에 (방패 아이콘·설명 문구는 뺌) */}
         <div className="brand">
-          <div className="brand-mark"><Icon name="shield" size={28} /></div>
           <h1 className="brand-name">안심귀갓길</h1>
-          <p className="brand-sub">대구 공공데이터로 밤길 도보 경로를 비교해요.</p>
         </div>
         <form className="stack" onSubmit={submit} noValidate>
           <Field id="login-id" label="아이디" value={id} onChange={setId} autoComplete="username" />
