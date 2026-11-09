@@ -33,7 +33,16 @@ export default function LoginScreen() {
           {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
           <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
           <SlowHint active={busy} />
-          <p className="center muted">처음이신가요?<button type="button" className="link-btn" onClick={() => app.go('signup')}>회원가입</button></p>
+          {/* 두 줄을 div 로 묶어서 줄 사이가 너무 벌어지지 않게 함 */}
+          <div>
+            {/* 아이디·비밀번호 찾기 (뼈대만: FindAccountScreen) */}
+            <p className="center muted">
+              <button type="button" className="link-btn" onClick={() => app.openFind('id')}>아이디 찾기</button>
+              <span aria-hidden="true"> · </span>
+              <button type="button" className="link-btn" onClick={() => app.openFind('pw')}>비밀번호 찾기</button>
+            </p>
+            <p className="center muted">처음이신가요?<button type="button" className="link-btn" onClick={() => app.go('signup')}>회원가입</button></p>
+          </div>
         </form>
       </div>
     </div>

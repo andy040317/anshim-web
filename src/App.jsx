@@ -14,6 +14,7 @@ import { META } from './lib/meta';
 import Panel from './components/Panel';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
+import FindAccountScreen from './screens/FindAccountScreen';
 import ConsentScreen from './screens/ConsentScreen';
 import MainScreen from './screens/MainScreen';
 import PickSheet from './screens/PickSheet';
@@ -29,7 +30,7 @@ import MyInfoScreen from './screens/MyInfoScreen';
 
 // 화면 이름 → 컴포넌트
 const SCREENS = {
-  login: LoginScreen, signup: SignupScreen, consent: ConsentScreen, main: MainScreen, search: SearchScreen,
+  login: LoginScreen, signup: SignupScreen, findAccount: FindAccountScreen, consent: ConsentScreen, main: MainScreen, search: SearchScreen,
   routes: RouteCompareScreen, guide: GuideScreen, guardians: GuardianScreen, myinfo: MyInfoScreen,
 };
 // 하단 시트 이름 → 컴포넌트
@@ -38,10 +39,10 @@ const SHEETS = { pick: PickSheet, share: ShareSheet, arrived: ArrivedSheet };
 // 시연용 목적지 (패널에서 화면으로 바로 이동할 때 사용)
 const DEMO_DEST = { lat: 35.8662, lng: 128.6052, name: '시연 목적지 (중구 삼덕동)', addr: '대구 중구 삼덕동' };
 
-// 시연용 시계 기준: 오늘 22:40(심야) 또는 14:00(주간)
-function baseTime(night) {
+// 오늘 h시 정각의 시각(ms) — 시연 도구에서 시간대를 고를 때 사용
+function todayAt(h) {
   const d = new Date();
-  d.setHours(night ? 22 : 14, night ? 40 : 0, 0, 0);
+  d.setHours(h, 0, 0, 0);
   return d.getTime();
 }
 
@@ -50,14 +51,16 @@ export default function App({ onReset }) {
   const [me, setMe] = useState(null);                 // 로그인한 사용자
   const [screen, setScreen] = useState('login');      // 지금 화면
   const [prefillId, setPrefillId] = useState('');
+  const [findTab, setFindTab] = useState('id');      // 아이디·비밀번호 찾기 화면을 열 때 고를 탭: 'id' | 'pw'
   const [consent, setConsent] = useState(null);       // 위치 동의: true / false / null(아직)
   // guideMode: 안내 중 위치를 어디서 받을지
   //   'auto' = 실제 GPS 위치를 받는 중이면 실제 위치, 아니면(PC 시연 위치) 시연 자동 이동
   //   'gps'  = 항상 실제 위치 (폰으로 걸으며 테스트)   'sim' = 항상 자동 이동 (발표 시연)
-  const [demo, setDemo] = useState({ night: true, commError: false, routeFail: false, gpsLost: false, gpsLostAt: null, speed: 1, shareDelay: false, idStrip: false, guideMode: 'auto' });
+  // hour: 시연 도구에서 고른 시간대 (null = 실제 시각), clockOffset: 앱 시계 - 실제 시각 (ms)
+  const [demo, setDemo] = useState({ hour: null, clockOffset: 0, commError: false, routeFail: false, gpsLost: false, gpsLostAt: null, speed: 1, shareDelay: false, idStrip: false, guideMode: 'auto' });
   const [gpsInfo, setGpsInfo] = useState({ lastFixAt: null, acc: null, error: '' }); // 실시간 위치 수신 상태
-  // 보호자 목록: 서버 연결 때는 로그인 후 서버에서 받아옴, 가짜 API 때는 시연용 1명
-  const [guardians, setGuardians] = useState(USE_SERVER ? [] : [{ id: 1, name: '친구', phone: '010-1234-5678' }]);
+  // 보호자 목록: 서버 연결 때는 로그인 후 서버에서 받아옴, 가짜 API 때는 직접 등록 (처음엔 비어 있음)
+  const [guardians, setGuardians] = useState([]);
   const [myPos, setMyPos] = useState(null);           // 내 위치 { lat, lng, source: 'gps' | 'demo' }
   const [startPick, setStartPick] = useState(null);   // 직접 고른 출발지 (없으면 내 위치)
   const [destPick, setDestPick] = useState(null);     // 고른 목적지
@@ -81,12 +84,14 @@ export default function App({ onReset }) {
   const [kakaoState, setKakaoState] = useState({ status: 'loading', error: '' });
   const [facVersion, setFacVersion] = useState(0);    // 시설 데이터가 바뀔 때마다 +1
   const [, setTick] = useState(0);
-  const startRef = useRef(Date.now());
   const demoRef = useRef(demo);
   demoRef.current = demo;
 
   // ── 시계·토스트·기록 ──
-  const clock = useCallback(() => baseTime(demoRef.current.night) + (Date.now() - startRef.current), []);
+  // 앱 시계: 기본은 실제 시각. 시연 도구에서 시간대를 고르면 그 시각 정각부터 흐름 (예: 22시 → 22:00, 22:01 …)
+  // 경로 위험도 계산(출발 시각), 공유·SOS 시각 표시가 모두 이 시계를 씀
+  const clock = useCallback(() => Date.now() + demoRef.current.clockOffset, []);
+  const setDemoHour = h => setDemo(d => ({ ...d, hour: h, clockOffset: h === null ? 0 : todayAt(h) - Date.now() }));
   useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3000); return () => clearTimeout(t); }, [toast]);
   const showToast = msg => setToast({ msg, key: Date.now() });
@@ -176,7 +181,7 @@ export default function App({ onReset }) {
   posRef.current = currentPos;
   const routeStart = () => startPick || (consent !== false ? myPos : null);
 
-  // 서버 시각(실제 시각) ↔ 앱 시계(시연 시각, 예: 22:40부터 흐름) 바꾸기
+  // 서버 시각(실제 시각) ↔ 앱 시계 바꾸기 (실제 시각 모드면 차이 0, 시연 도구에서 시간대를 고르면 그만큼 차이)
   const toAppTime = ms => (ms == null ? ms : ms + (clock() - Date.now()));
   const toRealTime = ms => (ms == null ? ms : ms - (clock() - Date.now()));
   // 서버가 준 공유 정보 → 화면에서 쓰는 모양
@@ -239,6 +244,9 @@ export default function App({ onReset }) {
     setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null); setScreen('login');
   };
 
+  // 아이디·비밀번호 찾기 화면 열기 (뼈대만 있음)
+  const openFind = tab => { setFindTab(tab); setScreen('findAccount'); };
+
   /* ── 지도에서 고른 지점 ── */
   const openPick = p => { setPickPoint(p); setSheet('pick'); };
   const choosePlace = (role, place) => {
@@ -251,7 +259,7 @@ export default function App({ onReset }) {
   const requestRoutes = (dest, opts = {}) => {
     const start = opts.start || routeStart();
     if (!start) { showToast('출발지를 먼저 정해 주세요.'); return Promise.resolve(); }
-    // 출발 시각(0~23시): 검색 화면에서 고른 시각, 없으면 시연 시계의 지금 시각
+    // 출발 시각(0~23시): 앱 시계의 지금 시각 (7시 30분이면 7시). '다시 시도'는 처음 계산한 시각(opts.hour)을 그대로 씀
     const hour = opts.hour ?? new Date(clock()).getHours();
     const night = NIGHT_HOURS.includes(hour);
     setDestPick(dest);
@@ -476,7 +484,7 @@ export default function App({ onReset }) {
   // 시연 계정이 없으므로 로그인·위치 동의·보호자 등록을 건너뛰지 않음: 빠진 단계가 있으면 그 화면으로 보냄
   const jumpTo = key => {
     setPanelOpen(false); setSheet(null); setSos(null);
-    if (key === 'login' || key === 'signup') { setViewAs('user'); setScreen(key); return; }
+    if (['login', 'signup', 'findAccount'].includes(key)) { setViewAs('user'); setScreen(key); return; } // 로그인 없이 보는 화면
     if (!me) { setViewAs('user'); setScreen('login'); showToast('먼저 로그인해 주세요. 처음이면 회원가입부터 해요.'); return; }
     if (key === 'consent') { setViewAs('user'); setScreen('consent'); return; }
     if (consent === null) { setViewAs('user'); setScreen('consent'); showToast('위치 동의 여부를 먼저 정해 주세요.'); return; }
@@ -506,12 +514,12 @@ export default function App({ onReset }) {
 
   const metaKey = viewAs === 'guardian' ? 'guardianView' : sos ? 'sos' : sheet === 'share' ? 'shareSheet' : sheet === 'pick' ? 'pickSheet' : screen;
   const ctx = {
-    users, me, screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, guardians, loadGuardians, gpsInfo, setGuideMode,
+    users, me, screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, setDemoHour, guardians, loadGuardians, gpsInfo, setGuideMode,
     myPos, locate, startPick, setStartPick, destPick, setDestPick, pickPoint, openPick, choosePlace, searchMode, setSearchMode, recent,
     trip, setTrip, guide, share, sos, setSos, sheet, setSheet, toast, showToast, logs, setLogs, viewAs, setViewAs, layers, setLayers, mapType, setMapType,
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion,
     clock, clockText: fmtClock(clock()), call, pushLog,
-    login, checkId, signup, decideConsent, logout, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
+    login, checkId, signup, decideConsent, logout, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
     addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos,
     currentPos, jumpTo, reset: onReset,
   };

@@ -9,6 +9,9 @@ export const META = {
     apis: [['POST', '/auth/login', '아이디·비밀번호 확인 후 로그인 토큰 발급', 'ok']] },
   signup: { group: '인증', title: '회원가입', ids: ['UC-01', 'FR-01'], comp: 'SignupScreen', parts: ['Field', 'IdCheckButton', 'PasswordField', 'AgreeCheckbox', 'TermsSheet'],
     apis: [['GET', '/auth/check-id', '아이디 중복 확인', 'ok'], ['POST', '/auth/signup', '회원가입 (비밀번호는 해시로 저장)', 'ok']] },
+  findAccount: { group: '인증', title: '아이디·비밀번호 찾기', ids: ['UC-01', '추가 기능'], comp: 'FindAccountScreen', parts: ['FindTabs', 'Field', 'PrimaryButton'],
+    apis: [['POST', '/auth/find-id', '이메일로 아이디 보내기 (지금은 화면만 있음: 가입 때 이메일을 받게 되면 연결)', 'next'],
+      ['POST', '/auth/reset-password', '이메일 인증번호 확인 후 새 비밀번호 저장 (지금은 화면만 있음)', 'next']] },
   consent: { group: '시작', title: '위치 동의', ids: ['FR-02', 'UIR-US-01'], comp: 'ConsentScreen', parts: ['PurposeList', 'ConsentButtons'],
     apis: [['PUT', '/users/me/consents', '위치 수집 동의 여부 저장', 'ok'], ['EXT', 'Geolocation API', '브라우저에서 현재 위치 받기']] },
   main: { group: '경로', title: '메인 지도', ids: ['UIR-US-01', 'OR-02', 'UIR-US-04'], comp: 'MainScreen',
@@ -16,7 +19,7 @@ export const META = {
     apis: [['EXT', '카카오맵 JavaScript SDK', '지도 표시'], ['GET', '/facilities', 'CCTV·비상벨·보안등·지구대·파출소·119안전센터·편의점 (지금은 public/data 파일)', 'next']] },
   pickSheet: { group: '경로', title: '지도에서 위치 고르기', ids: ['UC-02', 'OR-02'], comp: 'PickSheet', parts: ['AddressLine', 'PickButtons'],
     apis: [['EXT', '카카오 좌표→주소 변환', '누른 지점의 주소 표시']] },
-  search: { group: '경로', title: '장소 검색', ids: ['UC-02', 'FR-03', 'OR-02'], comp: 'SearchScreen', parts: ['SearchInput', 'DepartTimePicker', 'PlaceList'],
+  search: { group: '경로', title: '장소 검색', ids: ['UC-02', 'FR-03', 'OR-02'], comp: 'SearchScreen', parts: ['SearchInput', 'PlaceList'],
     apis: [['EXT', '카카오 장소검색', '대구 안에서 키워드로 장소 찾기']] },
   routes: { group: '경로', title: '경로 비교', ids: ['UC-02', 'FR-04', 'FR-05', 'FR-06', 'UIR-US-02'], comp: 'RouteCompareScreen',
     parts: ['KakaoMap', 'RouteCard', 'RiskMeter', 'ShareOption'],
@@ -41,7 +44,7 @@ export const META = {
 export const API_STATUS = { ok: '서버 연결', next: '연결 예정' };
 
 export const GROUPS = [
-  ['인증', ['login', 'signup']],
+  ['인증', ['login', 'signup', 'findAccount']],
   ['시작', ['consent']],
   ['경로', ['main', 'pickSheet', 'search', 'routes', 'guide']],
   ['보호자', ['guardians', 'shareSheet', 'guardianView']],
