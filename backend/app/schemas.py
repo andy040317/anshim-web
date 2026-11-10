@@ -73,6 +73,10 @@ class ConsentIn(Camel):
     location: bool       # 위치 수집 동의 여부
 
 
+class WithdrawIn(Camel):
+    pw: str = Field(max_length=200)  # 회원 탈퇴 전 본인 확인용 비밀번호
+
+
 # ── 보호자 ──
 class GuardianIn(Camel):
     name: str

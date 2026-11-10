@@ -1,12 +1,14 @@
-// 내 정보 (FR-02, SIR-02): 위치 동의 변경, 알림(웹 푸시 지원 여부), 로그아웃
+// 내 정보 (FR-02, SIR-02): 위치 동의 변경, 알림(웹 푸시 지원 여부), 로그아웃, 회원 탈퇴
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { TopBar, TabBar, Switch } from '../components/ui';
 import Icon from '../components/Icon';
+import WithdrawSheet from './WithdrawSheet';
 
 export default function MyInfoScreen() {
   const app = useApp();
   const [notif, setNotif] = useState(true);
+  const [withdraw, setWithdraw] = useState(false); // 회원 탈퇴 확인 창 열림
   const pushOk = 'PushManager' in window && 'serviceWorker' in navigator; // 이 브라우저가 웹 푸시를 지원하는지
   const denied = app.consent === false;
   const name = app.me ? app.me.name : '사용자';
@@ -45,9 +47,14 @@ export default function MyInfoScreen() {
             <div className="set-row"><div className="grow"><b>지금 반영된 데이터</b><small>위험도: 범죄주의구간·시간대별 유동인구·CCTV·안전비상벨·보안등·유흥주점·길 종류 · 안전시설: 지구대·파출소·119안전센터·편의점 (대구 기준)</small></div></div>
           </section>
           <button className="btn btn-ghost" onClick={app.logout}><Icon name="logout" size={18} />로그아웃</button>
+          {/* 회원 탈퇴: 실수로 누르지 않게 작은 글씨로. 누르면 확인 창(WithdrawSheet) */}
+          <p className="center">
+            <button type="button" className="link-btn danger-link" onClick={() => setWithdraw(true)}>회원 탈퇴</button>
+          </p>
         </div>
       </div>
       <TabBar current="myinfo" />
+      {withdraw && <WithdrawSheet onClose={() => setWithdraw(false)} />}
     </div>
   );
 }
