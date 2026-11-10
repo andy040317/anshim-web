@@ -13,7 +13,7 @@ class ErrorBoundary extends React.Component {
     if (this.state.err) {
       return (
         <div className="boot">
-          <b>화면을 그리다 오류가 났어요.</b>
+          <b>화면 표시 중 오류 발생</b>
           <span className="mono small">{String(this.state.err.message || this.state.err)}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => this.setState({ err: null })}>다시 그리기</button>
         </div>

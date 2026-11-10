@@ -21,7 +21,7 @@ class Camel(BaseModel):
 def check_login_id(v: str) -> str:
     v = v.strip()
     if not ID_RE.match(v):
-        raise ValueError("아이디는 영문 소문자·숫자 4~12자로 입력해 주세요.")
+        raise ValueError("아이디는 영문 소문자·숫자 4~12자")
     return v
 
 
@@ -39,9 +39,9 @@ class SignupIn(Camel):
     @classmethod
     def _pw(cls, v):
         if not PW_RE.match(v):
-            raise ValueError("8자 이상, 영문과 숫자를 함께 넣어 주세요.")
+            raise ValueError("8자 이상, 영문과 숫자 함께 입력")
         if len(v.encode("utf-8")) > 72:  # bcrypt 는 72바이트까지만 처리함
-            raise ValueError("비밀번호가 너무 길어요. 조금 짧게 정해 주세요.")
+            raise ValueError("비밀번호가 너무 김. 더 짧게 입력")
         return v
 
     @field_validator("name")
@@ -49,7 +49,7 @@ class SignupIn(Camel):
     def _name(cls, v):
         v = v.strip()
         if not 1 <= len(v) <= 20:
-            raise ValueError("이름은 1~20자로 입력해 주세요.")
+            raise ValueError("이름은 1~20자")
         return v
 
 
@@ -87,7 +87,7 @@ class GuardianIn(Camel):
     def _name(cls, v):
         v = v.strip()
         if not 1 <= len(v) <= 20:
-            raise ValueError("보호자 이름은 1~20자로 입력해 주세요.")
+            raise ValueError("보호자 이름은 1~20자")
         return v
 
     @field_validator("phone")
@@ -95,7 +95,7 @@ class GuardianIn(Camel):
     def _phone(cls, v):
         v = v.strip()
         if not PHONE_RE.match(v):
-            raise ValueError("휴대폰 번호 형식이 아니에요. 예: 010-1234-5678")
+            raise ValueError("휴대폰 번호 형식 오류 (예: 010-1234-5678)")
         return v
 
 

@@ -23,7 +23,7 @@ def out(g: Guardian) -> GuardianOut:
 def my_guardian(db: Session, user: User, guardian_id: int) -> Guardian:
     g = db.scalar(select(Guardian).where(Guardian.id == guardian_id, Guardian.user_id == user.id))
     if g is None:
-        raise ApiError(404, "GUARDIAN_NOT_FOUND", "보호자를 찾지 못했어요.")
+        raise ApiError(404, "GUARDIAN_NOT_FOUND", "보호자 없음")
     return g
 
 
@@ -37,7 +37,7 @@ def list_guardians(user: User = Depends(current_user), db: Session = Depends(get
 def add_guardian(body: GuardianIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     count = len(db.scalars(select(Guardian.id).where(Guardian.user_id == user.id)).all())
     if count >= MAX_GUARDIANS:
-        raise ApiError(400, "TOO_MANY_GUARDIANS", f"보호자는 {MAX_GUARDIANS}명까지 등록할 수 있어요.")
+        raise ApiError(400, "TOO_MANY_GUARDIANS", f"보호자는 {MAX_GUARDIANS}명까지 등록 가능")
     g = Guardian(user_id=user.id, name=body.name, phone=body.phone)
     db.add(g)
     db.commit()

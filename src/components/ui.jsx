@@ -58,7 +58,7 @@ export function useSlow(active, ms = 5000) {
 export function SlowHint({ active }) {
   const slow = useSlow(active);
   if (!USE_SERVER || !slow) return null;
-  return <p className="slow-hint" role="status">서버를 깨우는 중이에요. 오래 쉬었다가 처음 접속하면 1분쯤 걸릴 수 있어요.</p>;
+  return <p className="slow-hint" role="status">서버 깨우는 중. 오래 쉬었다가 처음 접속하면 1분쯤 걸림</p>;
 }
 
 // 화면 위쪽 제목 줄
@@ -84,7 +84,7 @@ export function TabBar({ current }) {
     <>
       {guiding && (
         <button className="resume-bar" onClick={() => app.go('guide')}>
-          <Icon name="map" size={16} /><span className="grow">{app.guide.dest.name}(으)로 안내 중이에요 · 안내 화면으로 돌아가기</span>
+          <Icon name="map" size={16} /><span className="grow">{app.guide.dest.name}(으)로 안내 중 · 안내 화면으로 돌아가기</span>
         </button>
       )}
       <nav className="tabbar" aria-label="주요 메뉴">
@@ -243,9 +243,9 @@ export function Switch({ checked, onChange, label, hint, disabled }) {
 // 글자 복사 버튼 (복사가 막힌 환경이면 안내)
 export function CopyButton({ text, label = '복사' }) {
   const app = useApp();
-  const fail = () => app.showToast('복사하지 못했어요. 글자를 길게 눌러 직접 복사해 주세요.');
+  const fail = () => app.showToast('복사 실패. 글자를 길게 눌러 직접 복사');
   const copy = () => {
-    try { navigator.clipboard.writeText(text).then(() => app.showToast('복사했어요.'), fail); } catch (e) { fail(); }
+    try { navigator.clipboard.writeText(text).then(() => app.showToast('복사 완료'), fail); } catch (e) { fail(); }
   };
   return <button type="button" className="btn btn-secondary btn-sm" onClick={copy}><Icon name="copy" size={16} />{label}</button>;
 }

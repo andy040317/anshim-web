@@ -48,7 +48,7 @@ export default function PickSheet() {
         </div>
       </div>
       {!inside ? (
-        <p className="form-error" role="alert"><Icon name="alert" size={16} />서비스 지역(대구) 밖이에요. 대구 안에서 골라 주세요.</p>
+        <p className="form-error" role="alert"><Icon name="alert" size={16} />서비스 지역(대구) 밖 · 대구 안에서 선택</p>
       ) : (
         <div className="btn-row">
           <button className="btn btn-secondary" onClick={() => app.choosePlace('start', place)}>출발지로</button>

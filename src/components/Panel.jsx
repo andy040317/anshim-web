@@ -64,7 +64,7 @@ function Structure({ m }) {
           ))}
         </div>
       </section>
-      <Switch checked={app.demo.idStrip} onChange={v => app.setDemo(d => ({ ...d, idStrip: v }))} label="폰 화면 위에 화면 ID 표시" hint="발표·캡처할 때 화면 이름과 요구사항 ID가 함께 보여요" />
+      <Switch checked={app.demo.idStrip} onChange={v => app.setDemo(d => ({ ...d, idStrip: v }))} label="폰 화면 위에 화면 ID 표시" hint="발표·캡처용 · 화면 이름과 요구사항 ID 함께 표시" />
       <section className="psec">
         <span className="sec-label">앱 전체 구성 · 누르면 그 화면으로 이동</span>
         {GROUPS.map(([g, keys]) => (
@@ -88,7 +88,7 @@ function DemoTools() {
   const set = patch => app.setDemo(x => ({ ...x, ...patch }));
   const setConsent = ok => {
     if (app.consent === ok) return; // 이미 그 상태면 서버를 다시 부르지 않음
-    app.changeConsent(ok).then(() => app.showToast(ok ? '위치 사용에 동의했어요.' : '위치 동의를 거뒀어요. 안내·공유가 있었다면 멈췄어요.')).catch(e => app.showToast(e.message));
+    app.changeConsent(ok).then(() => app.showToast(ok ? '위치 사용 동의 완료' : '위치 동의 철회 · 진행 중이던 안내·공유 중단')).catch(e => app.showToast(e.message));
   };
   const guiding = !!app.guide && !app.guide.arrived;
   const gpsMode = guiding && app.guide.mode === 'gps'; // 실제 위치로 안내 중
@@ -106,7 +106,7 @@ function DemoTools() {
             <option key={h} value={h}>{h}시 · {hourBand(h)}</option>
           ))}
         </select>
-        <p className="panel-hint">경로를 다시 검색하면 위험도 계산에 반영돼요.</p>
+        <p className="panel-hint">경로를 다시 검색하면 위험도 계산에 반영</p>
       </section>
       <section className="psec">
         <span className="sec-label">위치</span>
@@ -115,14 +115,14 @@ function DemoTools() {
           <button aria-pressed={app.consent === true ? 'true' : 'false'} disabled={!app.me} onClick={() => setConsent(true)}>위치 동의</button>
           <button aria-pressed={app.consent === false ? 'true' : 'false'} disabled={!app.me} onClick={() => setConsent(false)}>동의 안 함</button>
         </div>
-        <p className="panel-hint">{app.me ? '' : '로그인하면 바꿀 수 있어요. · '}지금 내 위치: {posText}</p>
+        <p className="panel-hint">{app.me ? '' : '로그인 후 변경 가능 · '}지금 내 위치: {posText}</p>
         <button className="btn btn-secondary btn-sm" disabled={app.consent === false} onClick={app.locate}><Icon name="locate" size={16} />현재 위치 다시 받기</button>
       </section>
       <section className="psec">
         <span className="sec-label">오류 상황</span>
-        <Switch checked={d.commError} onChange={v => set({ commError: v })} label="통신 오류" hint="우리 서버(API) 호출이 모두 실패해요" />
-        <Switch checked={d.routeFail} onChange={v => set({ routeFail: v })} label="경로 생성 실패" hint="경로 요청이 실패해요" />
-        <Switch checked={d.gpsLost} onChange={v => set({ gpsLost: v, gpsLostAt: v ? app.clock() : null })} label="GPS 수신 실패" hint="마지막 위치와 확인 시각을 보여줘요" />
+        <Switch checked={d.commError} onChange={v => set({ commError: v })} label="통신 오류" hint="우리 서버(API) 호출 모두 실패" />
+        <Switch checked={d.routeFail} onChange={v => set({ routeFail: v })} label="경로 생성 실패" hint="경로 요청 실패" />
+        <Switch checked={d.gpsLost} onChange={v => set({ gpsLost: v, gpsLostAt: v ? app.clock() : null })} label="GPS 수신 실패" hint="마지막 위치와 확인 시각 표시" />
       </section>
       <section className="psec">
         <span className="sec-label">안내 위치 방식</span>
@@ -134,19 +134,19 @@ function DemoTools() {
         </div>
       </section>
       <section className="psec">
-        <span className="sec-label">경로 안내{guiding ? '' : ' · 안내 중일 때 쓸 수 있어요'}</span>
+        <span className="sec-label">경로 안내{guiding ? '' : ' · 안내 중에만 사용 가능'}</span>
         <div className="btn-row">
           <button className="btn btn-secondary btn-sm" disabled={!guiding || gpsMode || app.guide.deviated} onClick={app.triggerDeviation}>경로 이탈 발생</button>
           <button className="btn btn-secondary btn-sm" disabled={!guiding} onClick={app.skipToArrival}>도착 지점으로 이동</button>
         </div>
-        <Switch checked={d.speed > 1} onChange={v => set({ speed: v ? 3 : 1 })} label="빠르게 걷기 (×3)" hint="시연 자동 이동에서만 적용돼요" />
+        <Switch checked={d.speed > 1} onChange={v => set({ speed: v ? 3 : 1 })} label="빠르게 걷기 (×3)" hint="시연 자동 이동에서만 적용" />
       </section>
       <section className="psec">
         <span className="sec-label">보호자 시점</span>
         <button className="btn btn-secondary btn-sm" onClick={() => (app.viewAs === 'guardian' ? app.setViewAs('user') : app.jumpTo('guardianView'))}>
           {app.viewAs === 'guardian' ? '사용자 화면으로 돌아가기' : '보호자 화면 열기'}
         </button>
-        <Switch checked={d.shareDelay} onChange={v => set({ shareDelay: v })} label="위치 수신 지연" hint="보호자 화면에 마지막 수신 시각이 표시돼요" />
+        <Switch checked={d.shareDelay} onChange={v => set({ shareDelay: v })} label="위치 수신 지연" hint="보호자 화면에 마지막 수신 시각 표시" />
         <button className="btn btn-ghost btn-sm" disabled={!shareOn} onClick={app.expireShare}>공유 링크 만료시키기</button>
       </section>
       <section className="psec">
@@ -159,7 +159,7 @@ function DemoTools() {
 
 function ApiLog() {
   const app = useApp();
-  if (!app.logs.length) return <p className="empty">아직 호출한 API가 없어요.</p>;
+  if (!app.logs.length) return <p className="empty">호출한 API 없음</p>;
   return (
     <section className="psec">
       {/* 기록 지우기 버튼만 오른쪽에 둠 (최신 기록이 위) */}

@@ -11,10 +11,10 @@ import { COLORS, DETOUR_LIMIT } from '../config';
 
 // 경로가 하나만 나올 때 이유별 안내 문구 (router.js findRoutes 의 reason)
 const SINGLE_MSG = {
-  noAlt: '다른 길 후보를 찾지 못해서 하나만 보여드려요.',
-  tooLong: '다른 길은 ' + Math.round(DETOUR_LIMIT * 100) + '% 넘게 돌아가서 하나만 보여드려요.',
-  tooDark: '다른 길은 밤에 어두운 길(산길·공원 안쪽 등)을 길게 지나서 하나만 보여드려요.',
-  smallDiff: '다른 길과 위험도 차이가 거의 없어서 하나만 보여드려요.',
+  noAlt: '다른 길 후보가 없어 하나만 표시',
+  tooLong: '다른 길은 ' + Math.round(DETOUR_LIMIT * 100) + '% 넘게 돌아가서 하나만 표시',
+  tooDark: '다른 길은 밤에 어두운 길(산길·공원 안쪽 등)을 길게 지나서 하나만 표시',
+  smallDiff: '다른 길과 위험도 차이가 거의 없어 하나만 표시',
 };
 
 // 경로 카드 칩 항목
@@ -87,7 +87,7 @@ function RouteCard({ r, sel, base, other, onPick }) {
           );
         })}
       </span>
-      {r.matchedPct < 60 && <span className="small muted">위험도 자료가 없는 구간이 많아 대구 평균으로 채운 부분이 있어요 ({100 - r.matchedPct}%).</span>}
+      {r.matchedPct < 60 && <span className="small muted">위험도 자료가 없어 대구 평균으로 채운 구간 있음 ({100 - r.matchedPct}%).</span>}
     </button>
   );
 }
@@ -116,7 +116,7 @@ export default function RouteCompareScreen() {
   if (!t) return (
     <div className="screen">
       <TopBar title="경로 비교" onBack={() => app.go('main')} />
-      <div className="state-msg"><b>목적지를 먼저 골라 주세요</b><button className="btn btn-primary btn-sm" onClick={toSearch}>목적지 검색</button></div>
+      <div className="state-msg"><b>목적지 먼저 선택 필요</b><button className="btn btn-primary btn-sm" onClick={toSearch}>목적지 검색</button></div>
     </div>
   );
 
@@ -126,9 +126,9 @@ export default function RouteCompareScreen() {
   const names = app.guardians.map(g => g.name).join(', ');
   const onStart = () => { if (app.consent === false) { setNeedPerm(true); return; } app.startGuide(withShare); };
   const allowPerm = () => app.changeConsent(true) // 서버에도 동의 저장 (App.jsx)
-    .then(() => { setNeedPerm(false); app.showToast('위치 권한을 허용했어요. 안내를 시작할 수 있어요.'); })
+    .then(() => { setNeedPerm(false); app.showToast('위치 권한 허용 완료 · 안내 시작 가능'); })
     .catch(e => app.showToast(e.message));
-  const errTitle = { NETWORK: '서버에 연결하지 못했어요', OUT_OF_AREA: '서비스 지역 밖이에요', TOO_CLOSE: '이미 목적지 근처예요' }[t.error && t.error.code] || '경로를 만들지 못했어요';
+  const errTitle = { NETWORK: '서버 연결 실패', OUT_OF_AREA: '서비스 지역 밖', TOO_CLOSE: '이미 목적지 근처' }[t.error && t.error.code] || '경로 생성 실패';
 
   return (
     <div className="screen">
@@ -143,7 +143,7 @@ export default function RouteCompareScreen() {
         {t.status === 'loading' && (
           <div className="state-msg">
             <span className="spinner" aria-hidden="true" />
-            <b>도보 경로 후보를 받고 있어요</b>
+            <b>도보 경로 후보 받는 중</b>
           </div>
         )}
         {t.status === 'error' && (
@@ -162,7 +162,7 @@ export default function RouteCompareScreen() {
             <div className="route-list">
               {t.engine === 'straight' && (
                 <p className="banner banner-amber" role="status"><Icon name="alert" size={20} />
-                  <span className="grow"><b>경로 서버에 연결하지 못했어요</b><small>목적지까지 직선으로 표시했어요. ({t.engineError})</small></span></p>
+                  <span className="grow"><b>경로 서버 연결 실패</b><small>목적지까지 직선으로 표시 ({t.engineError})</small></span></p>
               )}
               {/* 경로가 하나뿐인 이유를 원인별로 안내 (자세한 후보 정보는 시연 도구 > API 기록) */}
               {t.routes[0].single && t.engine === 'osrm' && <p className="note-box">{SINGLE_MSG[t.reason] || SINGLE_MSG.smallDiff}</p>}
@@ -178,7 +178,7 @@ export default function RouteCompareScreen() {
             <p className="disclaimer"><Icon name="info" size={14} style={{ flexShrink: 0, marginTop: 2 }} />
               범죄 잦은 구간: 생활안전지도 범죄주의 등급 7 이상인 길 (등급 숫자가 클수록 범죄가 잦은 곳) · 골목길: 큰길·중간 길이 아닌 좁은 길의 비율</p>
             <p className="disclaimer"><Icon name="info" size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-              위험도는 범죄주의구간·시간대별 유동인구·CCTV·비상벨·보안등·대피 거점·유흥주점·길 종류를 반영한, 경로끼리 비교하기 위한 상대 지표예요. 실제 범죄 확률이나 안전을 보장하지 않아요.</p>
+              위험도는 범죄주의구간·시간대별 유동인구·CCTV·비상벨·보안등·대피 거점·유흥주점·길 종류를 반영한, 경로끼리 비교하기 위한 상대 지표. 실제 범죄 확률이나 안전을 보장하지 않음</p>
             <div className="route-foot">
               {app.guardians.length ? (
                 <label className="check" htmlFor="with-share">
@@ -187,14 +187,14 @@ export default function RouteCompareScreen() {
                 </label>
               ) : (
                 <div className="note-box row" style={{ justifyContent: 'space-between' }}>
-                  <span>보호자를 등록하면 출발할 때 위치를 공유할 수 있어요.</span>
+                  <span>보호자를 등록하면 출발할 때 위치 공유 가능</span>
                   <button className="btn btn-ghost btn-sm" onClick={() => app.go('guardians')}>등록</button>
                 </div>
               )}
               {needPerm && (
                 <div className="banner banner-amber" role="alert">
                   <Icon name="lock" size={22} />
-                  <div className="grow"><b>안내에는 위치 권한이 필요해요</b><small>권한 없이는 경로 확인만 할 수 있어요.</small></div>
+                  <div className="grow"><b>안내에는 위치 권한 필요</b><small>권한 없이는 경로 확인만 가능</small></div>
                   <button className="btn btn-amber btn-sm" onClick={allowPerm}>권한 허용</button>
                 </div>
               )}

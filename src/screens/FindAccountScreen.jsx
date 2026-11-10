@@ -29,7 +29,7 @@ export default function FindAccountScreen() {
           </div>
           <form className="stack" onSubmit={submit} noValidate>
             <p className="muted small">
-              {tab === 'id' ? '가입할 때 등록한 이메일로 아이디를 보내 드려요.' : '아이디와 이메일을 확인하고, 이메일로 받은 인증번호로 새 비밀번호를 정해요.'}
+              {tab === 'id' ? '가입할 때 등록한 이메일로 아이디 발송' : '아이디·이메일 확인 후, 이메일로 받은 인증번호로 새 비밀번호 설정'}
             </p>
             {tab === 'pw' && (
               <Field id="find-id" label="아이디" value={f.id} onChange={v => setF(p => ({ ...p, id: v.toLowerCase() }))} autoComplete="username" />
@@ -39,7 +39,7 @@ export default function FindAccountScreen() {
             {notice && (
               <p className="note-box row" role="status" style={{ alignItems: 'flex-start' }}>
                 <Icon name="info" size={18} style={{ flexShrink: 0, marginTop: 1 }} />
-                <span>준비 중인 기능이에요. 지금은 가입할 때 이메일을 받지 않아서 찾을 수 없어요.</span>
+                <span>준비 중인 기능 · 지금은 가입 때 이메일을 받지 않아 찾기 불가</span>
               </p>
             )}
             <button className="btn btn-primary" type="submit">{tab === 'id' ? '아이디 찾기' : '인증번호 받기'}</button>

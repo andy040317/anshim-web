@@ -33,7 +33,7 @@ export async function loadFacilities() {
   const get = (name, required = true) => fetch('/data/' + name + '.json').then(r => {
     if (!r.ok) {
       if (!required) return [];
-      throw new Error(name + '.json 을 불러오지 못했어요.');
+      throw new Error(name + '.json 불러오기 실패');
     }
     return r.json();
   });

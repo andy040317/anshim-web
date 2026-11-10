@@ -38,11 +38,11 @@ export default function MainScreen() {
 
   const goSearch = mode => { app.setSearchMode(mode); app.go('search'); };
   const startText = app.startPick ? app.startPick.name
-    : denied ? '출발지를 정하세요'
+    : denied ? '출발지 선택'
     : app.myPos ? (app.myPos.source === 'gps' ? '현재 위치' : '현재 위치 (시연 위치)') : '위치 확인 중…';
   const myCenter = () => {
     const p = app.myPos || app.startPick;
-    if (!p) { app.showToast('위치 동의를 하지 않아 현재 위치를 알 수 없어요.'); return; }
+    if (!p) { app.showToast('위치 동의 안 함 · 현재 위치 확인 불가'); return; }
     setView({ type: 'center', p, level: 4, key: 'me' + Date.now() });
   };
 
@@ -59,7 +59,7 @@ export default function MainScreen() {
             <div className="search-pill">
               <button className="sp-main" onClick={() => goSearch('dest')}>
                 <Icon name="search" size={20} />
-                <span className="grow">목적지를 검색하세요</span>
+                <span className="grow">목적지 검색</span>
               </button>
               {app.demo.gpsLost && <span className="chip chip-amber">GPS 약함</span>}
               <button className="sp-start" aria-label="출발지 바꾸기 (지금은 현재 위치)" onClick={() => goSearch('start')}>
@@ -81,7 +81,7 @@ export default function MainScreen() {
                 <div className="sc-line">
                   <button className="sc-row" onClick={() => goSearch('dest')}>
                     <span className="sc-dot dest" /><span className="sc-label">도착</span>
-                    <span className={'grow' + (dest ? '' : ' sc-placeholder')}>{dest ? dest.name : '목적지를 검색하세요'}</span>
+                    <span className={'grow' + (dest ? '' : ' sc-placeholder')}>{dest ? dest.name : '목적지 검색'}</span>
                     {!dest && <Icon name="search" size={18} />}
                   </button>
                   {dest && <button className="icon-btn" aria-label="목적지 지우기" onClick={() => app.setDestPick(null)}><Icon name="close" size={18} /></button>}
@@ -117,7 +117,7 @@ export default function MainScreen() {
             <div className="ms-peek">
               <div>
                 <h2>안전시설 표시</h2>
-                {!app.facVersion && <small>안전시설 데이터를 불러오는 중이에요…</small>}
+                {!app.facVersion && <small>안전시설 데이터 불러오는 중…</small>}
               </div>
               {/* 앱 시계의 지금 시각 기준: 심야 / 야간 / 주간 (경로 비교 화면과 같은 표시) */}
               <TimePill night={nowTime.dark} text={nowTime.label} />

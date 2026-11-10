@@ -17,7 +17,7 @@ def test_번호_형식_검사(client):
     h = join(client)
     r = client.post("/guardians", json={"name": "친구", "phone": "01012345678"}, headers=h)
     assert r.status_code == 422
-    assert r.json()["message"] == "휴대폰 번호 형식이 아니에요. 예: 010-1234-5678"
+    assert r.json()["message"] == "휴대폰 번호 형식 오류 (예: 010-1234-5678)"
 
 
 def test_다른_사용자의_보호자는_볼_수도_고칠_수도_없음(client):

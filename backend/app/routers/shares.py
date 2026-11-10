@@ -70,7 +70,7 @@ def open_share(db: Session, user: User, kind: str, guardians: list[Guardian], po
 def my_share(db: Session, user: User, share_id: int) -> Share:
     s = db.scalar(select(Share).where(Share.id == share_id, Share.user_id == user.id))
     if s is None:
-        raise ApiError(404, "SHARE_NOT_FOUND", "공유를 찾지 못했어요.")
+        raise ApiError(404, "SHARE_NOT_FOUND", "공유 없음")
     return s
 
 
@@ -78,13 +78,13 @@ def my_share(db: Session, user: User, share_id: int) -> Share:
 @router.post("", response_model=ShareOut, status_code=201)
 def create_share(body: ShareIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if body.type == "normal" and user.location_consent is not True:
-        raise ApiError(403, "CONSENT_REQUIRED", "위치 수집에 동의해야 위치를 공유할 수 있어요. 내 정보에서 동의를 바꿀 수 있어요.")
+        raise ApiError(403, "CONSENT_REQUIRED", "위치 수집 동의 필요. 내 정보에서 변경 가능")
     ids = set(body.guardian_ids)
     if not ids:
-        raise ApiError(400, "NO_GUARDIAN", "공유할 보호자를 골라 주세요. 등록된 보호자가 없으면 먼저 등록해 주세요.")
+        raise ApiError(400, "NO_GUARDIAN", "공유할 보호자 선택 필요. 등록된 보호자가 없으면 먼저 등록")
     guardians = db.scalars(select(Guardian).where(Guardian.user_id == user.id, Guardian.id.in_(ids))).all()
     if len(guardians) != len(ids):  # 남의 보호자이거나 없는 번호
-        raise ApiError(404, "GUARDIAN_NOT_FOUND", "보호자를 찾지 못했어요.")
+        raise ApiError(404, "GUARDIAN_NOT_FOUND", "보호자 없음")
     s, token = open_share(db, user, body.type, guardians, body.pos, body.dest, body.route)
     db.commit()
     return share_out(s, token)
@@ -106,7 +106,7 @@ def send_location(share_id: int, body: LocationIn, user: User = Depends(current_
     s.expire_if_due()
     if not s.is_active():
         db.commit()
-        raise ApiError(410, "SHARE_CLOSED", "이미 끝난 공유예요.", status=share_status(s), reason=s.end_reason)
+        raise ApiError(410, "SHARE_CLOSED", "이미 끝난 공유", status=share_status(s), reason=s.end_reason)
     s.last_lat, s.last_lng, s.last_accuracy, s.last_at = body.lat, body.lng, body.accuracy, now_utc()
     db.commit()
     return Response(status_code=204)
@@ -118,13 +118,13 @@ def view_share(response: Response, token: str = Path(max_length=100), db: Sessio
     response.headers["Cache-Control"] = "no-store"  # 브라우저·중간 서버가 위치를 저장해 두지 않게
     s = db.scalar(select(Share).where(Share.token_hash == hash_share_token(token)))
     if s is None:
-        raise ApiError(404, "INVALID_LINK", "유효하지 않은 링크예요. 주소를 다시 확인해 주세요.")
+        raise ApiError(404, "INVALID_LINK", "유효하지 않은 링크. 주소 다시 확인 필요")
     if s.expire_if_due():
         db.commit()
     name = s.user.name
     if not s.is_active():
-        msg = {"expired": "공유 시간이 지나서 더 이상 위치를 볼 수 없어요.",
-               "arrived": name + "님이 목적지에 도착해서 공유가 끝났어요."}.get(s.end_reason, name + "님이 공유를 끝냈어요.")
+        msg = {"expired": "공유 시간 만료 · 위치 조회 불가",
+               "arrived": name + "님 목적지 도착 · 공유 종료"}.get(s.end_reason, name + "님 위치공유 종료")
         raise ApiError(410, "LINK_CLOSED", msg, status=share_status(s), reason=s.end_reason)
     dest = PublicDest(name=s.dest_name, lat=s.dest_lat, lng=s.dest_lng) if s.dest_lat is not None else None
     return PublicShareOut(status="active", type=s.kind, name=name, started_at=to_ms(s.started_at),

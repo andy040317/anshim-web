@@ -43,7 +43,7 @@ def test_입력값_검사(client):
     assert r.status_code == 400 and r.json()["code"] == "INVALID_ID"
     r = client.post("/auth/signup", json={"id": "user1", "pw": "short", "name": "가"})
     assert r.status_code == 422
-    assert r.json() == {"code": "INVALID_INPUT", "message": "8자 이상, 영문과 숫자를 함께 넣어 주세요."}
+    assert r.json() == {"code": "INVALID_INPUT", "message": "8자 이상, 영문과 숫자 함께 입력"}
     r = client.post("/auth/signup", json={"id": "user1", "pw": "가" * 30 + "a1", "name": "가"})
     assert r.status_code == 422  # bcrypt 72바이트 제한
 
@@ -53,7 +53,7 @@ def test_로그인_실패(client):
     for body in ({"id": "demo", "pw": "wrong1234"}, {"id": "nobody", "pw": "safe1234"}):
         r = client.post("/auth/login", json=body)
         assert r.status_code == 401
-        assert r.json() == {"code": "AUTH_FAILED", "message": "아이디 또는 비밀번호가 맞지 않아요."}
+        assert r.json() == {"code": "AUTH_FAILED", "message": "아이디 또는 비밀번호 불일치"}
 
 
 def test_로그인_토큰_검사(client):
