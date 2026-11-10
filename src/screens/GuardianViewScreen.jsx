@@ -71,8 +71,10 @@ export default function GuardianViewScreen() {
         {s.type === 'sos' ? <span className="chip chip-danger">긴급 SOS</span> : <span className="chip chip-accent">귀가 중</span>}
       </div>
       <div className="map-area">
+        {/* layers: 메인 화면 시트에서 켜 둔 시설 종류를 그대로 따라감 (기본 6종 전부: 사용자 화면과 같게)
+            C에서 보호자 링크 페이지를 따로 만들면 사용자 설정을 알 수 없으니 기본 6종을 보여 줄 예정 */}
         <KakaoMap view={view} routes={ahead ? [{ pts: ahead, color: COLORS.safe, width: 6, opacity: 0.85 }] : []}
-          user={pos} userStale={delayed} dest={g && !g.arrived ? g.dest : null} layers={{ cctv: true, bell: true }} facVersion={app.facVersion}
+          user={pos} userStale={delayed} dest={g && !g.arrived ? g.dest : null} layers={app.layers} facVersion={app.facVersion}
           follow mapType={app.mapType} label={name + '님의 마지막 위치 지도'} />
         <div className="map-bottom">
           <section className="gv-card" aria-label="위치 수신 정보">
