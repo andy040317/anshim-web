@@ -13,7 +13,7 @@ export default function LoginScreen() {
 
   const submit = e => {
     e.preventDefault();
-    if (!id.trim() || !pw) { setErr('아이디와 비밀번호를 입력해 주세요.'); return; }
+    if (!id.trim() || !pw) { setErr('아이디와 비밀번호 입력 필요'); return; }
     setBusy(true);
     setErr('');
     app.login(id.trim(), pw).catch(er => { setErr(er.message); setBusy(false); });
@@ -43,7 +43,7 @@ export default function LoginScreen() {
                 <span aria-hidden="true"> · </span>
                 <button type="button" className="link-btn" onClick={() => app.openFind('pw')}>비밀번호 찾기</button>
               </p>
-              <p className="center muted">처음이신가요?<button type="button" className="link-btn" onClick={() => app.go('signup')}>회원가입</button></p>
+              <p className="center muted">처음이라면<button type="button" className="link-btn" onClick={() => app.go('signup')}>회원가입</button></p>
             </div>
           </form>
         </div>

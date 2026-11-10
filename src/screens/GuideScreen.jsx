@@ -35,7 +35,7 @@ export default function GuideScreen() {
   if (!g) return (
     <div className="screen">
       <TopBar title="안내" onBack={() => app.go('main')} />
-      <div className="state-msg"><b>진행 중인 안내가 없어요</b><button className="btn btn-primary btn-sm" onClick={() => app.go('main')}>지도로 가기</button></div>
+      <div className="state-msg"><b>진행 중인 안내 없음</b><button className="btn btn-primary btn-sm" onClick={() => app.go('main')}>지도로 가기</button></div>
     </div>
   );
 
@@ -81,7 +81,7 @@ export default function GuideScreen() {
             <div className="turn-top">
               <span className="turn-ic"><Icon name={turnIcon} size={28} /></span>
               <div className="turn-text">
-                <b>{g.deviated ? '경로를 벗어났어요' : turnText}</b>
+                <b>{g.deviated ? '경로 이탈' : turnText}</b>
                 <span>{g.routeName}로 안내 중 · {g.dest.name}</span>
               </div>
             </div>
@@ -90,7 +90,7 @@ export default function GuideScreen() {
               <div><span>남은 시간</span><b>{fmtMin(remain)}</b></div>
               <div><span>도착 예정</span><b>{fmtClock(app.clock() + (remain / WALK_MPS) * 1000)}</b></div>
             </div>
-            {g.route.engine === 'straight' && <p className="small muted" style={{ marginTop: 8 }}>경로 서버 없이 목적지 방향(직선)으로 안내하고 있어요.</p>}
+            {g.route.engine === 'straight' && <p className="small muted" style={{ marginTop: 8 }}>경로 서버 없이 목적지 방향(직선)으로 안내 중</p>}
             <div className="guide-mode">
               {gps
                 ? <span className="chip chip-good"><Icon name="pin" size={12} />실제 위치로 안내{gi.acc ? ' · 오차 약 ' + gi.acc + 'm' : ''}</span>
@@ -100,39 +100,39 @@ export default function GuideScreen() {
           {gps && gi.error && (
             <div className="banner banner-amber" role="alert">
               <Icon name="signal" size={22} />
-              <div className="grow"><b>실제 위치를 받지 못하고 있어요</b><small>{gi.error}</small></div>
+              <div className="grow"><b>실제 위치 수신 안 됨</b><small>{gi.error}</small></div>
               <button className="btn btn-amber btn-sm" onClick={() => app.setGuideMode('sim')}>시연 이동</button>
             </div>
           )}
           {waiting && (
             <div className="banner banner-amber" role="status">
               <Icon name="signal" size={22} />
-              <div className="grow"><b>실제 위치를 받는 중이에요</b><small>처음 위치를 잡는 데 몇 초 걸릴 수 있어요.</small></div>
+              <div className="grow"><b>실제 위치 받는 중</b><small>처음 위치를 잡는 데 몇 초 걸림</small></div>
             </div>
           )}
           {weak && !gi.error && (
             <div className="banner banner-amber" role="status">
               <Icon name="signal" size={22} />
-              <div className="grow"><b>위치 신호가 약해요</b><small>마지막 위치({fmtClock(gi.lastFixAt, true)} 확인)를 표시하고 있어요.</small></div>
+              <div className="grow"><b>위치 신호 약함</b><small>마지막 위치({fmtClock(gi.lastFixAt, true)} 확인) 표시 중</small></div>
             </div>
           )}
           {!gps && app.demo.gpsLost && (
             <div className="banner banner-amber" role="status">
               <Icon name="signal" size={22} />
-              <div className="grow"><b>GPS 신호를 받지 못하고 있어요</b><small>마지막 위치({fmtClock(app.demo.gpsLostAt || app.clock(), true)} 확인)를 표시하고 있어요.</small></div>
+              <div className="grow"><b>GPS 신호 수신 안 됨</b><small>마지막 위치({fmtClock(app.demo.gpsLostAt || app.clock(), true)} 확인) 표시 중</small></div>
             </div>
           )}
           {g.deviated && (
             <div className="banner banner-amber" role="alert">
               <Icon name="alert" size={22} />
-              <div className="grow"><b>경로에서 30m 이상 벗어났어요</b><small>알림을 못 쓰는 기기에서는 화면 안에서 알려요.</small></div>
+              <div className="grow"><b>경로에서 30m 이상 벗어남</b><small>알림을 못 쓰는 기기는 화면 안에서 안내</small></div>
               <button className="btn btn-amber btn-sm" disabled={busy} onClick={doReroute}>{busy ? '찾는 중…' : '재탐색'}</button>
             </div>
           )}
         </div>
         <div className="map-bottom">
           {/* 화면 낭독기용: 거리 숫자가 바뀔 때마다 읽지 않도록, 어두운 길에 들어가고 나올 때만 바뀌는 문장 */}
-          <span className="sr-only" aria-live="polite">{darkNow ? '어두운 길을 지나는 중이에요' : darkNext ? '앞에 어두운 길이 있어요' : ''}</span>
+          <span className="sr-only" aria-live="polite">{darkNow ? '어두운 길 지나는 중' : darkNext ? '앞에 어두운 길 있음' : ''}</span>
           {(top || darkNow || darkNext) && (
             <div className="guide-chips">
               {/* 순서: 어두운 길 알림 → (펼친 목록) → 도움 장소 버튼. 목록이 자기 버튼 바로 위에 붙게 */}
@@ -173,13 +173,13 @@ export default function GuideScreen() {
             ) : (
               <button className="share-row" onClick={() => app.setSheet('share')}>
                 <span className="share-ic"><Icon name="link" size={18} /></span>
-                <div className="grow"><b>보호자에게 위치 공유하기</b><small>{app.share ? (app.share.status === 'expired' ? '이전 링크는 만료되었어요' : '이전 공유는 종료되었어요') : '링크를 만들어 문자로 보낼 수 있어요'}</small></div>
+                <div className="grow"><b>보호자에게 위치 공유하기</b><small>{app.share ? (app.share.status === 'expired' ? '이전 링크 만료' : '이전 공유 종료') : '링크를 만들어 문자로 보내기'}</small></div>
                 <Icon name="plus" size={18} />
               </button>
             )}
             <div className="guide-actions">
               <button className="btn btn-secondary" style={{ flex: 1 }} onClick={app.endGuide}>안내 종료</button>
-              <button className="btn btn-sos" aria-label="SOS 긴급 도움 요청" onClick={app.startSos}><b>SOS</b><small>{SOS_CANCEL_SEC}초 안에 취소할 수 있어요</small></button>
+              <button className="btn btn-sos" aria-label="SOS 긴급 도움 요청" onClick={app.startSos}><b>SOS</b><small>{SOS_CANCEL_SEC}초 안에 취소 가능</small></button>
             </div>
           </section>
         </div>

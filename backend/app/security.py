@@ -47,7 +47,7 @@ def current_user(cred: HTTPAuthorizationCredentials | None = Depends(_bearer), d
     try:
         payload = jwt.decode(cred.credentials, JWT_SECRET, algorithms=["HS256"])
     except jwt.ExpiredSignatureError:
-        raise ApiError(401, "TOKEN_EXPIRED", "로그인이 만료됐어요. 다시 로그인해 주세요.")
+        raise ApiError(401, "TOKEN_EXPIRED", "로그인 만료. 다시 로그인 필요")
     except jwt.InvalidTokenError:
         raise ApiError(401, "LOGIN_REQUIRED", "로그인이 필요해요.")
     user = db.get(User, int(payload["sub"]))

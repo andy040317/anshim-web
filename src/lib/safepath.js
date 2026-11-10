@@ -16,7 +16,7 @@ const tileCache = new Map(); // 칸 번호 → Promise(칸 데이터)
 function loadMeta() {
   if (!metaPromise) {
     metaPromise = fetch(GRAPH_DIR + '/meta.json')
-      .then(r => { if (!r.ok) throw new Error('도로망 데이터가 없어요 (scripts/step6_export_graph.py 실행 필요)'); return r.json(); })
+      .then(r => { if (!r.ok) throw new Error('도로망 데이터 없음 (scripts/step6_export_graph.py 실행 필요)'); return r.json(); })
       .then(m => ({ ...m, tileSet: new Set(m.tiles) }))
       .catch(e => { metaPromise = null; throw e; });
   }

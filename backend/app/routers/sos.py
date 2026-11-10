@@ -55,7 +55,7 @@ def start_sos(body: SosIn, user: User = Depends(current_user), db: Session = Dep
 def end_sos(sos_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     ev = db.scalar(select(SosEvent).where(SosEvent.id == sos_id, SosEvent.user_id == user.id))
     if ev is None:
-        raise ApiError(404, "SOS_NOT_FOUND", "SOS 기록을 찾지 못했어요.")
+        raise ApiError(404, "SOS_NOT_FOUND", "SOS 기록 없음")
     if ev.ended_at is None:
         ev.ended_at = now_utc()
     if ev.share is not None and ev.share.is_active() and ev.share.kind == "sos":

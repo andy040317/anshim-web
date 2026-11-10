@@ -34,7 +34,7 @@ function shelterText(f) {
   if (f.type === 'store') return { name: f.name || '편의점', desc: '편의점 · 대피 우선순위 높음 (사람이 있는 곳)' };
   if (f.type === 'police') return { name: f.name, desc: (f.kind || '지구대·파출소') + ' · 경찰에 바로 도움 요청' };
   if (f.type === 'fire') return { name: f.name, desc: '119안전센터' + (f.tel ? ' · ' + f.tel : '') };
-  return { name: FAC_NAME.bell, desc: '누르면 관제센터와 연결돼요' };
+  return { name: FAC_NAME.bell, desc: '누르면 관제센터 연결' };
 }
 const keyOf = f => f.type + ':' + f.lat + ',' + f.lng;
 
@@ -133,8 +133,8 @@ export default function SosFlow() {
             </svg>
             <b>{s.left}</b>
           </div>
-          <h2 id="sos-title">{s.left}초 뒤 SOS를 실행해요</h2>
-          <p>실수로 눌렀다면 지금 취소하세요. 취소하면 보호자 공유를 시작하지 않아요.</p>
+          <h2 id="sos-title">{s.left}초 뒤 SOS 실행</h2>
+          <p>실수로 눌렀다면 지금 취소 · 취소하면 보호자 공유 안 함</p>
           <button className="btn btn-cancel" autoFocus onClick={app.cancelSos}>취소</button>
           <button className="btn btn-line" onClick={() => app.setSos(x => ({ ...x, left: 0 }))}>기다리지 않고 바로 실행</button>
         </div>
@@ -146,10 +146,10 @@ export default function SosFlow() {
   const sh = app.share && app.share.status === 'active' && app.share.type === 'sos' ? app.share : null;
   const names = sh ? app.guardians.filter(g => sh.guardianIds.includes(g.id)).map(g => g.name).join(', ') : '';
   let shareState;
-  if (!app.guardians.length) shareState = ['muted', '등록된 보호자가 없어서 공유하지 않았어요. 신고 문안은 준비했어요.'];
-  else if (s.shareFailed) shareState = ['st-err', '통신 오류로 보호자에게 공유하지 못했어요. 문자로 직접 알려 주세요.'];
-  else if (sh) shareState = ['st-ok', names + '에게 긴급 위치를 공유하고 있어요.'];
-  else shareState = ['muted', '보호자 공유를 시작하는 중이에요…'];
+  if (!app.guardians.length) shareState = ['muted', '등록된 보호자 없음 · 공유 안 함. 신고 문안은 준비 완료'];
+  else if (s.shareFailed) shareState = ['st-err', '통신 오류로 보호자 공유 실패. 문자로 직접 알리기'];
+  else if (sh) shareState = ['st-ok', names + '에게 긴급 위치 공유 중'];
+  else shareState = ['muted', '보호자 공유 시작 중…'];
 
   // 고른 후보까지 남은 거리 (경로 위에 내 위치를 맞춰서 계산)
   let remain = null, off = false, reached = false;
@@ -170,7 +170,7 @@ export default function SosFlow() {
       <div className="sos-map">
         <KakaoMap view={view} user={pos} userStale={stale} routes={mapRoutes} marks={marks}
           onMarkClick={i => pick(cands[i])} facVersion={app.facVersion} follow mapType={app.mapType} label="SOS 지도: 내 위치와 가까운 대피 후보" />
-        {!pos && <div className="sos-map-msg">위치를 확인하지 못해 지도에 표시할 수 없어요.</div>}
+        {!pos && <div className="sos-map-msg">위치 확인 실패 · 지도 표시 불가</div>}
       </div>
       <div className="scroll sos-body">
         <section className="sos-card" aria-label="가까운 대피 후보">
@@ -185,17 +185,17 @@ export default function SosFlow() {
                 <span className="mono small">약 {fmtDist(f.d)}</span>
               </button>
             );
-          }) : <p className="small muted">{pos ? '3km 안에서 대피 후보를 찾지 못했어요. 밝고 사람이 많은 큰길로 이동하세요.' : '위치를 확인하면 가까운 편의점·지구대·비상벨을 보여드려요.'}</p>}
+          }) : <p className="small muted">{pos ? '3km 안에 대피 후보 없음. 밝고 사람이 많은 큰길로 이동' : '위치 확인 후 가까운 편의점·지구대·비상벨 표시'}</p>}
           {sel && (
             <div className="sos-route" role="status">
-              {route && route.status === 'loading' && <p className="small"><span className="spinner sm" aria-hidden="true" /> {selText.name}까지 도보 경로를 찾는 중이에요…</p>}
+              {route && route.status === 'loading' && <p className="small"><span className="spinner sm" aria-hidden="true" /> {selText.name}까지 도보 경로 찾는 중…</p>}
               {routeOk && (reached
-                ? <p className="small st-ok"><b>{selText.name}에 도착했어요.</b> 안으로 들어가 도움을 요청하세요.</p>
+                ? <p className="small st-ok"><b>{selText.name} 도착</b> · 안으로 들어가 도움 요청</p>
                 : <p className="small"><b>{selText.name}</b>까지 남은 거리 <b>{fmtDist(remain)}</b> · 약 {fmtMin(remain)}
                   {route.engine === 'straight' && <span className="muted"> (경로 서버 연결 실패, 직선 표시)</span>}</p>)}
               {routeOk && off && !reached && (
                 <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
-                  <span className="small st-err">경로에서 벗어났어요.</span>
+                  <span className="small st-err">경로 이탈</span>
                   <button className="btn btn-line btn-sm" onClick={repick}>지금 위치에서 다시 찾기</button>
                 </div>
               )}
@@ -205,13 +205,13 @@ export default function SosFlow() {
                   <Icon name="map" size={16} />카카오맵으로 길찾기
                 </a>
               )}
-              <p className="small muted">카카오맵 앱이 설치되어 있으면 앱에서 열 수 있어요. 이 화면으로 돌아오면 SOS는 계속 실행 중이에요.</p>
+              <p className="small muted">카카오맵 앱이 있으면 앱에서 열림. 이 화면으로 돌아와도 SOS는 계속 실행 중</p>
             </div>
           )}
         </section>
         <section className="sos-card alarm" aria-label="경보음">
           <div className={'bars' + (s.alarm ? '' : ' off')} aria-hidden="true"><span /><span /><span /><span /></div>
-          <div className="grow"><b>{s.alarm ? '경보음이 울리고 있어요' : '경보음을 껐어요'}</b><small>무음·진동 모드여도 울려요. 앱으로 패키징한 뒤 네이티브 기능으로 만들어요.</small></div>
+          <div className="grow"><b>{s.alarm ? '경보음 울리는 중' : '경보음 꺼짐'}</b><small>무음·진동 모드에서도 울림. 앱 패키징 후 네이티브 기능으로 구현 예정</small></div>
           <button className="btn btn-line btn-sm" onClick={() => app.setSos(x => ({ ...x, alarm: !x.alarm }))}>{s.alarm ? '끄기' : '켜기'}</button>
         </section>
         <section className="sos-card" aria-label="내 위치">
@@ -219,12 +219,12 @@ export default function SosFlow() {
           {s.pos ? (
             <>
               <p className="mono">위도 {s.pos.lat.toFixed(6)} · 경도 {s.pos.lng.toFixed(6)}</p>
-              <p className="small muted">{s.stale ? 'GPS 신호가 끊겨 마지막 위치를 보여드려요 · ' + fmtClock(s.at, true) + ' 확인' : fmtClock(s.at, true) + ' 확인'}
-                {gpsLive ? ' · 지도에는 지금 위치를 실시간으로 보여줘요' : ''}</p>
+              <p className="small muted">{s.stale ? 'GPS 신호 끊김 · 마지막 위치 표시 · ' + fmtClock(s.at, true) + ' 확인' : fmtClock(s.at, true) + ' 확인'}
+                {gpsLive ? ' · 지도에는 현재 위치 실시간 표시' : ''}</p>
             </>
           ) : (
             <>
-              <p className="small muted">현재 위치를 확인하지 못했어요. 지금 있는 장소를 적어 주세요.</p>
+              <p className="small muted">현재 위치 확인 실패. 지금 있는 장소를 직접 입력</p>
               <Field id="sos-place" label="지금 있는 장소" value={place} placeholder="예: 반월당역 2번 출구 앞"
                 onChange={v => { setPlace(v); setReport(buildReport(name, null, null, false, v)); }} />
             </>
@@ -240,17 +240,17 @@ export default function SosFlow() {
           <textarea id="sos-report" className="input msg" rows={6} value={report} onChange={e => setReport(e.target.value)} />
           <div className="btn-row">
             <CopyButton text={report} label="문안 복사" />
-            <button className="btn btn-secondary btn-sm" onClick={() => app.showToast('실제 앱에서는 112로 보낼 문자 앱이 열려요. 시연에서는 열지 않아요.')}><Icon name="message" size={16} />문자 앱 열기</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => app.showToast('실제 앱에서는 112 문자 앱이 열림 · 시연에서는 열지 않음')}><Icon name="message" size={16} />문자 앱 열기</button>
           </div>
-          <p className="small muted">‘상황’에 내용을 덧붙인 뒤 직접 보내 주세요. 문자를 실제로 보냈는지는 앱이 알 수 없어요.</p>
+          <p className="small muted">‘상황’에 내용을 덧붙인 뒤 직접 보내기. 실제 발송 여부는 앱이 알 수 없음</p>
         </section>
       </div>
       <footer className="sos-foot">
         {confirmEnd ? (
           <>
-            <p className="small">상황이 끝났나요? 경보음을 멈추고 보호자 긴급 공유를 종료해요.</p>
+            <p className="small">상황 종료 확인 · 경보음과 보호자 긴급 공유 종료</p>
             <div className="btn-row">
-              <button className="btn btn-line" onClick={() => setConfirmEnd(false)}>아직이에요</button>
+              <button className="btn btn-line" onClick={() => setConfirmEnd(false)}>아직 아님</button>
               <button className="btn btn-light" onClick={app.endSos}>상황 종료</button>
             </div>
           </>

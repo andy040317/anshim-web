@@ -17,7 +17,7 @@ export default function MyInfoScreen() {
   const toggleConsent = () => {
     const next = denied; // 지금 거부 상태면 동의로, 아니면 철회로
     app.changeConsent(next)
-      .then(() => app.showToast(next ? '위치 사용에 동의했어요.' : '위치 동의를 철회했어요. 위치 추적과 공유를 멈췄어요.'))
+      .then(() => app.showToast(next ? '위치 사용 동의 완료' : '위치 동의 철회 · 위치 추적과 공유 중단'))
       .catch(e => app.showToast(e.message));
   };
 
@@ -33,16 +33,16 @@ export default function MyInfoScreen() {
           <section className="set-group" aria-label="권한과 알림">
             <h2 className="sec-label">권한과 알림</h2>
             <div className="set-row">
-              <div className="grow"><b>위치 정보 사용</b><small>{denied ? '동의 안 함 · 출발지를 직접 정해요' : '동의함 · 안내와 공유가 끝나면 삭제돼요'}</small></div>
+              <div className="grow"><b>위치 정보 사용</b><small>{denied ? '동의 안 함 · 출발지 직접 선택' : '동의함 · 안내·공유 종료 시 삭제'}</small></div>
               <button className="btn btn-ghost btn-sm" onClick={toggleConsent}>{denied ? '동의하기' : '동의 철회'}</button>
             </div>
             <Switch checked={notif} onChange={setNotif} label="이탈·도착 알림"
-              hint={pushOk ? '이 브라우저는 웹 푸시를 지원해요.' : '이 브라우저는 웹 푸시를 지원하지 않아 화면 안 메시지로 알려요.'} />
+              hint={pushOk ? '이 브라우저는 웹 푸시 지원' : '이 브라우저는 웹 푸시 미지원 · 화면 안 메시지로 안내'} />
           </section>
           <section className="set-group" aria-label="서비스 정보">
             <h2 className="sec-label">서비스 정보</h2>
             <div className="set-row"><div className="grow"><b>서비스 지역</b><small>대구광역시 전체 (군위군 포함)</small></div></div>
-            <div className="set-row"><div className="grow"><b>위험도 안내</b><small>경로끼리 비교하기 위한 상대 지표예요. 실제 안전을 보장하지 않아요.</small></div></div>
+            <div className="set-row"><div className="grow"><b>위험도 안내</b><small>경로끼리 비교하기 위한 상대 지표 · 실제 안전을 보장하지 않음</small></div></div>
             {/* 지금 반영된 데이터: public/data/risk/ (구간 위험도) + public/data/*.json (안전시설 위치) 기준 */}
             <div className="set-row"><div className="grow"><b>지금 반영된 데이터</b><small>위험도: 범죄주의구간·시간대별 유동인구·CCTV·안전비상벨·보안등·유흥주점·길 종류 · 안전시설: 지구대·파출소·119안전센터·편의점 (대구 기준)</small></div></div>
           </section>

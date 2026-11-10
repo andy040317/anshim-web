@@ -50,7 +50,7 @@ def test_종료_토큰은_차단되고_위치가_지워짐(client):
 
     r = client.get("/shares/" + s["token"])
     assert r.status_code == 410
-    assert r.json() == {"code": "LINK_CLOSED", "message": "김안심님이 목적지에 도착해서 공유가 끝났어요.", "status": "ended", "reason": "arrived"}
+    assert r.json() == {"code": "LINK_CLOSED", "message": "김안심님 목적지 도착 · 공유 종료", "status": "ended", "reason": "arrived"}
     with SessionLocal() as db:
         row = db.get(Share, s["id"])
         assert row.last_lat is None and row.route is None  # 목적이 끝난 위치정보는 삭제
@@ -67,7 +67,7 @@ def test_만료_토큰은_차단(client):
         db.commit()
     r = client.get("/shares/" + s["token"])
     assert r.status_code == 410 and r.json()["status"] == "expired"
-    assert r.json()["message"] == "공유 시간이 지나서 더 이상 위치를 볼 수 없어요."
+    assert r.json()["message"] == "공유 시간 만료 · 위치 조회 불가"
 
 
 def test_새_공유를_시작하면_이전_링크는_끝남(client):
@@ -115,4 +115,4 @@ def test_좌표_범위_검사(client):
     gid = add_guardian(client, h)
     s = start(client, h, gid)
     r = client.post(f"/shares/{s['id']}/locations", json={"lat": 135, "lng": 128.6}, headers=h)
-    assert r.status_code == 422 and r.json()["message"] == "위치 좌표가 올바르지 않아요."
+    assert r.status_code == 422 and r.json()["message"] == "위치 좌표 오류"

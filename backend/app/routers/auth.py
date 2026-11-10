@@ -37,13 +37,13 @@ def check_id(id: str = Query(max_length=50), db: Session = Depends(get_db)):
 @router.post("/signup", status_code=201)
 def signup(body: SignupIn, db: Session = Depends(get_db)):
     if body.id in RESERVED_IDS or db.scalar(select(User.id).where(User.login_id == body.id)) is not None:
-        raise ApiError(409, "DUPLICATE_ID", "이미 사용 중인 아이디예요.")
+        raise ApiError(409, "DUPLICATE_ID", "이미 사용 중인 아이디")
     db.add(User(login_id=body.id, name=body.name, password_hash=hash_password(body.pw)))
     try:
         db.commit()
     except IntegrityError:  # 같은 아이디로 거의 동시에 가입한 경우
         db.rollback()
-        raise ApiError(409, "DUPLICATE_ID", "이미 사용 중인 아이디예요.")
+        raise ApiError(409, "DUPLICATE_ID", "이미 사용 중인 아이디")
     return {"id": body.id, "name": body.name}
 
 
@@ -52,7 +52,7 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.login_id == body.id.strip()))
     ok = verify_password(body.pw, user.password_hash if user else DUMMY_HASH)
     if not user or not ok:
-        raise ApiError(401, "AUTH_FAILED", "아이디 또는 비밀번호가 맞지 않아요.")
+        raise ApiError(401, "AUTH_FAILED", "아이디 또는 비밀번호 불일치")
     return LoginOut(token=create_login_token(user.id), user=user_out(user))
 
 

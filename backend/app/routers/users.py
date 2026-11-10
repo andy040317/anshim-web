@@ -43,10 +43,10 @@ def withdraw(body: WithdrawIn, user: User = Depends(current_user), db: Session =
        - SOS 기록도 함께 지움: 긴급 기록 보존 기간이 정해지면(구조설계서 '설계 확정 필요 사항') 그때 다시 정함
     """
     if not verify_password(body.pw, user.password_hash):
-        raise ApiError(403, "WRONG_PASSWORD", "비밀번호가 맞지 않아요.")
+        raise ApiError(403, "WRONG_PASSWORD", "비밀번호 불일치")
     active_sos = db.scalar(select(SosEvent.id).where(SosEvent.user_id == user.id, SosEvent.ended_at.is_(None)))
     if active_sos is not None:
-        raise ApiError(409, "SOS_ACTIVE", "SOS가 진행 중이라 탈퇴할 수 없어요. 상황을 종료한 뒤 다시 시도해 주세요.", sosId=active_sos)
+        raise ApiError(409, "SOS_ACTIVE", "SOS 진행 중이라 탈퇴 불가. 상황 종료 후 다시 시도", sosId=active_sos)
 
     # DB 의 '같이 지우기(CASCADE)' 설정에만 맡기지 않고 직접 순서대로 지움 (SQLite 테스트에서도 똑같이 동작)
     my_shares = select(Share.id).where(Share.user_id == user.id)

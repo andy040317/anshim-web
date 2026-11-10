@@ -16,10 +16,10 @@ export function timeInfo(hour) {
     night, dark,
     label: night ? '심야 기준' : dark ? '야간 기준' : '주간 기준',
     desc: night
-      ? '심야(22~04시)에는 골목·보안등에 더해 유흥주점 밀집 구간을 더 위험하게 계산해요.'
+      ? '심야(22~04시): 골목·보안등에 더해 유흥주점 밀집 구간을 더 위험하게 계산'
       : dark
-        ? '어두운 시간(18~06시)에는 골목과 보안등 유무를 위험도에 반영해요.'
-        : '낮에는 범죄주의구간·유동인구·CCTV·대피 거점을 기준으로 계산해요.',
+        ? '어두운 시간(18~06시): 골목과 보안등 유무를 위험도에 반영'
+        : '낮: 범죄주의구간·유동인구·CCTV·대피 거점 기준으로 계산',
   };
 }
 
@@ -34,7 +34,7 @@ export function loadRiskMeta() {
       .then(m => ({ ...m, tileSet: new Set(m.tiles) }))
       .catch(() => {
         metaPromise = null; // 다음에 다시 시도할 수 있게
-        throw new Error('위험도 데이터가 없어요. 프로젝트 폴더에서 py scripts/step5_export_web.py 를 실행해 주세요.');
+        throw new Error('위험도 데이터 없음. 프로젝트 폴더에서 py scripts/step5_export_web.py 실행 필요');
       });
   }
   return metaPromise;

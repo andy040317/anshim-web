@@ -91,7 +91,7 @@ py scripts/step6_export_graph.py     # 위험도 반영 길 찾기용 도로망 
 - 근거: CCTV 경유 대수, 보안등 구간 %, 골목 %, 범죄주의 7등급 이상 구간 길이, 심야(22~04시) 유흥업소 밀집 구간 길이
 - 유흥주점은 **지도에 표시하지 않고** 위험도 계산과 경로 카드 근거("심야 유흥업소 밀집 구간 통과")에만 쓴다
 - 위험도 단계: 45 미만 낮음 · 55 미만 보통 · 그 이상 높음 (`src/config.js`의 `RISK_LEVELS`)
-- `public/data/risk/`가 없으면 경로 비교 화면에 "step5_export_web.py 를 실행해 주세요" 안내가 나온다
+- `public/data/risk/`가 없으면 경로 비교 화면에 "step5_export_web.py 실행 필요" 안내가 나온다
 
 **후보 경로 만들기** (`src/lib/router.js`)
 1. OSRM에서 바로 가는 길 + 다른 길 몇 개 (OSRM alternatives)
@@ -201,11 +201,11 @@ py scripts/prepare_map_layers.py
 
 | 증상 | 확인할 것 |
 |---|---|
-| "카카오 키가 없어요" | `.env` 파일 이름(앞에 점), 키 값, 서버 재실행. 배포 사이트면 Vercel Environment Variables + Redeploy |
-| "지도를 준비하지 못했어요" | 지금 주소(`http://localhost:5173` 또는 `https://○○.vercel.app`)가 카카오에 등록됐는지, 카카오맵 사용 설정 ON |
+| "카카오 키 없음" | `.env` 파일 이름(앞에 점), 키 값, 서버 재실행. 배포 사이트면 Vercel Environment Variables + Redeploy |
+| "지도 준비 실패" | 지금 주소(`http://localhost:5173` 또는 `https://○○.vercel.app`)가 카카오에 등록됐는지, 카카오맵 사용 설정 ON |
 | 경로가 직선으로만 나옴 | 공개 경로 서버 연결 실패 (잠시 뒤 다시 시도). `API 기록` 탭에서 사유 확인 |
 | 지도가 회색 | 브라우저 창 크기를 한 번 바꿔 본다. F12 → Console 에러 확인 |
-| 안내 중 "실제 위치를 받지 못하고 있어요" | 브라우저 위치 권한 허용, 폰은 HTTPS 주소인지 확인, 안 되면 배너의 "시연 이동" |
+| 안내 중 "실제 위치 수신 안 됨" | 브라우저 위치 권한 허용, 폰은 HTTPS 주소인지 확인, 안 되면 배너의 "시연 이동" |
 | 지구대·편의점·보안등이 안 보임 | `public/data/`에 police·stores·lamps.json이 있는지 (`py scripts/prepare_map_layers.py`) |
-| "서버에 연결하지 못했어요" | Render 무료 서버는 잠들어 있으면 깨는 데 1분쯤 걸린다. 발표 전에 `https://○○.onrender.com/health`를 한 번 열어 둔다. 계속 안 되면 Vercel의 `VITE_API_URL` 값 확인 |
+| "서버 연결 실패" | Render 무료 서버는 잠들어 있으면 깨는 데 1분쯤 걸린다. 발표 전에 `https://○○.onrender.com/health`를 한 번 열어 둔다. 계속 안 되면 Vercel의 `VITE_API_URL` 값 확인 |
 | 새로고침하면 가입한 아이디로 로그인이 안 됨 | `VITE_API_URL`이 비어 있어서 가짜 API로 동작 중이다 (가짜 API는 새로고침하면 지워진다) |

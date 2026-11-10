@@ -107,7 +107,7 @@ export default function App({ onReset }) {
     setTimeout(async () => {
       if (demoRef.current.commError) {
         pushLog(method, path, '연결 실패', opts.note, local);
-        reject({ code: 'NETWORK', message: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.' });
+        reject({ code: 'NETWORK', message: '서버 연결 실패. 인터넷 연결 확인 후 다시 시도' });
         return;
       }
       try {
@@ -128,7 +128,7 @@ export default function App({ onReset }) {
   const srv = useCallback((method, path, body, opts = {}) => {
     if (demoRef.current.commError) {
       pushLog(method, path, '연결 실패', opts.note);
-      return Promise.reject({ code: 'NETWORK', message: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.' });
+      return Promise.reject({ code: 'NETWORK', message: '서버 연결 실패. 인터넷 연결 확인 후 다시 시도' });
     }
     return request(method, path, { body, token: tokenRef.current })
       .then(r => { pushLog(method, path, opts.status || 200, opts.note); return r; })
@@ -140,7 +140,7 @@ export default function App({ onReset }) {
     loadFacilities()
       // 시설 데이터는 아직 서버가 아니라 public/data 파일에서 읽음 → 진짜 서버 모드에서는 '브라우저 계산'으로 기록
       .then(s => { setFacVersion(v => v + 1); pushLog('GET', '/facilities', 200, 'CCTV ' + s.cctv.length + '곳 · 비상벨 ' + s.bell.length + '곳 · 119 ' + s.fire.length + '곳', USE_SERVER); })
-      .catch(e => { pushLog('GET', '/facilities', 'ERR', e.message, USE_SERVER); showToast('안전시설 데이터를 불러오지 못했어요.'); });
+      .catch(e => { pushLog('GET', '/facilities', 'ERR', e.message, USE_SERVER); showToast('안전시설 데이터 불러오기 실패'); });
     loadKakaoMap()
       .then(() => setKakaoState({ status: 'ready', error: '' }))
       .catch(e => setKakaoState({ status: 'error', error: e.message }));
@@ -157,18 +157,18 @@ export default function App({ onReset }) {
   // ── 내 위치 (브라우저 Geolocation) ──
   const fallbackToDemo = reason => {
     setMyPos({ lat: DEMO_LOCATION.lat, lng: DEMO_LOCATION.lng, source: 'demo' });
-    if (reason) showToast(reason + ' 시연 위치(대구 중구)를 사용해요.');
+    if (reason) showToast(reason + ' · 시연 위치(대구 중구) 사용');
   };
   const locate = () => {
-    if (!('geolocation' in navigator)) { fallbackToDemo('이 브라우저는 위치 기능이 없어요.'); return; }
+    if (!('geolocation' in navigator)) { fallbackToDemo('위치 기능 미지원 브라우저'); return; }
     navigator.geolocation.getCurrentPosition(
       p => {
         const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
-        if (!inDaegu(pos)) { fallbackToDemo('지금 위치가 서비스 지역(대구) 밖이에요.'); return; }
+        if (!inDaegu(pos)) { fallbackToDemo('현재 위치가 서비스 지역(대구) 밖'); return; }
         setMyPos({ ...pos, source: 'gps' });
         pushLog('EXT', 'Geolocation API', 200, '현재 위치 받음');
       },
-      err => fallbackToDemo(err.code === 1 ? '브라우저 위치 권한이 꺼져 있어요.' : '위치를 확인하지 못했어요.'),
+      err => fallbackToDemo(err.code === 1 ? '브라우저 위치 권한 꺼짐' : '위치 확인 실패'),
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
     );
   };
@@ -193,7 +193,7 @@ export default function App({ onReset }) {
 
   /* ── 인증 ── */
   const login = (id, pw) => {
-    const done = (u, savedConsent) => { setMe(u); setScreen(savedConsent === null ? 'consent' : 'main'); showToast(u.name + '님, 반가워요.'); };
+    const done = (u, savedConsent) => { setMe(u); setScreen(savedConsent === null ? 'consent' : 'main'); showToast(u.name + '님 로그인 완료'); };
     if (USE_SERVER) {
       return srv('POST', '/auth/login', { id, pw }).then(async r => {
         tokenRef.current = r.token;
@@ -204,7 +204,7 @@ export default function App({ onReset }) {
     }
     return call('POST', '/auth/login', () => {
       const u = users.find(x => x.id === id && x.pw === pw);
-      if (!u) fail(401, 'AUTH_FAILED', '아이디 또는 비밀번호가 맞지 않아요.');
+      if (!u) fail(401, 'AUTH_FAILED', '아이디 또는 비밀번호 불일치');
       return u;
     }).then(u => done(u, consent));
   };
@@ -214,10 +214,10 @@ export default function App({ onReset }) {
   const signup = data => (USE_SERVER
     ? srv('POST', '/auth/signup', data, { status: 201 })
     : call('POST', '/auth/signup', () => {
-      if (users.some(u => u.id === data.id)) fail(409, 'DUPLICATE_ID', '이미 사용 중인 아이디예요.');
+      if (users.some(u => u.id === data.id)) fail(409, 'DUPLICATE_ID', '이미 사용 중인 아이디');
       setUsers(us => [...us, data]);
       return true;
-    }, { status: 201 })).then(() => { setPrefillId(data.id); setScreen('login'); showToast('가입했어요. 로그인해 주세요.'); });
+    }, { status: 201 })).then(() => { setPrefillId(data.id); setScreen('login'); showToast('가입 완료. 로그인 필요'); });
   // 위치 동의 바꾸기: 동의 화면·내 정보·경로 비교의 '권한 허용'·시연 도구가 모두 이 함수 하나를 씀
   // 진짜 서버면 서버에 저장 (저장 안 된 동의로는 서버가 위치공유를 막음)
   // 동의를 거두면 안내와 위치공유를 멈춤 (FR-07, SR-01)
@@ -234,7 +234,7 @@ export default function App({ onReset }) {
   };
   // 로그인 직후 동의 화면에서 고를 때
   const decideConsent = ok => changeConsent(ok)
-    .then(() => { setScreen('main'); if (!ok) showToast('지도를 누르거나 검색해서 출발지를 정해 주세요.'); })
+    .then(() => { setScreen('main'); if (!ok) showToast('지도 터치 또는 검색으로 출발지 선택'); })
     .catch(e => { showToast(e.message); throw e; });
   const logout = () => {
     if (share && share.status === 'active') endShare('user'); // 로그아웃하면 진행 중인 공유도 끝냄
@@ -252,8 +252,8 @@ export default function App({ onReset }) {
     : call('DELETE', '/users/me', () => {
       // 가짜 API 도 서버와 같은 규칙
       const u = users.find(x => x.id === me.id);
-      if (!u || u.pw !== pw) fail(403, 'WRONG_PASSWORD', '비밀번호가 맞지 않아요.');
-      if (sos && sos.id) fail(409, 'SOS_ACTIVE', 'SOS가 진행 중이라 탈퇴할 수 없어요. 상황을 종료한 뒤 다시 시도해 주세요.');
+      if (!u || u.pw !== pw) fail(403, 'WRONG_PASSWORD', '비밀번호 불일치');
+      if (sos && sos.id) fail(409, 'SOS_ACTIVE', 'SOS 진행 중이라 탈퇴 불가. 상황 종료 후 다시 시도');
       setUsers(list => list.filter(x => x.id !== me.id));
     }, { status: 204, note: '회원 탈퇴' }))
     .then(() => {
@@ -263,7 +263,7 @@ export default function App({ onReset }) {
       setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null);
       setStartPick(null); setDestPick(null);
       setScreen('login');
-      showToast('탈퇴가 완료됐어요. 그동안 이용해 주셔서 고마워요.');
+      showToast('탈퇴 완료');
     });
   // 탈퇴를 막고 있는 SOS 끝내기 (앱이 SOS 화면을 이미 닫아 버린 경우에도 서버의 SOS 를 종료)
   const endSosForWithdraw = sosId => {
@@ -277,15 +277,15 @@ export default function App({ onReset }) {
   /* ── 지도에서 고른 지점 ── */
   const openPick = p => { setPickPoint(p); setSheet('pick'); };
   const choosePlace = (role, place) => {
-    if (role === 'start') { setStartPick(place); showToast('출발지를 정했어요.'); }
-    else { setDestPick(place); showToast('목적지를 정했어요.'); }
+    if (role === 'start') { setStartPick(place); showToast('출발지 설정 완료'); }
+    else { setDestPick(place); showToast('목적지 설정 완료'); }
     setSheet(null);
   };
 
   /* ── 경로 ── */
   const requestRoutes = (dest, opts = {}) => {
     const start = opts.start || routeStart();
-    if (!start) { showToast('출발지를 먼저 정해 주세요.'); return Promise.resolve(); }
+    if (!start) { showToast('출발지 먼저 선택 필요'); return Promise.resolve(); }
     // 출발 시각(0~23시): 앱 시계의 지금 시각 (7시 30분이면 7시). '다시 시도'는 처음 계산한 시각(opts.hour)을 그대로 씀
     const hour = opts.hour ?? new Date(clock()).getHours();
     const night = NIGHT_HOURS.includes(hour);
@@ -294,9 +294,9 @@ export default function App({ onReset }) {
     setTrip({ dest, start, hour, night, status: 'loading' });
     setScreen('routes');
     return call('POST', '/routes', async () => {
-      if (demoRef.current.routeFail) fail(422, 'NO_ROUTE', '이 목적지까지 걸어갈 수 있는 경로를 만들지 못했어요.');
-      if (!inDaegu(start) || !inDaegu(dest)) fail(400, 'OUT_OF_AREA', '출발지나 목적지가 서비스 지역(대구) 밖이에요.');
-      if (distM(start, dest) < 30) fail(400, 'TOO_CLOSE', '출발지와 목적지가 30m 안이라 경로를 만들 필요가 없어요.');
+      if (demoRef.current.routeFail) fail(422, 'NO_ROUTE', '이 목적지까지 도보 경로 생성 실패');
+      if (!inDaegu(start) || !inDaegu(dest)) fail(400, 'OUT_OF_AREA', '출발지 또는 목적지가 서비스 지역(대구) 밖');
+      if (distM(start, dest) < 30) fail(400, 'TOO_CLOSE', '출발지와 목적지가 30m 이내라 경로 불필요');
       await loadFacilities();
       return findRoutes(start, dest, hour, pushLog);
     }, { delay: 50, note: dest.name + ' · ' + hour + '시 위험도 기준' })
@@ -315,7 +315,7 @@ export default function App({ onReset }) {
     setGuide({ key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine }, total: pathLength(r.pts), d: 0, deviated: false, devPos: null, arrived: false, routeName: r.name, dest: trip.dest, mode: resolveMode(demo.guideMode) });
     setScreen('guide');
     // 공유가 실패해도 안내는 계속하되, 실패했다는 건 알려 줌 (예: 서버에 위치 동의가 저장되지 않은 경우)
-    if (withShare && guardians.length) createShare(guardians.map(g => g.id), 'normal').catch(e => showToast('위치공유를 시작하지 못했어요. ' + e.message));
+    if (withShare && guardians.length) createShare(guardians.map(g => g.id), 'normal').catch(e => showToast('위치공유 시작 실패. ' + e.message));
   };
   const endGuide = () => {
     if (share && share.status === 'active' && share.type === 'normal') endShare('user');
@@ -336,7 +336,7 @@ export default function App({ onReset }) {
     const g = guide;
     return call('POST', '/routes', () => rerouteFrom(g.devPos, g.dest, pushLog), { delay: 50, note: '이탈 지점에서 재탐색' }).then(route => {
       setGuide(x => ({ ...x, key: Date.now(), route, total: pathLength(route.pts), d: 0, deviated: false, devPos: null }));
-      showToast(route.engine === 'osrm' ? '새 경로로 안내할게요.' : '경로 서버에 연결하지 못해 목적지 방향(직선)으로 안내해요.');
+      showToast(route.engine === 'osrm' ? '새 경로로 안내' : '경로 서버 연결 실패 · 목적지 방향(직선)으로 안내');
     });
   };
   const skipToArrival = () => setGuide(g => g && ({ ...g, deviated: false, devPos: null, d: g.total, arrived: true }));
@@ -348,7 +348,7 @@ export default function App({ onReset }) {
   const watchOn = consent === true && (gpsGuide || gpsSos);
   useEffect(() => {
     if (!watchOn) return;
-    if (!('geolocation' in navigator)) { setGpsInfo(s => ({ ...s, error: '이 브라우저는 위치 기능이 없어요.' })); return; }
+    if (!('geolocation' in navigator)) { setGpsInfo(s => ({ ...s, error: '위치 기능 미지원 브라우저' })); return; }
     const id = navigator.geolocation.watchPosition(
       p => {
         const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
@@ -364,8 +364,8 @@ export default function App({ onReset }) {
         });
       },
       err => {
-        const msg = err.code === 1 ? '위치 권한이 꺼져 있어요. 브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.'
-          : '위치를 받지 못하고 있어요. 실외로 나가거나 잠시 기다려 주세요.';
+        const msg = err.code === 1 ? '위치 권한 꺼짐. 브라우저 설정에서 이 사이트의 위치 권한 허용 필요'
+          : '위치 수신 안 됨. 실외로 이동하거나 잠시 대기';
         setGpsInfo(s => ({ ...s, error: msg }));
       },
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
@@ -428,7 +428,7 @@ export default function App({ onReset }) {
       ? srv('POST', '/shares', shareBody(ids, type), { status: 201, note }).then(fromServerShare)
       : call('POST', '/shares', () => {
         // 진짜 서버와 똑같이: 위치 동의를 안 했으면 일반 공유는 거절 (SOS 긴급 공유는 동의와 상관없이 진행)
-        if (type === 'normal' && consent !== true) fail(403, 'CONSENT_REQUIRED', '위치 수집에 동의해야 위치를 공유할 수 있어요. 내 정보에서 동의를 바꿀 수 있어요.');
+        if (type === 'normal' && consent !== true) fail(403, 'CONSENT_REQUIRED', '위치 수집 동의 필요. 내 정보에서 변경 가능');
         const t = clock();
         return { id: makeToken(6), token: makeToken(22), type, guardianIds: ids, startedAt: t, expiresAt: t + SHARE_EXPIRE_MIN * 60000, status: 'active', last: { pos: posRef.current, at: t } };
       }, { status: 201, note });
@@ -442,7 +442,7 @@ export default function App({ onReset }) {
       : call('DELETE', '/shares/' + share.id, () => true, { note })).catch(() => {});
     setShare(s => s && ({ ...s, status: 'ended', reason }));
   };
-  const expireShare = () => { setShare(s => s && ({ ...s, status: 'expired', reason: 'expired' })); showToast('공유 링크가 만료되었어요.'); };
+  const expireShare = () => { setShare(s => s && ({ ...s, status: 'expired', reason: 'expired' })); showToast('공유 링크 만료'); };
   // 공유 중에는 5초마다 위치 전송 (시연 도구의 "수신 지연"을 켜면 멈춤)
   const shareActive = !!share && share.status === 'active';
   const shareRef = useRef(null);
@@ -467,7 +467,7 @@ export default function App({ onReset }) {
 
   /* ── SOS ── */
   const startSos = () => { setSheet(null); setSos({ phase: 'countdown', left: SOS_CANCEL_SEC }); };
-  const cancelSos = () => { setSos(null); showToast('SOS를 취소했어요. 위치공유는 시작하지 않았어요.'); };
+  const cancelSos = () => { setSos(null); showToast('SOS 취소 · 위치공유 시작 안 함'); };
   const activateSos = () => {
     const stale = demoRef.current.gpsLost;
     const at = stale ? demoRef.current.gpsLostAt || clock() : clock();
@@ -504,7 +504,7 @@ export default function App({ onReset }) {
       : call('POST', '/sos/' + (sos && sos.id) + '/end', () => true, { note: '상황 종료' })).catch(() => {});
     if (share && share.status === 'active' && share.type === 'sos') endShare('sos');
     setSos(null);
-    showToast('상황을 종료했어요. 긴급 공유도 끝냈어요.');
+    showToast('상황 종료 · 긴급 공유도 종료');
   };
 
   /* ── 패널에서 화면으로 바로 이동 (시연용) ── */
@@ -512,14 +512,14 @@ export default function App({ onReset }) {
   const jumpTo = key => {
     setPanelOpen(false); setSheet(null); setSos(null);
     if (['login', 'signup', 'findAccount'].includes(key)) { setViewAs('user'); setScreen(key); return; } // 로그인 없이 보는 화면
-    if (!me) { setViewAs('user'); setScreen('login'); showToast('먼저 로그인해 주세요. 처음이면 회원가입부터 해요.'); return; }
+    if (!me) { setViewAs('user'); setScreen('login'); showToast('로그인 필요. 처음이면 회원가입부터'); return; }
     if (key === 'consent') { setViewAs('user'); setScreen('consent'); return; }
-    if (consent === null) { setViewAs('user'); setScreen('consent'); showToast('위치 동의 여부를 먼저 정해 주세요.'); return; }
+    if (consent === null) { setViewAs('user'); setScreen('consent'); showToast('위치 동의 여부 먼저 선택 필요'); return; }
     const start = routeStart() || DEMO_LOCATION;
     if (key === 'guardianView') {
       // 보호자 화면은 위치공유 링크가 있어야 볼 수 있음
       if (shareActive) { setViewAs('guardian'); return; }
-      if (!guardians.length) { setViewAs('user'); setScreen('guardians'); showToast('보호자를 먼저 등록해 주세요.'); return; }
+      if (!guardians.length) { setViewAs('user'); setScreen('guardians'); showToast('보호자 먼저 등록 필요'); return; }
       createShare(guardians.map(g => g.id), 'normal')
         .then(() => setViewAs('guardian'))
         .catch(e => showToast(e.message)); // 예: 위치 동의를 안 했으면 공유를 만들 수 없음
@@ -530,7 +530,7 @@ export default function App({ onReset }) {
     if (key === 'guide') {
       if (guide) setScreen('guide');
       else if (trip && trip.status === 'ready') startGuide(false);
-      else { requestRoutes(destPick || DEMO_DEST, { start }); showToast('경로를 먼저 계산할게요. 안내 시작을 눌러 주세요.'); }
+      else { requestRoutes(destPick || DEMO_DEST, { start }); showToast('경로 먼저 계산 · 끝나면 안내 시작 선택'); }
       return;
     }
     if (key === 'pickSheet') { setScreen('main'); openPick({ lat: start.lat + 0.002, lng: start.lng + 0.002 }); return; }

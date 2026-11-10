@@ -3,7 +3,7 @@
 // 실패하면 가짜 API 와 같은 모양 { status, code, message } 로 던짐 → 화면 코드는 그대로 e.message 를 보여주면 됨
 import { API_URL } from '../config';
 
-const NETWORK_ERROR = { code: 'NETWORK', message: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.' };
+const NETWORK_ERROR = { code: 'NETWORK', message: '서버 연결 실패. 인터넷 연결 확인 후 다시 시도' };
 
 export async function request(method, path, { body, token } = {}) {
   const headers = {};
@@ -19,7 +19,7 @@ export async function request(method, path, { body, token } = {}) {
   let data = null;
   try { data = await res.json(); } catch (e) { /* JSON 이 아닌 응답 */ }
   if (!res.ok) {
-    throw { status: res.status, code: (data && data.code) || 'HTTP_' + res.status, message: (data && data.message) || '서버에서 오류가 났어요. 잠시 뒤 다시 시도해 주세요.', data };
+    throw { status: res.status, code: (data && data.code) || 'HTTP_' + res.status, message: (data && data.message) || '서버 오류. 잠시 후 다시 시도', data };
   }
   return data;
 }

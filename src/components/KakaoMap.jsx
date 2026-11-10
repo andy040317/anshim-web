@@ -232,7 +232,7 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
       {!ready && !error && <div className="map-fallback"><span className="spinner" aria-hidden="true" />지도를 불러오는 중…</div>}
       {error && (
         <div className="map-fallback err" role="alert">
-          <b>지도를 표시할 수 없어요</b>
+          <b>지도 표시 불가</b>
           <span>{error}</span>
         </div>
       )}

@@ -45,8 +45,8 @@ DATABASE_URL_UNPOOLED = _db_url(_unpooled) if _unpooled else DATABASE_URL
 JWT_SECRET = os.getenv("JWT_SECRET", "").strip()
 if not JWT_SECRET:
     JWT_SECRET = secrets.token_urlsafe(32)
-    warnings.warn("JWT_SECRET 이 없어서 임시 키를 만들었어요. 서버를 다시 켜면 모두 다시 로그인해야 해요. "
-                  "배포할 때는 꼭 JWT_SECRET 을 설정하세요.")
+    warnings.warn("JWT_SECRET 없음 → 임시 키 생성. 서버를 다시 켜면 모두 다시 로그인 필요. "
+                  "배포 시 JWT_SECRET 설정 필수")
 
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 

@@ -35,18 +35,18 @@ export default function GuardianViewScreen() {
   );
 
   if (!active) {
-    const why = !s ? '유효하지 않은 링크예요. 주소를 다시 확인해 주세요.'
-      : s.status === 'expired' ? '공유 시간이 지나서 더 이상 위치를 볼 수 없어요.'
-      : s.reason === 'arrived' ? name + '님이 목적지에 도착해서 공유가 끝났어요.'
-      : s.reason === 'sos' ? '긴급 상황이 종료되어 공유가 끝났어요.'
-      : s.reason === 'consent' ? name + '님이 위치 동의를 철회해서 공유가 끝났어요.'
-      : name + '님이 위치공유를 종료했어요.';
+    const why = !s ? '유효하지 않은 링크. 주소 다시 확인 필요'
+      : s.status === 'expired' ? '공유 시간 만료 · 위치 조회 불가'
+      : s.reason === 'arrived' ? name + '님 목적지 도착 · 공유 종료'
+      : s.reason === 'sos' ? '긴급 상황 종료 · 공유 종료'
+      : s.reason === 'consent' ? name + '님 위치 동의 철회 · 공유 종료'
+      : name + '님 위치공유 종료';
     return (
       <div className="screen">
         {banner}
         <div className="state-msg" style={{ flex: 1, justifyContent: 'center' }}>
           <span className="big-ic amber"><Icon name="lock" size={26} /></span>
-          <b>{s && s.status === 'expired' ? '만료된 링크예요' : '닫힌 링크예요'}</b>
+          <b>{s && s.status === 'expired' ? '만료된 링크' : '닫힌 링크'}</b>
           <span>{why}</span>
         </div>
       </div>
@@ -81,13 +81,13 @@ export default function GuardianViewScreen() {
             {s.type === 'sos' && (
               <div className="banner banner-danger" role="alert">
                 <Icon name="alert" size={22} />
-                <div className="grow"><b>{name}님이 SOS를 실행했어요</b><small>연락이 닿지 않으면 112에 신고해 주세요. 신고 번호: 112</small></div>
+                <div className="grow"><b>{name}님 SOS 실행</b><small>연락이 닿지 않으면 112 신고 · 신고 번호: 112</small></div>
               </div>
             )}
             {delayed && (
               <div className="banner banner-amber" role="status">
                 <Icon name="clock" size={22} />
-                <div className="grow"><b>위치 수신이 늦어지고 있어요</b><small>마지막으로 받은 위치를 보여드려요. 링크는 아직 열려 있어요.</small></div>
+                <div className="grow"><b>위치 수신 지연</b><small>마지막으로 받은 위치 표시 · 링크는 아직 열려 있음</small></div>
               </div>
             )}
             <div className="stat-grid two">
@@ -95,10 +95,10 @@ export default function GuardianViewScreen() {
               <div className="stat">
                 <span>{remain !== null ? '도착 예정' : '링크 만료'}</span>
                 <b>{remain !== null ? fmtClock(now + (remain / WALK_MPS) * 1000) : s.expiresAt ? fmtClock(s.expiresAt) : '없음'}</b>
-                <small>{remain !== null ? '남은 거리 ' + fmtDist(remain) : '그 전에 끝날 수 있어요'}</small>
+                <small>{remain !== null ? '남은 거리 ' + fmtDist(remain) : '그 전에 끝날 수 있음'}</small>
               </div>
             </div>
-            <p className="small muted">로그인 없이 링크로 열리는 화면이에요. {name}님이 도착하거나 공유를 끝내면 바로 닫혀요. (만료 {fmtClock(s.expiresAt)})</p>
+            <p className="small muted">로그인 없이 링크로 여는 화면 · {name}님이 도착하거나 공유를 끝내면 바로 닫힘 (만료 {fmtClock(s.expiresAt)})</p>
           </section>
         </div>
       </div>
