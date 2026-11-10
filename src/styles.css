@@ -453,6 +453,10 @@ body{margin:0}
 .terms-sec p{font-size:13px;color:var(--text-2);white-space:pre-line} /* pre-line: 글 안의 줄바꿈(\n)을 그대로 보여 줌 */
 .terms-sec p.todo{color:var(--text-3)}
 
+/* 회원 탈퇴: 내 정보 화면의 작은 빨간 글씨 버튼 + 확인 창의 '지워지는 것' 목록 */
+.danger-link{color:var(--danger-text);font-size:13px;font-weight:500}
+.withdraw-list{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--text-2)}
+
 /* 서버가 잠들어 있을 때 보여 주는 안내 (로그인·가입이 오래 걸릴 때) */
 .slow-hint{font-size:12.5px;color:var(--text-2);text-align:center}
 

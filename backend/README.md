@@ -62,7 +62,7 @@ CLI 대신 Neon 화면의 **Connect** 에서 주소 하나만 복사해 `DATABAS
 ## 3. 테스트
 
 ```
-pytest                 # 임시 SQLite 로 테스트 (25개)
+pytest                 # 임시 SQLite 로 테스트 (32개)
 ```
 
 PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_DATABASE_URL` 에 주소를 넣고 실행하세요. (테스트가 테이블을 지웠다 다시 만들어요. 실제 DB 주소를 넣지 마세요.)
@@ -79,6 +79,7 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 | POST | `/auth/logout` | | 로그아웃 (앱이 토큰을 버림) | |
 | GET | `/users/me` | 필요 | 내 정보 | |
 | PUT | `/users/me/consents` | 필요 | 위치 동의 저장. 동의를 거두면 진행 중인 공유도 종료 | FR-02, SR-01 |
+| DELETE | `/users/me` | 필요 | 회원 탈퇴 (본문에 비밀번호). 계정·보호자·공유·SOS 기록을 한 번에 삭제. SOS 진행 중이면 409 + `sosId` | SR-02 |
 | GET·POST | `/guardians` | 필요 | 내 보호자 목록·등록 (번호 형식 검사) | FR-09 |
 | PUT·DELETE | `/guardians/{id}` | 필요 | 보호자 수정·삭제 (내 보호자만) | FR-09, SR-02 |
 | POST | `/shares` | 필요 | 공유 시작 → 링크 토큰 (만들 때 한 번만 알려줌) | FR-10, SR-03 |

@@ -36,8 +36,9 @@ export const META = {
     apis: [['GET', '/shares/{token}', '공유 상태·최근 위치 조회 (로그인 없음, 5초 주기). 서버는 준비됨, 이 화면은 아직 앱 안의 공유 정보를 보여 줌', 'next']] },
   sos: { group: '긴급', title: 'SOS', ids: ['UC-08', 'FR-12', 'UIR-US-04'], comp: 'SosFlow', parts: ['CancelCountdown', 'SosMap', 'ShelterList', 'ShelterRoute', 'AlarmIndicator', 'ReportDraft'],
     apis: [['POST', '/sos', 'SOS 시작 · 보호자 긴급 공유', 'ok'], ['GET', '/facilities/shelters', '가까운 대피 후보 3곳 (편의점·지구대·119·비상벨). 지금은 브라우저에서 계산', 'next'], ['EXT', 'OSRM 도보 경로', '고른 대피 후보까지 길'], ['EXT', '카카오맵 길찾기 링크', '카카오맵(앱)에서 도보 길찾기'], ['EXT', 'Geolocation watchPosition', '실제 GPS일 때 실시간 위치'], ['POST', '/sos/{id}/end', '상황 종료', 'ok']] },
-  myinfo: { group: '기타', title: '내 정보', ids: ['FR-02', 'SIR-02'], comp: 'MyInfoScreen', parts: ['PermissionRow', 'NotificationRow', 'LogoutButton'],
-    apis: [['PUT', '/users/me/consents', '위치 동의 변경 (철회하면 진행 중인 공유도 종료)', 'ok'], ['POST', '/auth/logout', '로그아웃', 'ok']] },
+  myinfo: { group: '기타', title: '내 정보', ids: ['FR-02', 'SIR-02', 'SR-02'], comp: 'MyInfoScreen', parts: ['PermissionRow', 'NotificationRow', 'LogoutButton', 'WithdrawSheet'],
+    apis: [['PUT', '/users/me/consents', '위치 동의 변경 (철회하면 진행 중인 공유도 종료)', 'ok'], ['POST', '/auth/logout', '로그아웃', 'ok'],
+      ['DELETE', '/users/me', '회원 탈퇴: 비밀번호 확인 후 계정·보호자·공유·SOS 기록 삭제 (SOS 중이면 막음)', 'ok']] },
 };
 
 // 상태 표시 글자

@@ -244,6 +244,33 @@ export default function App({ onReset }) {
     setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null); setScreen('login');
   };
 
+  // 회원 탈퇴: 비밀번호 확인 후 계정·보호자·공유·SOS 기록 삭제 (서버 DELETE /users/me)
+  //   성공하면 이 기기에 남은 정보도 지우고 로그인 화면으로. 실패하면 오류를 그대로 던짐 (확인 창이 문구를 보여 줌)
+  //   SOS 가 진행 중이면 서버가 409 SOS_ACTIVE + sosId 를 돌려줌 → 확인 창에 '상황 종료' 버튼이 나옴
+  const deleteAccount = pw => (USE_SERVER
+    ? srv('DELETE', '/users/me', { pw }, { status: 204, note: '회원 탈퇴' })
+    : call('DELETE', '/users/me', () => {
+      // 가짜 API 도 서버와 같은 규칙
+      const u = users.find(x => x.id === me.id);
+      if (!u || u.pw !== pw) fail(403, 'WRONG_PASSWORD', '비밀번호가 맞지 않아요.');
+      if (sos && sos.id) fail(409, 'SOS_ACTIVE', 'SOS가 진행 중이라 탈퇴할 수 없어요. 상황을 종료한 뒤 다시 시도해 주세요.');
+      setUsers(list => list.filter(x => x.id !== me.id));
+    }, { status: 204, note: '회원 탈퇴' }))
+    .then(() => {
+      // 서버에서 공유·보호자가 이미 지워졌으니 종료 요청 없이 화면 상태만 비움
+      tokenRef.current = null;
+      setGuardians([]); setShare(null); setConsent(null);
+      setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null);
+      setStartPick(null); setDestPick(null);
+      setScreen('login');
+      showToast('탈퇴가 완료됐어요. 그동안 이용해 주셔서 고마워요.');
+    });
+  // 탈퇴를 막고 있는 SOS 끝내기 (앱이 SOS 화면을 이미 닫아 버린 경우에도 서버의 SOS 를 종료)
+  const endSosForWithdraw = sosId => {
+    if (sos && sos.id) { endSos(); return Promise.resolve(); } // 앱에 SOS 가 살아 있으면 평소 '상황 종료'와 같게
+    return srv('POST', '/sos/' + sosId + '/end', undefined, { status: 204, note: '상황 종료 (탈퇴 전)' });
+  };
+
   // 아이디·비밀번호 찾기 화면 열기 (뼈대만 있음)
   const openFind = tab => { setFindTab(tab); setScreen('findAccount'); };
 
@@ -519,7 +546,7 @@ export default function App({ onReset }) {
     trip, setTrip, guide, share, sos, setSos, sheet, setSheet, toast, showToast, logs, setLogs, viewAs, setViewAs, layers, setLayers, mapType, setMapType,
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion,
     clock, clockText: fmtClock(clock()), call, pushLog,
-    login, checkId, signup, decideConsent, logout, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
+    login, checkId, signup, decideConsent, logout, deleteAccount, endSosForWithdraw, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
     addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos,
     currentPos, jumpTo, reset: onReset,
   };
