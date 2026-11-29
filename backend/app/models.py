@@ -5,11 +5,13 @@
   share_guardians 공유 ↔ 받는 보호자 연결
   sos_events     긴급 신고 기록 (IDR-06, 실제 112 접수·출동 상태는 관리하지 않음)
   routes         경로 추천 기록 (IDR-02, 요청 30일 뒤 삭제)
+  facilities     안전시설 6종 위치 (지도 표시·SOS 대피 후보)
+  batch_runs     데이터 적재 기록 (어떤 버전의 시설 데이터가 들어 있는지)
 시각은 모두 UTC(세계 표준시)로 저장하고, API 응답에서는 밀리초 숫자로 바꿔서 줌
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Table
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, SmallInteger, String, Table, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -146,3 +148,32 @@ class RouteRecord(Base):
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
     hour: Mapped[int] = mapped_column(Integer)                 # 위험도 평가에 쓴 시간대 (0~23, 한국 시간)
     result: Mapped[dict] = mapped_column(JSON)                 # 최단·안전 경로(좌표·길이·위험도), 사유 코드
+
+
+class Facility(Base):
+    """안전시설 (구현설계서 5.2). public/data 의 시설 파일을 서버가 켜질 때 넣어 둠 (app/modules/facility_seed.py)"""
+    __tablename__ = "facilities"
+    __table_args__ = (Index("idx_facilities_type_pos", "type", "lat", "lng"),)  # 종류 → 위도 → 경도 범위로 거름
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    type: Mapped[str] = mapped_column(String(6))                   # cctv / bell / lamp / police / fire / store
+    name: Mapped[str | None] = mapped_column(String(100), nullable=True)  # 지구대·파출소, 119안전센터, 편의점 이름
+    lat: Mapped[float] = mapped_column(Float)
+    lng: Mapped[float] = mapped_column(Float)
+    count: Mapped[int] = mapped_column(SmallInteger, default=1)    # CCTV 대수, 보안등 개수 (나머지는 1)
+    brand: Mapped[str | None] = mapped_column(String(20), nullable=True)  # 편의점 브랜드
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class BatchRun(Base):
+    """데이터 적재 기록. version = 넣은 파일들의 내용 요약값 → 같으면 다시 넣지 않음"""
+    __tablename__ = "batch_runs"
+    __table_args__ = (Index("idx_batch_runs_job_started", "job", "started_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job: Mapped[str] = mapped_column(String(8))                    # facility (risk·graph 는 파일로 배포)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(10))                # running / ok / failed
+    version: Mapped[str] = mapped_column(String(30))
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)

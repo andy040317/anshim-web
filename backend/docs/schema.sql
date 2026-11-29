@@ -1,5 +1,32 @@
 -- 안심귀갓길 DB 테이블 정의 (backend/app/models.py 에서 자동 생성, 직접 고치지 마세요)
 
+CREATE TABLE batch_runs (
+	id SERIAL NOT NULL, 
+	job VARCHAR(8) NOT NULL, 
+	started_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	ended_at TIMESTAMP WITH TIME ZONE, 
+	status VARCHAR(10) NOT NULL, 
+	version VARCHAR(30) NOT NULL, 
+	message TEXT, 
+	PRIMARY KEY (id)
+);
+
+CREATE INDEX idx_batch_runs_job_started ON batch_runs (job, started_at);
+
+CREATE TABLE facilities (
+	id SERIAL NOT NULL, 
+	type VARCHAR(6) NOT NULL, 
+	name VARCHAR(100), 
+	lat FLOAT NOT NULL, 
+	lng FLOAT NOT NULL, 
+	count SMALLINT NOT NULL, 
+	brand VARCHAR(20), 
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE INDEX idx_facilities_type_pos ON facilities (type, lat, lng);
+
 CREATE TABLE users (
 	id SERIAL NOT NULL, 
 	login_id VARCHAR(12) NOT NULL, 
