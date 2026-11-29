@@ -2,16 +2,19 @@
 실행: (backend 폴더에서) uvicorn app.main:app --reload
 API 문서: 서버를 켠 뒤 http://localhost:8000/docs
 """
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from sqlalchemy import text
 
 from . import errors, models  # noqa: F401  (models 를 불러와야 테이블 정의가 등록됨)
-from .config import CORS_ORIGINS
+from .config import CORS_ORIGINS, DATA_DIR, FACILITY_SEED
 from .db import Base, engine, schema_engine
-from .routers import auth, guardians, routes, shares, sos, users
+from .modules.facility_seed import seed_in_background
+from .routers import auth, facilities, guardians, routes, shares, sos, users
 
 
 @asynccontextmanager
@@ -22,6 +25,9 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(eng)
     if eng is not engine:
         eng.dispose()  # 테이블 만들기용 연결은 다 썼으니 닫음
+    # 안전시설 데이터를 DB 에 넣기 (내용이 바뀌었을 때만). 시간이 걸려서 다른 스레드에서 → 서버는 바로 요청을 받음
+    if FACILITY_SEED:
+        threading.Thread(target=seed_in_background, args=(DATA_DIR,), daemon=True, name="facility-seed").start()
     yield
 
 
@@ -34,9 +40,11 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
+# 응답이 1KB 넘으면 압축해서 보냄 (경로 좌표·시설 목록이 커서 전송량이 크게 줄어듦)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 errors.install(app)
 
-for r in (auth, users, guardians, shares, sos, routes):
+for r in (auth, users, guardians, shares, sos, routes, facilities):
     app.include_router(r.router)
 
 

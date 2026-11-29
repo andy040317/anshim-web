@@ -9,6 +9,7 @@ os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or "sqlite:///" + os
 # backend/.env 에 실제 Neon 주소가 있어도 테스트가 절대 건드리지 않게, 직접 연결 주소도 테스트 DB로 고정
 os.environ["DATABASE_URL_UNPOOLED"] = os.environ["DATABASE_URL"]
 os.environ["JWT_SECRET"] = "test-secret-for-pytest-only-0123456789abcdef"
+os.environ["FACILITY_SEED"] = "0"  # 테스트마다 시설 8만 곳을 넣지 않게 (시설 테스트가 필요한 만큼 직접 넣음)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

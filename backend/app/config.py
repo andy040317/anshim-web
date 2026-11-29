@@ -64,3 +64,6 @@ OSRM_TOKEN = os.getenv("OSRM_TOKEN", "").strip()              # 팀 서버에 �
 OSRM_MIN_GAP_MS = int(os.getenv("OSRM_MIN_GAP_MS") or 1100)   # 호출 간격 (공개 서버 규칙). 팀 서버로 바꾸면 0
 OSRM_TIMEOUT_S = float(os.getenv("OSRM_TIMEOUT_S") or 2)      # 호출 하나당 최대 대기 (구현설계서 4.3)
 ROUTE_DEADLINE_S = float(os.getenv("ROUTE_DEADLINE_S") or 3)  # POST /routes 응답 목표 시간. 넘으면 그때까지 평가한 후보로 고름
+
+# 서버가 켜질 때 안전시설 파일(DATA_DIR/*.json)을 DB facilities 테이블에 넣을지 (내용이 같으면 건너뜀). 0 이면 안 넣음
+FACILITY_SEED = (os.getenv("FACILITY_SEED") or "1").strip() != "0"
