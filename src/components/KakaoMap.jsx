@@ -8,6 +8,7 @@
 // mapType: 'roadmap'(일반 지도, 기본값) 또는 'hybrid'(위성 사진 + 도로·건물 이름)
 // view.key 가 바뀔 때만 지도를 그 위치로 옮김 (사용자가 끌어서 움직인 지도를 함부로 되돌리지 않기 위해)
 import { useEffect, useRef, useState } from 'react';
+import { useApp } from '../AppContext';
 import { loadKakaoMap } from '../lib/loadKakaoMap';
 import { inBounds, FAC_NAME } from '../lib/facilities';
 import { DAEGU_CENTER, COLORS } from '../config';
@@ -37,6 +38,7 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [idle, setIdle] = useState(0); // 지도 이동이 끝날 때마다 +1 → 시설 다시 그림
+  const app = useApp();
 
   // 1) 지도 만들기 (처음 한 번)
   useEffect(() => {
@@ -158,6 +160,8 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
     const sw = { lat: b.getSouthWest().getLat(), lng: b.getSouthWest().getLng() };
     const ne = { lat: b.getNorthEast().getLat(), lng: b.getNorthEast().getLng() };
     const level = map.getLevel();
+    // 진짜 서버 모드: 이 범위의 시설을 아직 안 받았으면 서버에서 받음 → 받으면 facVersion 이 바뀌어 다시 그려짐
+    if (layerKey && app && app.ensureFacilities) app.ensureFacilities(sw, ne);
     const add = (p, node, z) => {
       const o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: node, xAnchor: 0.5, yAnchor: 0.5, zIndex: z });
       o.setMap(map);

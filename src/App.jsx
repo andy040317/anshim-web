@@ -8,8 +8,9 @@ import {
 import { distM, pathLength, pointAlong, offsetM, inDaegu, fmtClock, makeToken, projectOnPath } from './lib/geo';
 import { request } from './lib/api';
 import { loadKakaoMap } from './lib/loadKakaoMap';
-import { loadFacilities, geocodeFire } from './lib/facilities';
+import { loadFacilities, geocodeFire, ensureArea, shelterCandidates } from './lib/facilities';
 import { findRoutes, rerouteFrom } from './lib/router';
+import { fromRouteOut, pickPreferred, candidateLines } from './lib/serverRoutes';
 import { META } from './lib/meta';
 import Panel from './components/Panel';
 import LoginScreen from './screens/LoginScreen';
@@ -137,10 +138,12 @@ export default function App({ onReset }) {
 
   // ── 시작할 때: 시설 데이터 + 카카오맵 불러오기 ──
   useEffect(() => {
-    loadFacilities()
-      // 시설 데이터는 아직 서버가 아니라 public/data 파일에서 읽음 → 진짜 서버 모드에서는 '브라우저 계산'으로 기록
-      .then(s => { setFacVersion(v => v + 1); pushLog('GET', '/facilities', 200, 'CCTV ' + s.cctv.length + '곳 · 비상벨 ' + s.bell.length + '곳 · 119 ' + s.fire.length + '곳', USE_SERVER); })
-      .catch(e => { pushLog('GET', '/facilities', 'ERR', e.message, USE_SERVER); showToast('안전시설 데이터 불러오기 실패'); });
+    // 서버 주소가 없을 때만 public/data 파일을 한 번에 읽음. 진짜 서버 모드는 지도 범위만큼 서버에서 받음 (ensureFacilities)
+    if (!USE_SERVER) {
+      loadFacilities()
+        .then(s => { setFacVersion(v => v + 1); pushLog('GET', '/facilities', 200, 'CCTV ' + s.cctv.length + '곳 · 비상벨 ' + s.bell.length + '곳 · 119 ' + s.fire.length + '곳'); })
+        .catch(e => { pushLog('GET', '/facilities', 'ERR', e.message); showToast('안전시설 데이터 불러오기 실패'); });
+    }
     loadKakaoMap()
       .then(() => setKakaoState({ status: 'ready', error: '' }))
       .catch(e => setKakaoState({ status: 'error', error: e.message }));
@@ -153,6 +156,16 @@ export default function App({ onReset }) {
       if (n) { setFacVersion(v => v + 1); pushLog('EXT', '카카오 주소→좌표 변환', 200, '119안전센터 ' + n + '곳'); }
     }).catch(() => {});
   }, [kakaoState.status, facLoaded]);
+
+  // 진짜 서버 모드: 범위 sw~ne 의 안전시설을 아직 안 받았으면 GET /facilities 로 받아 둠 (지도 이동·안내 시작 때)
+  //   새로 받은 게 있으면 facVersion +1 → 지도 시설 표시·안내 중 도움 장소가 다시 계산됨
+  const ensureFacilities = useCallback((sw, ne) => {
+    if (!USE_SERVER || !tokenRef.current) return Promise.resolve(false);
+    const get = (path, n) => srv('GET', path, undefined, { note: '지도 범위 안전시설 (' + n + '칸)' });
+    return ensureArea(get, sw, ne)
+      .then(changed => { if (changed) setFacVersion(v => v + 1); return changed; })
+      .catch(() => false); // 실패해도 지도·경로는 계속 (기록에 오류가 남음)
+  }, [srv]);
 
   // ── 내 위치 (브라우저 Geolocation) ──
   const fallbackToDemo = reason => {
@@ -291,17 +304,35 @@ export default function App({ onReset }) {
     const night = NIGHT_HOURS.includes(hour);
     setDestPick(dest);
     setRecent(r => [dest, ...r.filter(x => x.name !== dest.name)].slice(0, 5));
-    setTrip({ dest, start, hour, night, status: 'loading' });
+    // 서버에 보낼 출발 시각: 앱 시계 (시연 도구로 시간대를 고르면 그 시각). '다시 시도'는 처음 시각 그대로
+    const departAt = opts.departAt ?? clock();
+    setTrip({ dest, start, hour, night, departAt, status: 'loading' });
     setScreen('routes');
+    return searchRoutes(start, dest, hour, departAt, dest.name + ' · ' + hour + '시 위험도 기준')
+      .then(res => setTrip(t => ({ ...t, status: 'ready', routes: res.routes, engine: res.engine, engineError: res.engineError, reason: res.reason, selectedId: res.routes[0].id })))
+      .catch(e => setTrip(t => ({ ...t, status: 'error', error: e })));
+  };
+  // 경로 찾기 (경로 비교·이탈 재탐색·SOS 대피 길찾기가 함께 씀) → { engine, engineError, reason, routes }
+  //   진짜 서버 모드: POST /routes (서버가 OSRM·위험도 계산, 3초 목표)
+  //   서버 주소가 없을 때: 같은 계산을 브라우저에서 (router.js findRoutes)
+  const searchRoutes = (start, dest, hour, departAt, note) => {
+    if (USE_SERVER) {
+      if (demoRef.current.routeFail) return Promise.reject({ code: 'NO_ROUTE', message: '이 목적지까지 도보 경로 생성 실패' });
+      const body = { origin: { lat: start.lat, lng: start.lng }, dest: { lat: dest.lat, lng: dest.lng, name: (dest.name || '목적지').slice(0, 100) }, departAt: toRealTime(departAt) };
+      return srv('POST', '/routes', body, { note }).then(out => {
+        // 서버가 비교한 후보·판정을 API 기록에 남김 (기록은 최신이 위 → 거꾸로 넣어야 ①②③ 순서)
+        [...candidateLines(out)].reverse().forEach(c => pushLog('계산', c.name, 200, c.note));
+        if (out.skipped && out.skipped.length) pushLog('계산', '시간 안에 못 만든 후보', 200, out.skipped.join(', '));
+        return fromRouteOut(out);
+      });
+    }
     return call('POST', '/routes', async () => {
       if (demoRef.current.routeFail) fail(422, 'NO_ROUTE', '이 목적지까지 도보 경로 생성 실패');
       if (!inDaegu(start) || !inDaegu(dest)) fail(400, 'OUT_OF_AREA', '출발지 또는 목적지가 서비스 지역(대구) 밖');
       if (distM(start, dest) < 30) fail(400, 'TOO_CLOSE', '출발지와 목적지가 30m 이내라 경로 불필요');
       await loadFacilities();
       return findRoutes(start, dest, hour, pushLog);
-    }, { delay: 50, note: dest.name + ' · ' + hour + '시 위험도 기준' })
-      .then(res => setTrip(t => ({ ...t, status: 'ready', routes: res.routes, engine: res.engine, engineError: res.engineError, reason: res.reason, selectedId: res.routes[0].id })))
-      .catch(e => setTrip(t => ({ ...t, status: 'error', error: e })));
+    }, { delay: 50, note });
   };
   // 안내 방식 결정: 'gps'(실제 위치) 또는 'sim'(시연 자동 이동)
   const resolveMode = m => (m === 'auto' ? (myPos && myPos.source === 'gps' ? 'gps' : 'sim') : m);
@@ -313,7 +344,8 @@ export default function App({ onReset }) {
     const r = trip.routes.find(x => x.id === trip.selectedId);
     setGpsInfo({ lastFixAt: null, acc: null, error: '' });
     lastFixRef.current = null;
-    setGuide({ key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine }, total: pathLength(r.pts), d: 0, offCount: 0, deviated: false, devPos: null, arrived: false, routeName: r.name, dest: trip.dest, mode: resolveMode(demo.guideMode) });
+    // prefer: 처음 고른 경로 종류 (이탈 후 다시 찾을 때 같은 종류로, 구현설계서 6.6) / hour·departAt: 경로를 찾은 시각
+    setGuide({ key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine, darkRuns: r.darkRuns }, total: pathLength(r.pts), d: 0, offCount: 0, deviated: false, devPos: null, arrived: false, routeName: r.name, dest: trip.dest, mode: resolveMode(demo.guideMode), prefer: r.id === 'safe' ? 'safe' : 'shortest', rerouting: false, rerouteFailed: false });
     setScreen('guide');
     // 공유가 실패해도 안내는 계속하되, 실패했다는 건 알려 줌 (예: 서버에 위치 동의가 저장되지 않은 경우)
     if (withShare && guardians.length) createShare(guardians.map(g => g.id), 'normal').catch(e => showToast('위치공유 시작 실패. ' + e.message));
@@ -333,13 +365,38 @@ export default function App({ onReset }) {
     const off = OFF_ROUTE_M + 15;
     setGuide(g => ({ ...g, deviated: true, devPos: offsetM(p, (-east / L) * off, (north / L) * off) }));
   };
+  // 이탈 확정 → 이탈 지점에서 경로 다시 찾기 (구현설계서 6.6: 자동으로, 한 번에 하나만, 처음 고른 경로 종류 유지)
+  //   응답이 왔을 때 이미 도착했거나 안내를 끝냈으면(또는 다른 경로로 바뀌었으면) 적용하지 않음
+  const rerouteRef = useRef(null); // 진행 중인 재탐색의 안내 key
+  const guideRef = useRef(null);   // 지금 화면의 안내 상태 (응답이 늦게 왔는지 확인용)
+  guideRef.current = guide;
   const reroute = () => {
     const g = guide;
-    return call('POST', '/routes', () => rerouteFrom(g.devPos, g.dest, pushLog), { delay: 50, note: '이탈 지점에서 재탐색' }).then(route => {
-      setGuide(x => ({ ...x, key: Date.now(), route, total: pathLength(route.pts), d: 0, offCount: 0, deviated: false, devPos: null }));
-      showToast(route.engine === 'osrm' ? '새 경로로 안내' : '경로 서버 연결 실패 · 목적지 방향(직선)으로 안내');
-    });
+    if (!g || !g.deviated || rerouteRef.current === g.key) return Promise.resolve();
+    rerouteRef.current = g.key;
+    setGuide(x => (x && x.key === g.key ? { ...x, rerouting: true, rerouteFailed: false } : x));
+    const hour = new Date(clock()).getHours();
+    return searchRoutes(g.devPos, g.dest, hour, clock(), '이탈 지점에서 재탐색 · ' + (g.prefer === 'safe' ? '안전 경로' : '최단 경로') + ' 우선')
+      .then(res => {
+        const r = pickPreferred(res, g.prefer);
+        const now = guideRef.current; // 응답이 온 지금의 안내 상태
+        if (!now || now.key !== g.key || now.arrived || !now.deviated) return; // 늦게 온 응답은 버림
+        setGuide(x => (x && x.key === g.key
+          ? { ...x, key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine, darkRuns: r.darkRuns }, total: pathLength(r.pts), d: 0, offCount: 0, deviated: false, devPos: null, routeName: r.name, rerouting: false, rerouteFailed: false }
+          : x));
+        showToast(r.engine === 'osrm' ? '새 경로로 안내' : '새 경로를 찾지 못함 · 목적지 방향(직선)으로 안내');
+      })
+      .catch(e => {
+        setGuide(x => (x && x.key === g.key ? { ...x, rerouting: false, rerouteFailed: true } : x));
+        throw e;
+      })
+      .finally(() => { if (rerouteRef.current === g.key) rerouteRef.current = null; });
   };
+  // 이탈이 확정되면 바로 재탐색 (실패하면 화면의 '다시 찾기' 버튼으로)
+  const deviatedKey = guide && guide.deviated && !guide.arrived ? guide.key : null;
+  useEffect(() => {
+    if (deviatedKey !== null) reroute().catch(e => showToast(e.message));
+  }, [deviatedKey]);
   const skipToArrival = () => setGuide(g => g && ({ ...g, deviated: false, devPos: null, d: g.total, arrived: true }));
 
   // ── 실제 위치 받기 (watchPosition) ──
@@ -559,12 +616,23 @@ export default function App({ onReset }) {
     setScreen(key);
   };
 
+  // SOS 대피 후보 (가까운 순 3곳): 진짜 서버 모드는 GET /facilities/shelters, 아니면 브라우저 계산
+  const findShelters = p => (USE_SERVER
+    ? srv('GET', '/facilities/shelters?lat=' + p.lat.toFixed(6) + '&lng=' + p.lng.toFixed(6), undefined, { note: '3km 안 대피 후보' })
+      .then(r => r.items.map(f => ({ ...f, d: f.distM, kind: f.type === 'police' ? (/파출소$/.test(f.name) ? '파출소' : '지구대') : undefined })))
+    : Promise.resolve(shelterCandidates(p, 3, 3000)));
+  // 대피 후보까지 도보 길찾기: 진짜 서버 모드는 POST /routes 의 최단 경로, 아니면 브라우저에서 OSRM 직접 호출
+  const routeToShelter = (from, f) => (USE_SERVER
+    ? searchRoutes(from, { lat: f.lat, lng: f.lng, name: f.name || '대피 후보' }, new Date(clock()).getHours(), clock(), 'SOS 대피 후보까지 도보 길찾기')
+      .then(res => pickPreferred(res, 'shortest'))
+    : rerouteFrom(from, f, pushLog));
+
   const metaKey = viewAs === 'guardian' ? 'guardianView' : sos ? 'sos' : sheet === 'share' ? 'shareSheet' : sheet === 'pick' ? 'pickSheet' : screen;
   const ctx = {
     users, me, screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, setDemoHour, guardians, loadGuardians, gpsInfo, setGuideMode,
     myPos, locate, startPick, setStartPick, destPick, setDestPick, pickPoint, openPick, choosePlace, searchMode, setSearchMode, recent,
     trip, setTrip, guide, share, sos, setSos, sheet, setSheet, toast, showToast, logs, setLogs, viewAs, setViewAs, layers, setLayers, mapType, setMapType,
-    panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion,
+    panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion, ensureFacilities, findShelters, routeToShelter,
     clock, clockText: fmtClock(clock()), call, pushLog,
     login, checkId, signup, decideConsent, logout, deleteAccount, endSosForWithdraw, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
     addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos,

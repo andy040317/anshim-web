@@ -6,6 +6,7 @@ GET /facilities/shelters  현재 위치 3km 안 대피 후보 3곳 (SOS)
 import math
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -33,15 +34,15 @@ def list_in_bbox(db, types, min_lat, max_lat, min_lng, max_lng):
     return db.scalars(q).all()
 
 
-def item(f):
+def item(t, lat, lng, count, name, brand):
     """시설 한 줄 → 응답 (값이 있는 칸만)"""
-    out = {"type": f.type, "lat": f.lat, "lng": f.lng}
-    if f.type in ("cctv", "bell", "lamp"):
-        out["count"] = f.count
-    if f.name:
-        out["name"] = f.name
-    if f.brand:
-        out["brand"] = f.brand
+    out = {"type": t, "lat": lat, "lng": lng}
+    if t in ("cctv", "bell", "lamp"):
+        out["count"] = count
+    if name:
+        out["name"] = name
+    if brand:
+        out["brand"] = brand
     return out
 
 
@@ -56,9 +57,13 @@ def list_facilities(min_lat: float = Query(alias="minLat"), max_lat: float = Que
     if not (min_lat < max_lat and min_lng < max_lng):
         raise ApiError(422, "INVALID_INPUT", "지도 범위 오류")
     b = C.DAEGU_BOUNDS  # 범위는 서비스 지역 안으로 자름
-    rows = list_in_bbox(db, want, max(min_lat, b["latMin"]), min(max_lat, b["latMax"]),
-                        max(min_lng, b["lngMin"]), min(max_lng, b["lngMax"]))
-    return {"items": [item(f) for f in rows]}
+    # 넓게 보면 수만 곳이라, 필요한 칸만 읽고(ORM 객체를 만들지 않음) 응답 검사도 건너뛰어 빠르게 보냄 (모양은 FacilitiesOut 과 같음)
+    q = (select(Facility.type, Facility.lat, Facility.lng, Facility.count, Facility.name, Facility.brand)
+         .where(Facility.type.in_(want),
+                Facility.lat >= max(min_lat, b["latMin"]), Facility.lat <= min(max_lat, b["latMax"]),
+                Facility.lng >= max(min_lng, b["lngMin"]), Facility.lng <= min(max_lng, b["lngMax"]))
+         .order_by(Facility.id))
+    return JSONResponse({"items": [item(*row) for row in db.execute(q)]})
 
 
 @router.get("/shelters", response_model=SheltersOut)

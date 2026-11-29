@@ -8,10 +8,13 @@ export const KAKAO_KEY = import.meta.env.VITE_KAKAO_JS_KEY;
 // 비워 두면 지금처럼 브라우저 안의 가짜 API로 동작 → 서버 없이도 시연 가능
 export const API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 export const USE_SERVER = API_URL !== '';
+export const API_TIMEOUT_MS = 90000; // 서버 응답 최대 대기 90초 (무료 서버가 잠들었다 깨는 시간 포함, 구현설계서 2.5.3)
+// 진짜 서버 모드에서 안전시설을 지도 범위만큼 서버(GET /facilities)에서 받을 때 쓰는 칸 크기(도). 받은 칸은 다시 받지 않음
+export const FAC_CHUNK = 0.05;
 
-// 경로 엔진(OSRM) 주소
+// 경로 엔진(OSRM) 주소: 서버 주소가 없을 때(브라우저 안 가짜 API) 브라우저가 직접 부르는 곳
+// 진짜 서버 모드에서는 백엔드 POST /routes 가 OSRM 을 부름 (서버 환경변수 OSRM_URL)
 // 지금은 공개 도보 서버(무료·시연용, 1초에 1번 이하 호출 규칙).
-// 팀 OSRM 서버가 준비되면 이 한 줄만 그 주소로 바꾸면 돼요.
 export const ROUTER_URL = 'https://routing.openstreetmap.de/routed-foot';
 export const ROUTER_MIN_GAP_MS = 1100; // 공개 서버 호출 간격 (팀 서버로 바꾸면 0으로)
 
