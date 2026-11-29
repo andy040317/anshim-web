@@ -9,8 +9,7 @@ import { Field, CopyButton } from '../components/ui';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { fmtClock, fmtDist, fmtMin, distM, pathLength, projectOnPath } from '../lib/geo';
-import { shelterCandidates, FAC_NAME } from '../lib/facilities';
-import { rerouteFrom } from '../lib/router';
+import { FAC_NAME } from '../lib/facilities';
 import { SOS_CANCEL_SEC, COLORS, ARRIVE_M, OFF_ROUTE_M, USE_SERVER } from '../config';
 
 const REFRESH_M = 100; // 처음 찾은 곳에서 100m 넘게 움직이면 대피 후보를 다시 찾음
@@ -56,6 +55,7 @@ export default function SosFlow() {
   const [sel, setSel] = useState(null);         // 고른 후보
   const [route, setRoute] = useState(null);     // 고른 후보까지 도보 경로 { status, pts, len, engine }
   const [viewKey, setViewKey] = useState(0);    // 바뀔 때만 지도를 다시 맞춤
+  const [shelterError, setShelterError] = useState(''); // 대피 후보 조회 실패 문구
   const reqRef = useRef('');                    // 마지막으로 요청한 경로 (늦게 온 옛 응답 무시용)
   const name = app.me ? app.me.name : '사용자';
   const phase = s ? s.phase : null;
@@ -69,23 +69,31 @@ export default function SosFlow() {
   // 실행되면: 신고 문안 만들기 / 끝나거나 취소되면: 지난 SOS의 후보·경로 지우기
   useEffect(() => {
     if (phase !== 'active') {
-      setCands([]); setBase(null); setSel(null); setRoute(null); setConfirmEnd(false); reqRef.current = '';
+      setCands([]); setBase(null); setSel(null); setRoute(null); setConfirmEnd(false); setShelterError(''); reqRef.current = '';
       return;
     }
     setReport(buildReport(name, s.pos, s.at, s.stale, ''));
   }, [phase]);
 
   // 대피 후보 찾기: 처음 한 번 + 100m 넘게 움직였을 때
+  //   진짜 서버 모드: GET /facilities/shelters (App.jsx findShelters) / 서버 주소가 없을 때: 브라우저 계산
+  const findingRef = useRef(false); // 찾는 중이면 겹쳐 부르지 않음
   useEffect(() => {
-    if (phase !== 'active' || !pos) return;
+    if (phase !== 'active' || !pos || findingRef.current) return;
     if (base && distM(base, pos) < REFRESH_M) return;
-    const list = shelterCandidates(pos, 3, 3000);
-    if (!list.length && app.facVersion === 0) return; // 시설 데이터를 아직 못 불러옴
-    setCands(list);
-    if (!base) setViewKey(k => k + 1); // 처음 찾았을 때만 후보가 다 보이게 지도 맞춤
-    setBase(pos);
-    // 대피 후보는 아직 브라우저에서 계산 → 진짜 서버 모드에서는 API 기록에 '브라우저 계산'으로 표시
-    app.pushLog('GET', '/facilities/shelters', 200, '가까운 대피 후보 ' + list.length + '곳', USE_SERVER);
+    if (!USE_SERVER && app.facVersion === 0) return; // 시설 데이터를 아직 못 불러옴
+    findingRef.current = true;
+    const at = pos;
+    app.findShelters(at)
+      .then(list => {
+        setCands(list);
+        if (!base) setViewKey(k => k + 1); // 처음 찾았을 때만 후보가 다 보이게 지도 맞춤
+        setBase(at);
+        setShelterError('');
+        if (!USE_SERVER) app.pushLog('GET', '/facilities/shelters', 200, '가까운 대피 후보 ' + list.length + '곳');
+      })
+      .catch(() => setShelterError('대피 후보를 불러오지 못함. 밝고 사람이 많은 큰길로 이동'))
+      .finally(() => { findingRef.current = false; });
   }, [phase, pos && pos.lat, pos && pos.lng, app.facVersion]);
 
   // 후보 고르기 → 도보 경로 받기
@@ -96,10 +104,15 @@ export default function SosFlow() {
     if (route && route.key === k && route.status === 'ready') return;
     reqRef.current = k;
     setRoute({ key: k, status: 'loading' });
-    rerouteFrom(pos, f, app.pushLog).then(r => {
+    app.routeToShelter(pos, f).then(r => {
       if (reqRef.current !== k) return; // 그 사이 다른 후보를 눌렀으면 무시
       setRoute({ key: k, status: 'ready', pts: r.pts, len: pathLength(r.pts), engine: r.engine });
       setViewKey(v => v + 1); // 경로 전체가 보이게 지도 맞춤
+    }).catch(() => {
+      // 길찾기 실패: 직선 방향 + 카카오맵 길찾기 링크 (구현설계서 7.5.13)
+      if (reqRef.current !== k) return;
+      setRoute({ key: k, status: 'ready', pts: [pos, { lat: f.lat, lng: f.lng }], len: distM(pos, f), engine: 'straight' });
+      setViewKey(v => v + 1);
     });
   };
   // 경로에서 벗어났을 때 지금 위치에서 다시 찾기
@@ -185,7 +198,7 @@ export default function SosFlow() {
                 <span className="mono small">약 {fmtDist(f.d)}</span>
               </button>
             );
-          }) : <p className="small muted">{pos ? '3km 안에 대피 후보 없음. 밝고 사람이 많은 큰길로 이동' : '위치 확인 후 가까운 편의점·지구대·비상벨 표시'}</p>}
+          }) : <p className="small muted">{shelterError || (pos ? (base ? '3km 안에 대피 후보 없음. 밝고 사람이 많은 큰길로 이동' : '가까운 대피 후보 찾는 중') : '위치 확인 후 가까운 편의점·지구대·비상벨 표시')}</p>}
           {sel && (
             <div className="sos-route" role="status">
               {route && route.status === 'loading' && <p className="small"><span className="spinner sm" aria-hidden="true" /> {selText.name}까지 도보 경로 찾는 중…</p>}

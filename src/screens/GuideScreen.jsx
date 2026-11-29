@@ -13,7 +13,7 @@ import { TopBar } from '../components/ui';
 import { pointAlong, fmtDist, fmtMin, fmtClock } from '../lib/geo';
 import { nextManeuver } from '../lib/router';
 import { placesAlong, aheadList, darkRunsAlong } from '../lib/guideInfo';
-import { COLORS, SOS_CANCEL_SEC, WALK_MPS, DARK_ALERT_AHEAD_M, GPS_STALE_MS } from '../config';
+import { COLORS, SOS_CANCEL_SEC, WALK_MPS, DARK_ALERT_AHEAD_M, DARK_ALERT_MIN_M, GPS_STALE_MS } from '../config';
 
 export default function GuideScreen() {
   const app = useApp();
@@ -21,12 +21,20 @@ export default function GuideScreen() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false); // 앞쪽 시설 목록 펼침
   const view = useMemo(() => (g ? { type: 'fit', pts: g.route.pts.filter((_, i) => i % 3 === 0).concat([g.route.pts[g.route.pts.length - 1]]), pad: { top: 240, bottom: 250, left: 40, right: 40 }, key: 'guide-' + g.key } : null), [g && g.key]);
-  // 경로를 따라 지나는 시설: 경로가 바뀔 때(재탐색 포함)와 시설 데이터를 다 불러왔을 때만 다시 계산
+  // 경로를 따라 지나는 시설: 경로가 바뀔 때(재탐색 포함)와 시설 데이터가 늘었을 때만 다시 계산
   const places = useMemo(() => (g ? placesAlong(g.route.pts) : []), [g && g.key, app.facVersion]);
-  // 어두운 길 구간: 위험도 파일을 읽어야 해서 비동기로 계산 (경로가 바뀔 때마다, 그때의 앱 시각 기준)
+  // 진짜 서버 모드: 경로 주변 시설을 아직 안 받았으면 서버에서 받음 (받으면 facVersion 이 바뀌어 위 목록이 다시 계산됨)
+  useEffect(() => {
+    if (!g) return;
+    const lats = g.route.pts.map(p => p.lat), lngs = g.route.pts.map(p => p.lng);
+    const m = 0.001; // 경로에서 약 100m 바깥까지
+    app.ensureFacilities({ lat: Math.min(...lats) - m, lng: Math.min(...lngs) - m }, { lat: Math.max(...lats) + m, lng: Math.max(...lngs) + m });
+  }, [g && g.key]);
+  // 어두운 길 구간: 서버가 준 경로면 응답의 어두운 길 구간(darkSegments)을 그대로, 아니면 위험도 파일을 읽어 계산
   const [dark, setDark] = useState({ key: null, runs: [] });
   useEffect(() => {
     if (!g) return;
+    if (g.route.darkRuns) { setDark({ key: g.key, runs: g.route.darkRuns.filter(r => r.to - r.from >= DARK_ALERT_MIN_M) }); return; }
     let alive = true; // 계산 중에 경로가 바뀌면 이전 결과는 버림
     darkRunsAlong(g.route.pts, new Date(app.clock()).getHours()).then(runs => { if (alive) setDark({ key: g.key, runs }); });
     return () => { alive = false; };
@@ -125,8 +133,9 @@ export default function GuideScreen() {
           {g.deviated && (
             <div className="banner banner-amber" role="alert">
               <Icon name="alert" size={22} />
-              <div className="grow"><b>경로에서 30m 이상 벗어남</b><small>알림을 못 쓰는 기기는 화면 안에서 안내</small></div>
-              <button className="btn btn-amber btn-sm" disabled={busy} onClick={doReroute}>{busy ? '찾는 중…' : '재탐색'}</button>
+              {/* 이탈이 확정되면 자동으로 새 경로를 찾음 (App.jsx reroute). 실패했을 때만 다시 찾기 버튼 */}
+              <div className="grow"><b>경로 이탈 · {g.rerouteFailed ? '새 경로를 찾지 못함' : '새 경로 찾는 중'}</b><small>{g.prefer === 'safe' ? '안전 경로' : '최단 경로'} 기준으로 찾음</small></div>
+              {g.rerouteFailed && <button className="btn btn-amber btn-sm" disabled={busy || g.rerouting} onClick={doReroute}>{busy || g.rerouting ? '찾는 중…' : '다시 찾기'}</button>}
             </div>
           )}
         </div>

@@ -115,14 +115,13 @@ py scripts/step6_export_graph.py     # 위험도 반영 길 찾기용 도로망 
 
 ## 4. 실제 서비스로 바꿀 자리
 
-서버로 옮김: 로그인·위치 동의·보호자·위치공유·SOS·회원 탈퇴 (`src/lib/api.js` → `backend/`, Render + Neon)
+서버로 옮김: 로그인·위치 동의·보호자·위치공유·SOS·회원 탈퇴, 경로 추천(`POST /routes`), 안전시설(`GET /facilities`, `GET /facilities/shelters`) (`src/lib/api.js` → `backend/`, Render + Neon)
+서버 주소(`VITE_API_URL`)가 없으면 지금처럼 브라우저가 `public/data` 파일과 `src/lib` 코드로 같은 계산을 한다.
 
-| 지금 (프로토타입) | 나중 (실제 서비스) |
+| 지금 | 나중 (실제 서비스) |
 |---|---|
-| `public/data/*.json` | PostgreSQL + `GET /facilities` |
-| 공개 OSRM 서버 (`config.js`의 `ROUTER_URL`) | 팀 OSRM 서버 주소로 한 줄 교체 |
-| `public/data/risk/` 칸 파일 + `src/lib/risk.js` | PostgreSQL의 구간 위험도 테이블 + 백엔드 `POST /routes` (FR-06) |
-| `public/data/graph/` + `src/lib/safepath.js` (브라우저에서 길 찾기) | 백엔드에서 같은 계산 (networkx 또는 pgRouting) |
+| 공개 OSRM 서버 (서버 환경변수 `OSRM_URL`, 브라우저 계산은 `config.js`의 `ROUTER_URL`) | 팀 OSRM 서버 주소로 교체 |
+| 위험도·도로망 칸 파일(`public/data/risk`, `graph`)을 서버가 그대로 읽음 | 월 1회 데이터 갱신 배치 |
 | 안내 중 위치: 실제 위치(watchPosition) / 시연 자동 이동 전환 | 실제 위치만 사용 (시연 자동 이동 제거) |
 | 앱이 화면 꺼짐·백그라운드일 때 위치 멈춤 (PWA 한계) | 네이티브 패키징 시 백그라운드 위치 |
 

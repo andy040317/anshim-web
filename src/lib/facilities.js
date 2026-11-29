@@ -1,12 +1,14 @@
 // 안전시설·대피 거점 데이터 불러오기 + 주변 검색
-// 데이터: public/data/*.json (scripts/prepare_data.py, prepare_map_layers.py 로 만든 것)
-// 실제 서비스에서는 백엔드의 GET /facilities 가 이 역할을 해요.
+// 데이터
+//   서버 주소가 없을 때(가짜 API): public/data/*.json 을 한 번에 다 읽음 (loadFacilities)
+//   진짜 서버 모드: 지도 범위만큼 백엔드 GET /facilities 로 받아서 쌓아 둠 (ensureArea, 구현설계서 3.2 M2)
 //
 // 종류(type)
 //   cctv   CCTV (n = 카메라 대수)        bell   안전비상벨
 //   lamp   보안등 (n = 설치 개수)        police 지구대·파출소
 //   fire   119안전센터                    store  편의점 (대피 우선순위 '높음'만)
 import { distM } from './geo';
+import { DAEGU_BOUNDS, FAC_CHUNK } from '../config';
 
 const CELL = 0.002; // 격자 한 칸 크기(도). 위도 방향 약 220m
 const INDEXED = ['cctv', 'bell', 'lamp', 'police', 'fire', 'store'];
@@ -52,6 +54,66 @@ export async function loadFacilities() {
   store.index = {};
   INDEXED.forEach(t => { store.index[t] = buildIndex(store[t]); });
   return store;
+}
+
+// ── 진짜 서버 모드: 지도 범위만큼 서버에서 받기 ──
+// 대구를 FAC_CHUNK(0.05°, 약 5km) 칸으로 나눠, 받은 칸은 기억해 두고 다시 받지 않음 (같은 범위는 다시 요청하지 않음)
+const fetched = new Set();   // 받은 칸
+const pending = new Set();   // 받는 중인 칸
+const chunkOf = (lat, lng) => Math.floor(lat / FAC_CHUNK) + ':' + Math.floor(lng / FAC_CHUNK);
+
+function emptyStore() {
+  store = { cctv: [], bell: [], lamp: [], police: [], fire: [], store: [], index: {} };
+  INDEXED.forEach(t => { store.index[t] = new Map(); });
+}
+
+// 서버 시설 한 곳 {type, lat, lng, name, count, brand} → 이 파일에서 쓰는 모양 (loadFacilities 와 같게)
+function fromServer(f) {
+  if (f.type === 'cctv' || f.type === 'bell' || f.type === 'lamp') return { type: f.type, lat: f.lat, lng: f.lng, n: f.count || 1 };
+  if (f.type === 'police') return { type: 'police', name: f.name, kind: /파출소$/.test(f.name || '') ? '파출소' : '지구대', lat: f.lat, lng: f.lng };
+  if (f.type === 'fire') return { type: 'fire', name: f.name, lat: f.lat, lng: f.lng };
+  return { type: 'store', lat: f.lat, lng: f.lng, name: f.name, brand: f.brand };
+}
+
+// 범위 sw~ne 안의 시설을 아직 안 받았으면 서버에서 받아 둠 → 새로 받은 게 있으면 true
+//   get(path) = 서버 GET 호출 (App.jsx 가 로그인 토큰·API 기록을 붙여서 넘겨 줌)
+//   빠진 칸들을 감싸는 사각형 하나로 한 번만 요청하고, 응답 중 빠진 칸에 든 것만 넣음 (이미 있는 칸과 겹쳐도 두 번 안 들어감)
+export async function ensureArea(get, sw, ne) {
+  if (!store) emptyStore();
+  const b = DAEGU_BOUNDS;
+  const la0 = Math.max(sw.lat, b.latMin), la1 = Math.min(ne.lat, b.latMax);
+  const ln0 = Math.max(sw.lng, b.lngMin), ln1 = Math.min(ne.lng, b.lngMax);
+  if (la0 >= la1 || ln0 >= ln1) return false; // 서비스 지역 밖
+  const missing = new Set();
+  let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity;
+  for (let i = Math.floor(la0 / FAC_CHUNK); i <= Math.floor(la1 / FAC_CHUNK); i++) {
+    for (let j = Math.floor(ln0 / FAC_CHUNK); j <= Math.floor(ln1 / FAC_CHUNK); j++) {
+      const k = i + ':' + j;
+      if (fetched.has(k) || pending.has(k)) continue;
+      missing.add(k);
+      i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
+    }
+  }
+  if (!missing.size) return false;
+  missing.forEach(k => pending.add(k));
+  try {
+    const q = 'minLat=' + (i0 * FAC_CHUNK).toFixed(4) + '&maxLat=' + ((i1 + 1) * FAC_CHUNK).toFixed(4)
+      + '&minLng=' + (j0 * FAC_CHUNK).toFixed(4) + '&maxLng=' + ((j1 + 1) * FAC_CHUNK).toFixed(4);
+    const res = await get('/facilities?' + q, missing.size);
+    res.items.forEach(item => {
+      if (!missing.has(chunkOf(item.lat, item.lng))) return;
+      const f = fromServer(item);
+      store[f.type].push(f);
+      const k = cellKey(cellOf(f.lat), cellOf(f.lng));
+      const idx = store.index[f.type];
+      if (!idx.has(k)) idx.set(k, []);
+      idx.get(k).push(f);
+    });
+    missing.forEach(k => fetched.add(k));
+    return true;
+  } finally {
+    missing.forEach(k => pending.delete(k));
+  }
 }
 
 export const facilitiesReady = () => !!store;
