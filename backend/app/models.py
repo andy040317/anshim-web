@@ -4,6 +4,7 @@
   shares         위치공유 상태 (IDR-07) + 공유 중 최근 위치 (IDR-03)
   share_guardians 공유 ↔ 받는 보호자 연결
   sos_events     긴급 신고 기록 (IDR-06, 실제 112 접수·출동 상태는 관리하지 않음)
+  routes         경로 추천 기록 (IDR-02, 요청 30일 뒤 삭제)
 시각은 모두 UTC(세계 표준시)로 저장하고, API 응답에서는 밀리초 숫자로 바꿔서 줌
 """
 from datetime import datetime, timezone
@@ -130,3 +131,18 @@ class SosEvent(Base):
     report_ready: Mapped[bool] = mapped_column(Boolean, default=True)       # 112 신고 문안 생성 여부 (문안은 앱에서 만듦)
 
     share: Mapped[Share | None] = relationship()
+
+
+class RouteRecord(Base):
+    """경로 추천 기록 (IDR-02). POST /routes 요청과 결과. 이동 기록이라 요청 30일 뒤 지움 (구현설계서 5.1)"""
+    __tablename__ = "routes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    origin_lat: Mapped[float] = mapped_column(Float)
+    origin_lng: Mapped[float] = mapped_column(Float)
+    dest_lat: Mapped[float] = mapped_column(Float)
+    dest_lng: Mapped[float] = mapped_column(Float)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    hour: Mapped[int] = mapped_column(Integer)                 # 위험도 평가에 쓴 시간대 (0~23, 한국 시간)
+    result: Mapped[dict] = mapped_column(JSON)                 # 최단·안전 경로(좌표·길이·위험도), 사유 코드
