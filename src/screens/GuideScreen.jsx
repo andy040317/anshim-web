@@ -13,7 +13,7 @@ import { TopBar } from '../components/ui';
 import { pointAlong, fmtDist, fmtMin, fmtClock } from '../lib/geo';
 import { nextManeuver } from '../lib/router';
 import { placesAlong, aheadList, darkRunsAlong } from '../lib/guideInfo';
-import { COLORS, SOS_CANCEL_SEC, WALK_MPS, DARK_ALERT_AHEAD_M } from '../config';
+import { COLORS, SOS_CANCEL_SEC, WALK_MPS, DARK_ALERT_AHEAD_M, GPS_STALE_MS } from '../config';
 
 export default function GuideScreen() {
   const app = useApp();
@@ -67,7 +67,7 @@ export default function GuideScreen() {
   const gps = g.mode === 'gps';
   const gi = app.gpsInfo;
   const waiting = gps && !gi.lastFixAt && !gi.error;
-  const weak = gps && !!gi.lastFixAt && Date.now() - gi.lastFixAt > 15000;
+  const weak = gps && !!gi.lastFixAt && Date.now() - gi.lastFixAt > GPS_STALE_MS;
   const userStale = gps ? weak || !!gi.error : app.demo.gpsLost;
 
   return (

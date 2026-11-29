@@ -4,7 +4,7 @@
 // 2) CCTV가 많이 모인 지점을 "경유지"로 넣은 후보도 1~2개 더 받음
 // 3) 후보마다 지나는 도로 구간의 '출발 시각 위험도'를 평균 (risk.js, 데이터 파이프라인 결과)
 //    위험도에는 범죄주의구간·유동인구·CCTV·비상벨·보안등·대피 거점·유흥주점·길 종류가 반영돼 있음
-// 4) 가장 짧은 경로 = "거리 우선", 우회 한도 안에서 위험도가 가장 낮은 경로 = "안전시설 경유"
+// 4) 가장 짧은 경로 = "최단 경로", 우회 한도 안에서 위험도가 가장 낮은 경로 = "안전 경로"
 import { ROUTER_URL, ROUTER_MIN_GAP_MS, DETOUR_LIMIT, RISK_GAP, CRIME_RISK_GAP, CRIME_CUT_MIN_M, CRIME_CUT_RATIO, DARK_RUN_MAX_M, DARK_FAC_M, SAFE_VIA_STEP_M, SAFE_MAX_VIAS, PASS_FACILITY_M, SAMPLE_STEP_M, RISK_LEVELS } from '../config';
 import { distM, pathLength, distToPathM, samplePath, fmtDist } from './geo';
 import { nearby } from './facilities';
@@ -160,7 +160,7 @@ function isSame(a, b) {
   return s.filter(p => distToPathM(p, a.pts) < 20).length / s.length > 0.9;
 }
 
-// ── 메인: 후보 경로 찾기 → 평가 → 거리 우선 / 안전시설 경유 고르기 ──
+// ── 메인: 후보 경로 찾기 → 평가 → 최단 경로 / 안전 경로 고르기 ──
 export async function findRoutes(start, dest, hour, log) {
   let candidates = [];
   let engine = 'osrm', engineError = null;
@@ -248,14 +248,14 @@ export async function findRoutes(start, dest, hour, log) {
 
   // 안전 경로가 없으면 하나만 보여줌 (FR-04)
   if (reason) {
-    return { engine, engineError, reason, routes: [{ ...fast, id: 'one', name: '추천 경로', single: true, detour: 0 }] };
+    return { engine, engineError, reason, routes: [{ ...fast, id: 'one', name: '최단 경로', single: true, detour: 0 }] }; // 안전 경로가 없으면 최단 경로만
   }
   return {
     engine, engineError,
     routes: [
-      // 이름: 평균 위험도로 고르면 '안전시설 경유 경로'(요구사항 이름), 범죄주의 구간으로 고르면 '범죄주의 구간 회피 경로'
-      { ...safe, id: 'safe', name: safe.basis === 'crime' ? '범죄주의 구간 회피 경로' : '안전시설 경유 경로', detour: safe.len - fast.len },
-      { ...fast, id: 'fast', name: '거리 우선 경로', detour: 0 },
+      // 이름은 '안전 경로 / 최단 경로' 두 가지로 통일 (구현설계서 용어). 고른 근거(평균 위험도·범죄주의 구간)는 why 에 담김
+      { ...safe, id: 'safe', name: '안전 경로', detour: safe.len - fast.len },
+      { ...fast, id: 'fast', name: '최단 경로', detour: 0 },
     ],
   };
 }
