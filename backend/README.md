@@ -46,6 +46,8 @@ uvicorn app.main:app --reload     # 서버 켜기. --reload = 코드를 고치�
 | `CORS_ORIGINS` | 이 서버를 불러도 되는 프론트 주소 (쉼표로 여러 개) | `http://localhost:5173` |
 | `TOKEN_EXPIRE_HOURS` | 로그인 유지 시간(시간) | 12 |
 | `SHARE_EXPIRE_MIN` | 일반 위치공유 링크 유효시간(분). 규격서 "설계 단계 확정" 항목이라 임시값 | 60 |
+| `DATA_DIR` | 경로 계산 데이터 폴더 (위험도 칸 `risk/`, 도로망 칸 `graph/`, 안전시설 `*.json`) | 저장소의 `public/data` |
+| `RISK_TILE_CACHE` | 메모리에 남겨 둘 위험도 칸 최대 개수 (1칸 ≈ 1km) | 400 |
 
 **Neon DB 주소 받기 (PC 터미널, 프로젝트 최상위 폴더에서)**
 
@@ -62,7 +64,14 @@ CLI 대신 Neon 화면의 **Connect** 에서 주소 하나만 복사해 `DATABAS
 ## 3. 테스트
 
 ```
-pytest                 # 임시 SQLite 로 테스트 (32개)
+pytest                 # 임시 SQLite 로 테스트
+```
+
+**경로 계산 비교 테스트** (`tests/test_risk_eval.py`): 서버의 위험도 계산(`app/modules/`)이 브라우저 계산(`src/lib/risk.js`)과 같은 결과를 내는지 42개 경로 × 6개 시간대로 비교해요. 비교 기준 파일 `tests/fixtures/route_risk.json` 은 브라우저 코드로 만든 결과예요. `public/data/risk` 를 다시 만들었거나 `src/lib` 계산을 바꿨으면 저장소 맨 위 폴더에서 아래를 실행해 기준 파일을 다시 만드세요.
+
+```
+npm install                                  # 처음 한 번 (esbuild 가 필요)
+node backend/tools/make_route_fixtures.mjs
 ```
 
 PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_DATABASE_URL` 에 주소를 넣고 실행하세요. (테스트가 테이블을 지웠다 다시 만들어요. 실제 DB 주소를 넣지 마세요.)
