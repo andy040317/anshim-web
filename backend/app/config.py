@@ -52,3 +52,8 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5
 
 TOKEN_EXPIRE_HOURS = int(os.getenv("TOKEN_EXPIRE_HOURS") or 12)  # 로그인 유지 시간
 SHARE_EXPIRE_MIN = int(os.getenv("SHARE_EXPIRE_MIN") or 60)       # 일반 위치공유 링크 유효시간 (프론트 config.js 와 같은 값)
+
+# 경로 계산 데이터 폴더 (위험도 칸 risk/, 도로망 칸 graph/, 안전시설 *.json)
+# 기본값 = 저장소의 public/data (프론트와 같은 파일을 씀). Render 도 저장소 전체를 받으므로 그대로 동작
+DATA_DIR = Path(os.getenv("DATA_DIR") or Path(__file__).resolve().parents[2] / "public" / "data")
+RISK_TILE_CACHE = int(os.getenv("RISK_TILE_CACHE") or 400)    # 메모리에 남겨 둘 위험도 칸 최대 개수 (1칸 ≈ 1km)
