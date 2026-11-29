@@ -47,20 +47,17 @@ def load_config():
         return json.load(f)
 
 
-def pct_rank(values):
-    """값들을 0~1 순위 점수로 (가장 작은 값 0, 가장 큰 값 1). 결측은 그대로 결측"""
-    s = pd.Series(values, dtype=float)
-    return s.rank(pct=True, method="average").to_numpy()
-
-
 def people_table(cfg):
     """행정동 × 시간대 '거리에 사람이 있는 정도'(0~1) 표를 만듦
 
     서비스인구는 집 안에 있는 사람도 세기 때문에, 그대로 쓰면 새벽 주택가가 '붐비는 곳'이 됨.
     그래서 두 가지를 섞음
-      A × T : 인구가 많은 동인가(A, 순위 0~1) × 지금 도시 전체가 움직이는 시간인가(T, 0~1)
+      A × T : 인구가 많은 동인가(A, 0~1) × 지금 도시 전체가 움직이는 시간인가(T, 0~1)
+              A = 인구 밀도를 config 의 기준값(density_breaks)으로 바꾼 점수
               T = 새벽 4시와 비교한 대구 전체 인구 이동량. 새벽엔 0에 가깝고 낮에 1
       B     : 새벽 4시보다 늘어난 인구 밀도 = 밖에서 들어온 활동 인구 (번화가는 밤에도 높음)
+              config 의 기준값(excess_full)만큼 늘면 1
+    기준값은 고정된 숫자라, 매달 자료를 바꿔도 같은 밀도는 같은 점수가 나옴 (순위·백분위를 쓰지 않음)
     """
     pc = cfg["people"]
     bh = pc["baseline_hour"]
@@ -74,11 +71,14 @@ def people_table(cfg):
     move = np.abs(count - count[:, [bh]]).sum(axis=0)
     T = move / move.max()
 
+    # A: 밀도 기준값 11개가 차례로 0, 0.1, …, 1점. 사이 값은 로그 눈금에서 직선으로 이어 계산
+    #    (로그: 동 사이 밀도 차이가 수십 배라 차이를 완화). 첫 값 이하 0, 마지막 값 이상 1
+    breaks = np.log1p(np.asarray(pc["density_breaks"], dtype=float))
     A = np.full(dens.shape, np.nan)
-    A[ok] = pct_rank(np.log1p(dens[ok]).ravel()).reshape(dens[ok].shape)  # 로그: 동 사이 차이 완화
+    A[ok] = np.interp(np.log1p(dens[ok]), breaks, np.linspace(0, 1, len(breaks)))
+    # B: 새벽 4시보다 늘어난 밀도 ÷ 기준값(excess_full), 1에서 자름
     excess = np.clip(dens - dens[:, [bh]], 0, None)
-    p95 = np.nanpercentile(excess[ok][excess[ok] > 0], 95)    # 상위 5% 번화가 수준이면 만점
-    B = np.clip(excess / p95, 0, 1)
+    B = np.clip(excess / pc["excess_full"], 0, 1)
 
     r = pc["density_ratio"]
     score = r * A * T[None, :] + (1 - r) * B
