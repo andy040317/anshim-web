@@ -1,4 +1,4 @@
-// 경로 비교 (UIR-US-02 / FR-04·05): 거리 우선 vs 안전시설 경유, 위험도와 근거 표시
+// 경로 비교 (UIR-US-02 / FR-04·05): 최단 경로 vs 안전 경로, 위험도와 근거 표시
 import { useMemo, useState } from 'react';
 import { useApp } from '../AppContext';
 import { TopBar, TimePill } from '../components/ui';
@@ -7,14 +7,14 @@ import KakaoMap from '../components/KakaoMap';
 import { riskLevel } from '../lib/router';
 import { timeInfo } from '../lib/risk';
 import { fmtDist, walkMin } from '../lib/geo';
-import { COLORS, DETOUR_LIMIT } from '../config';
+import { COLORS, DETOUR_LIMIT, RISK_GAP, DARK_RUN_MAX_M } from '../config';
 
-// 경로가 하나만 나올 때 이유별 안내 문구 (router.js findRoutes 의 reason)
+// 경로가 하나만 나올 때 이유별 안내 문구 (router.js findRoutes 의 reason). 문구는 구현설계서 7.5.8절, 숫자는 config.js
 const SINGLE_MSG = {
-  noAlt: '다른 길 후보가 없어 하나만 표시',
-  tooLong: '다른 길은 ' + Math.round(DETOUR_LIMIT * 100) + '% 넘게 돌아가서 하나만 표시',
-  tooDark: '다른 길은 밤에 어두운 길(산길·공원 안쪽 등)을 길게 지나서 하나만 표시',
-  smallDiff: '다른 길과 위험도 차이가 거의 없어 하나만 표시',
+  noAlt: '다른 후보 경로가 없어 최단 경로만 표시',
+  tooLong: '더 안전한 경로는 최단 경로보다 ' + (1 + DETOUR_LIMIT) + '배 넘게 멀어 제외',
+  tooDark: '다른 후보는 어두운 길이 ' + DARK_RUN_MAX_M + 'm 넘게 이어져 제외',
+  smallDiff: '최단 경로와 위험도 차이가 작아(' + RISK_GAP + '점 미만) 최단 경로만 표시',
 };
 
 // 경로 카드 칩 항목
@@ -87,7 +87,8 @@ function RouteCard({ r, sel, base, other, onPick }) {
           );
         })}
       </span>
-      {r.matchedPct < 60 && <span className="small muted">위험도 자료가 없어 대구 평균으로 채운 구간 있음 ({100 - r.matchedPct}%).</span>}
+      {/* 위험도 자료가 없는 구간이 조금이라도 있으면 안내 (구현설계서 7.5.8절) */}
+      {r.matchedPct < 100 && <span className="small muted">위험도 자료가 없는 구간 {100 - r.matchedPct}%는 시간대 평균값으로 계산</span>}
     </button>
   );
 }

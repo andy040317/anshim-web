@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AppCtx } from './AppContext';
 import {
-  SOS_CANCEL_SEC, SHARE_EXPIRE_MIN, ARRIVE_M, SIM_STEP_M, OFF_ROUTE_M, DEMO_LOCATION, NIGHT_HOURS, USE_SERVER,
+  SOS_CANCEL_SEC, SHARE_EXPIRE_MIN, ARRIVE_M, SIM_STEP_M, OFF_ROUTE_M, OFF_ROUTE_COUNT, GPS_STALE_MS, DEMO_LOCATION, NIGHT_HOURS, USE_SERVER,
 } from './config';
 import { distM, pathLength, pointAlong, offsetM, inDaegu, fmtClock, makeToken, projectOnPath } from './lib/geo';
 import { request } from './lib/api';
@@ -312,7 +312,8 @@ export default function App({ onReset }) {
   const startGuide = withShare => {
     const r = trip.routes.find(x => x.id === trip.selectedId);
     setGpsInfo({ lastFixAt: null, acc: null, error: '' });
-    setGuide({ key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine }, total: pathLength(r.pts), d: 0, deviated: false, devPos: null, arrived: false, routeName: r.name, dest: trip.dest, mode: resolveMode(demo.guideMode) });
+    lastFixRef.current = null;
+    setGuide({ key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine }, total: pathLength(r.pts), d: 0, offCount: 0, deviated: false, devPos: null, arrived: false, routeName: r.name, dest: trip.dest, mode: resolveMode(demo.guideMode) });
     setScreen('guide');
     // 공유가 실패해도 안내는 계속하되, 실패했다는 건 알려 줌 (예: 서버에 위치 동의가 저장되지 않은 경우)
     if (withShare && guardians.length) createShare(guardians.map(g => g.id), 'normal').catch(e => showToast('위치공유 시작 실패. ' + e.message));
@@ -335,7 +336,7 @@ export default function App({ onReset }) {
   const reroute = () => {
     const g = guide;
     return call('POST', '/routes', () => rerouteFrom(g.devPos, g.dest, pushLog), { delay: 50, note: '이탈 지점에서 재탐색' }).then(route => {
-      setGuide(x => ({ ...x, key: Date.now(), route, total: pathLength(route.pts), d: 0, deviated: false, devPos: null }));
+      setGuide(x => ({ ...x, key: Date.now(), route, total: pathLength(route.pts), d: 0, offCount: 0, deviated: false, devPos: null }));
       showToast(route.engine === 'osrm' ? '새 경로로 안내' : '경로 서버 연결 실패 · 목적지 방향(직선)으로 안내');
     });
   };
@@ -346,21 +347,33 @@ export default function App({ onReset }) {
   const gpsGuide = !!guide && guide.mode === 'gps' && !guide.arrived;
   const gpsSos = !!sos && sos.phase === 'active' && myPos && myPos.source === 'gps';
   const watchOn = consent === true && (gpsGuide || gpsSos);
+  const lastFixRef = useRef(null); // 마지막으로 판정에 쓴 위치의 수신 시각 (같은 위치 반복·끊김 확인용)
   useEffect(() => {
     if (!watchOn) return;
     if (!('geolocation' in navigator)) { setGpsInfo(s => ({ ...s, error: '위치 기능 미지원 브라우저' })); return; }
     const id = navigator.geolocation.watchPosition(
       p => {
         const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        const at = p.timestamp || Date.now(); // 이 위치를 잰 시각
+        // 같은 위치를 다시 받은 경우(수신 시각이 같음)는 판정하지 않음 → 이탈 횟수가 저절로 늘지 않게
+        if (lastFixRef.current === at) return;
+        // 직전 위치 이후 15초 넘게 끊겼다가 다시 받으면, 끊기기 전 이탈 횟수는 이어서 세지 않음 (구현설계서 6.6)
+        const resumed = lastFixRef.current !== null && at - lastFixRef.current > GPS_STALE_MS;
+        lastFixRef.current = at;
         setGpsInfo({ lastFixAt: Date.now(), acc: Math.round(p.coords.accuracy), error: '' });
         setMyPos({ ...pos, source: 'gps' });
-        // 안내 중이면: 경로 위에 맞춰서 진행 거리·이탈·도착 판단 (FR-08)
+        // 안내 중이면: 도착 먼저, 그다음 이탈, 그다음 진행 거리 (FR-08, 구현설계서 6.6 판정 순서)
         setGuide(g => {
           if (!g || g.mode !== 'gps' || g.arrived) return g;
-          if (distM(pos, g.dest) <= ARRIVE_M) return { ...g, d: g.total, deviated: false, devPos: null, arrived: true };
+          if (distM(pos, g.dest) <= ARRIVE_M) return { ...g, d: g.total, offCount: 0, deviated: false, devPos: null, arrived: true };
           const pr = projectOnPath(g.route.pts, pos);
-          if (pr.off > OFF_ROUTE_M) return { ...g, deviated: true, devPos: pos };
-          return { ...g, d: Math.min(g.total, pr.along), deviated: false, devPos: null };
+          if (pr.off > OFF_ROUTE_M) {
+            // 30m 넘게 벗어난 위치가 연속 OFF_ROUTE_COUNT(3)번 들어와야 이탈 확정. 그 전에는 진행 거리만 그대로 둠
+            const offCount = (resumed ? 0 : g.offCount || 0) + 1;
+            return offCount >= OFF_ROUTE_COUNT ? { ...g, offCount, deviated: true, devPos: pos } : { ...g, offCount };
+          }
+          // 경로 위로 돌아오면 이탈 횟수를 0으로
+          return { ...g, d: Math.min(g.total, pr.along), offCount: 0, deviated: false, devPos: null };
         });
       },
       err => {
@@ -447,8 +460,15 @@ export default function App({ onReset }) {
   const shareActive = !!share && share.status === 'active';
   const shareRef = useRef(null);
   shareRef.current = share; // 5초 타이머 안에서 '지금' 공유 정보를 보기 위해
+  // 앱(브라우저 탭)이 화면에 보이는지. 백그라운드로 가면 위치 전송을 멈추고, 돌아오면 다시 시작 (구현설계서 3.6)
+  const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden');
   useEffect(() => {
-    if (!shareActive) return;
+    const onVis = () => setVisible(document.visibilityState !== 'hidden');
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  useEffect(() => {
+    if (!shareActive || !visible) return; // 백그라운드에서는 타이머 자체를 만들지 않음
     const t = setInterval(() => {
       if (demoRef.current.shareDelay || demoRef.current.gpsLost) return;
       setShare(s => (s && s.status === 'active' ? { ...s, last: { pos: posRef.current, at: clock() } } : s));
@@ -463,7 +483,7 @@ export default function App({ onReset }) {
       }
     }, 5000);
     return () => clearInterval(t);
-  }, [shareActive]);
+  }, [shareActive, visible]);
 
   /* ── SOS ── */
   const startSos = () => { setSheet(null); setSos({ phase: 'countdown', left: SOS_CANCEL_SEC }); };
