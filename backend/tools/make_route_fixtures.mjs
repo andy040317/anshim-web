@@ -2,8 +2,9 @@
 //
 // 실행 (저장소 맨 위 폴더에서, npm install 을 한 번 한 뒤):
 //   node backend/tools/make_route_fixtures.mjs
-// 결과: backend/tests/fixtures/route_risk.json
-// public/data/risk 를 다시 만들었으면(데이터 버전이 바뀌면) 이 파일도 다시 만들어야 테스트가 통과함
+// 결과: backend/tests/fixtures/route_risk.json   (경로 위험도: src/lib/risk.js)
+//       backend/tests/fixtures/route_search.json (경로 추천: src/lib/router.js · safepath.js, 가짜 OSRM 응답 포함)
+// public/data 를 다시 만들었거나 src/lib 계산을 바꿨으면 이 파일들도 다시 만들어야 테스트가 통과함
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,8 +15,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PUB = path.join(ROOT, 'public');
 const OUT = path.join(ROOT, 'backend/tests/fixtures/route_risk.json');
 
-// 1) 브라우저의 fetch 흉내: '/data/...' 주소 → public/data/... 파일
+// 1) 브라우저의 fetch 흉내: '/data/...' 주소 → public/data/... 파일, 'https://...' 경로 서버 주소 → 가짜 OSRM (아래 5)
+let fakeOsrm = null;
 globalThis.fetch = async url => {
+  if (String(url).startsWith('http')) return fakeOsrm(String(url));
   const f = path.join(PUB, decodeURIComponent(String(url)));
   if (!fs.existsSync(f)) return { ok: false, status: 404, json: async () => { throw new Error('404 ' + url); } };
   const text = fs.readFileSync(f, 'utf8');
@@ -25,11 +28,17 @@ globalThis.fetch = async url => {
 // 2) src/lib 코드를 한 파일로 묶어서 불러오기 (Vite 전용 import.meta.env 는 빈 값으로)
 const tmp = path.join(os.tmpdir(), 'anshim-route-lib.mjs');
 await build({
-  stdin: { contents: "export { routeRisk } from './src/lib/risk.js';", resolveDir: ROOT, loader: 'js' },
+  stdin: {
+    contents: ["export { routeRisk } from './src/lib/risk.js';",
+      "export { findRoutes, darkRuns } from './src/lib/router.js';",
+      "export { findSafePath } from './src/lib/safepath.js';",
+      "export { loadFacilities } from './src/lib/facilities.js';"].join('\n'),
+    resolveDir: ROOT, loader: 'js',
+  },
   bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error',
   define: { 'import.meta.env': '{}' },
 });
-const { routeRisk } = await import(pathToFileURL(tmp).href + '?t=' + Date.now());
+const { routeRisk, findRoutes, darkRuns, findSafePath, loadFacilities } = await import(pathToFileURL(tmp).href + '?t=' + Date.now());
 
 // 3) 시험용 경로 만들기: 도로망 칸(public/data/graph)에서 길을 따라 무작위로 걷기 (항상 같은 결과가 나오게 씨앗값 고정)
 function rng(seed) { // mulberry32
@@ -121,3 +130,173 @@ const rmeta = JSON.parse(fs.readFileSync(path.join(PUB, 'data/risk/meta.json'), 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify({ dataVersion: rmeta.version, routes: out }));
 console.log('저장:', path.relative(ROOT, OUT), '· 경로', out.length, '개 · 시간대', HOURS.join(','));
+
+// ───────────────────────────────────────────────────────────────
+// 5) 경로 추천 비교 자료 (route_search.json)
+//    공개 OSRM 을 부를 수 없으니, 도로망 칸으로 길을 찾는 '가짜 OSRM' 을 쓰고 그 응답을 함께 저장함
+//    → 파이썬 테스트는 저장된 응답을 그대로 돌려주는 가짜 OSRM 으로 같은 계산을 해서 결과를 비교
+const OUT2 = path.join(ROOT, 'backend/tests/fixtures/route_search.json');
+const rand2 = rng(777);
+
+// 대구 전체 도로망 (가짜 OSRM 용)
+const FG = { pos: new Map(), adj: new Map(), grid: new Map() };
+for (const key of gmeta.tiles) {
+  const t = JSON.parse(fs.readFileSync(path.join(G, `g_${key}.json`), 'utf8'));
+  Object.entries(t.nodes).forEach(([id, [la, ln]]) => FG.pos.set(id, { lat: la / 1e5, lng: ln / 1e5 }));
+  t.edges.forEach(([u, v, len, , , motor]) => {
+    if (motor) return; // 자동차전용도로는 걷지 않음
+    [[String(u), String(v)], [String(v), String(u)]].forEach(([a, b]) => {
+      if (!FG.adj.has(a)) FG.adj.set(a, []);
+      FG.adj.get(a).push({ to: b, len });
+    });
+  });
+}
+const GCELL = 0.003;
+FG.pos.forEach((p, id) => {
+  if (!FG.adj.has(id)) return;
+  const k = Math.floor(p.lat / GCELL) + ':' + Math.floor(p.lng / GCELL);
+  if (!FG.grid.has(k)) FG.grid.set(k, []);
+  FG.grid.get(k).push(id);
+});
+function snap(p) { // 400m 안 가장 가까운 교차점
+  let best = null, bd = 400;
+  const i0 = Math.floor(p.lat / GCELL), j0 = Math.floor(p.lng / GCELL);
+  for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) {
+    (FG.grid.get(i + ':' + j) || []).forEach(id => { const d = dist(p, FG.pos.get(id)); if (d < bd) { bd = d; best = id; } });
+  }
+  return best;
+}
+function shortest(a, b, penalty) { // 길이 기준 다익스트라 (penalty: 이미 쓴 길을 더 길게 쳐서 다른 길 만들기)
+  const D = new Map([[a, 0]]), P = new Map(), H = [[0, a]];
+  const pop = () => { let m = 0; for (let i = 1; i < H.length; i++) if (H[i][0] < H[m][0]) m = i; return H.splice(m, 1)[0]; };
+  while (H.length) {
+    const [d, n] = pop();
+    if (n === b) break;
+    if (d > D.get(n)) continue;
+    for (const e of FG.adj.get(n) || []) {
+      const nd = d + e.len * (penalty.get(n + '|' + e.to) || 1);
+      if (nd < (D.get(e.to) ?? Infinity)) { D.set(e.to, nd); P.set(e.to, n); H.push([nd, e.to]); }
+    }
+    if (H.length > 4000) H.sort((x, y) => x[0] - y[0]).splice(2000); // 메모리 보호 (가짜 서버라 정확도보다 속도)
+  }
+  if (!D.has(b)) return null;
+  const path_ = [b];
+  while (path_[0] !== a) path_.unshift(P.get(path_[0]));
+  return path_;
+}
+const r5 = v => Math.round(v * 1e5) / 1e5;
+const bearing = (a, b) => (Math.atan2((b.lng - a.lng) * Math.cos(toRad(a.lat)), b.lat - a.lat) * 180) / Math.PI;
+function legSteps(pts) { // 회전 안내: 출발 · 35도 넘게 꺾이는 곳 · 도착
+  const idx = [0];
+  for (let i = 1; i < pts.length - 1; i++) {
+    let t = bearing(pts[i], pts[i + 1]) - bearing(pts[i - 1], pts[i]);
+    t = ((t + 540) % 360) - 180;
+    if (Math.abs(t) > 35) idx.push(i);
+  }
+  idx.push(pts.length - 1);
+  return idx.map((k, n) => {
+    let d = 0;
+    if (n < idx.length - 1) for (let i = k + 1; i <= idx[n + 1]; i++) d += dist(pts[i - 1], pts[i]);
+    let type = 'turn', modifier = '';
+    if (n === 0) type = 'depart';
+    else if (n === idx.length - 1) type = 'arrive';
+    else {
+      let t = bearing(pts[k], pts[k + 1]) - bearing(pts[k - 1], pts[k]);
+      t = ((t + 540) % 360) - 180;
+      const side = t < 0 ? 'left' : 'right', a = Math.abs(t);
+      modifier = a > 150 ? 'uturn' : a > 100 ? 'sharp ' + side : a > 55 ? side : 'slight ' + side;
+    }
+    return { maneuver: { type, modifier: modifier || undefined, location: [r5(pts[k].lng), r5(pts[k].lat)] }, distance: Math.round(d * 10) / 10 };
+  });
+}
+function makeRoute(coords, penalty) {
+  const legs = [], geom = [];
+  for (let i = 1; i < coords.length; i++) {
+    const a = snap(coords[i - 1]), b = snap(coords[i]);
+    if (!a || !b) return null;
+    const ids = a === b ? [a] : shortest(a, b, penalty);
+    if (!ids) return null;
+    const pts = ids.map(id => FG.pos.get(id));
+    if (pts.length === 1) pts.push(pts[0]);
+    legs.push({ ids, steps: legSteps(pts) });
+    pts.forEach((p, k) => { if (!(geom.length && k === 0)) geom.push([r5(p.lng), r5(p.lat)]); });
+  }
+  return { geometry: { coordinates: geom }, legs: legs.map(l => ({ steps: l.steps })), ids: legs.flatMap(l => l.ids) };
+}
+const recorded = {};
+let osrmDown = false;
+fakeOsrm = async url => {
+  let rec;
+  if (osrmDown) rec = { status: 500 };
+  else {
+    const q = url.split('/driving/')[1];
+    const coords = q.split('?')[0].split(';').map(s => { const [lng, lat] = s.split(',').map(Number); return { lat, lng }; });
+    const alt = q.includes('alternatives=3');
+    const routes = [], penalty = new Map();
+    for (let n = 0; n < (alt ? 3 : 1); n++) {
+      const r = makeRoute(coords, penalty);
+      if (!r) break;
+      const key = r.ids.join(',');
+      if (!routes.some(x => x.key === key)) routes.push({ key, r });
+      for (let i = 1; i < r.ids.length; i++) { penalty.set(r.ids[i - 1] + '|' + r.ids[i], 1.8); penalty.set(r.ids[i] + '|' + r.ids[i - 1], 1.8); }
+    }
+    rec = routes.length
+      ? { status: 200, body: { code: 'Ok', routes: routes.map(({ r }) => ({ geometry: r.geometry, legs: r.legs })) } }
+      : { status: 200, body: { code: 'NoRoute', routes: [] } };
+  }
+  recorded[url] = rec;
+  return { ok: rec.status === 200, status: rec.status, json: async () => rec.body };
+};
+// router.js 는 공개 서버 규칙(1초에 1번) 때문에 호출 사이를 기다림 → 시계를 빨리 돌려서 기다리지 않게
+let fakeClock = 0;
+Date.now = () => (fakeClock += 100000);
+
+await loadFacilities();
+const nodeIds = [...FG.grid.values()].flat();
+const pickNode = () => FG.pos.get(nodeIds[Math.floor(rand2() * nodeIds.length)]);
+const cases = [];
+while (cases.length < 18) { // 출발·도착 500m~3km
+  const a = pickNode(), b = pickNode();
+  const d = dist(a, b);
+  if (d < 500 || d > 3000) {
+    // 먼 쌍이 대부분이라, 출발점 근처에서 도착점을 다시 고름
+    const near = nodeIds.map(id => FG.pos.get(id)).filter(p => { const x = dist(a, p); return x >= 500 && x <= 3000; });
+    if (!near.length) continue;
+    cases.push({ name: '도로망 ' + (cases.length + 1), start: a, dest: near[Math.floor(rand2() * near.length)] });
+  } else cases.push({ name: '도로망 ' + (cases.length + 1), start: a, dest: b });
+}
+cases.push({ name: '300m 미만 (CCTV 경유 없음)', start: { lat: 35.871, lng: 128.5941 }, dest: { lat: 35.8725, lng: 128.5955 } });
+cases.push({ name: '경로 서버 실패 (직선)', start: { lat: 35.8595, lng: 128.5995 }, dest: { lat: 35.8695, lng: 128.6155 }, down: true });
+
+const RHOURS = [1, 14, 21];
+const out2 = [];
+const sumPts = pts => pts.reduce((s, p) => s + p.lat + p.lng, 0);
+for (const c of cases) {
+  const hours = {};
+  for (const h of RHOURS) {
+    osrmDown = !!c.down;
+    const log = [];
+    const res = await findRoutes(c.start, c.dest, h, (kind, name, status, detail) => { if (name.startsWith('후보 경로')) log.push(detail); });
+    const sp = await findSafePath(c.start, c.dest, h);
+    const routes = [];
+    for (const r of res.routes) {
+      const { samples, noLamp } = await routeRisk(r.pts, h);
+      routes.push({
+        id: r.id, name: r.name, src: r.src, engine: r.engine, why: r.why ?? null, basis: r.basis ?? null,
+        len: r.len, risk: r.risk, matchedPct: r.matchedPct, lampPct: r.lampPct, alleyPct: r.alleyPct,
+        crimeHighM: r.crimeHighM, barZoneM: r.barZoneM, motor: r.motor, cameras: r.cameras, bell: r.bell, darkRunM: r.darkRunM,
+        nPts: r.pts.length, ptsSum: sumPts(r.pts), nSteps: r.steps.length, dark: darkRuns(samples, noLamp),
+      });
+    }
+    hours[h] = {
+      engine: res.engine, engineError: res.engineError, reason: res.reason ?? null, routes,
+      candidates: log.reverse(), // 기록은 최신이 위 → 원래 순서로
+      safePath: sp ? { len: sp.len, k: sp.k, tiles: sp.tiles, nPts: sp.pts.length, ptsSum: sumPts(sp.pts) } : null,
+    };
+  }
+  out2.push({ name: c.name, start: c.start, dest: c.dest, hours });
+}
+osrmDown = false;
+const gm = JSON.parse(fs.readFileSync(path.join(G, 'meta.json'), 'utf8'));
+fs.writeFileSync(OUT2, JSON.stringify({ dataVersion: rmeta.version, graphVersion: gm.version, osrm: recorded, cases: out2 }));
+console.log('저장:', path.relative(ROOT, OUT2), '· 경우', out2.length, '개 × 시간대', RHOURS.join(','), '· OSRM 응답', Object.keys(recorded).length, '개');

@@ -11,7 +11,7 @@ from sqlalchemy import text
 from . import errors, models  # noqa: F401  (models 를 불러와야 테이블 정의가 등록됨)
 from .config import CORS_ORIGINS
 from .db import Base, engine, schema_engine
-from .routers import auth, guardians, shares, sos, users
+from .routers import auth, guardians, routes, shares, sos, users
 
 
 @asynccontextmanager
@@ -36,7 +36,7 @@ app.add_middleware(
 )
 errors.install(app)
 
-for r in (auth, users, guardians, shares, sos):
+for r in (auth, users, guardians, shares, sos, routes):
     app.include_router(r.router)
 
 

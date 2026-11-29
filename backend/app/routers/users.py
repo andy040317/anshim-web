@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..errors import ApiError
-from ..models import Guardian, Share, SosEvent, User, now_utc, share_guardians
+from ..models import Guardian, RouteRecord, Share, SosEvent, User, now_utc, share_guardians
 from ..schemas import ConsentIn, UserOut, WithdrawIn
 from ..security import current_user, verify_password
 from .auth import user_out
@@ -39,7 +39,7 @@ def withdraw(body: WithdrawIn, user: User = Depends(current_user), db: Session =
     """회원 탈퇴
     1) 비밀번호가 맞아야 함 (잠금 풀린 폰을 다른 사람이 만져 탈퇴되는 것을 막음)
     2) SOS 가 진행 중이면 막음 (긴급 상황 중 보호자 링크가 끊기지 않게). 앱에서 바로 종료할 수 있게 sosId 를 알려 줌
-    3) SOS 기록 → 공유(받는 보호자 연결 포함) → 보호자 → 계정 순서로 한 번에 삭제
+    3) SOS 기록 → 공유(받는 보호자 연결 포함) → 보호자 → 경로 기록 → 계정 순서로 한 번에 삭제
        - SOS 기록도 함께 지움: 긴급 기록 보존 기간이 정해지면(구조설계서 '설계 확정 필요 사항') 그때 다시 정함
     """
     if not verify_password(body.pw, user.password_hash):
@@ -54,6 +54,7 @@ def withdraw(body: WithdrawIn, user: User = Depends(current_user), db: Session =
     db.execute(share_guardians.delete().where(share_guardians.c.share_id.in_(my_shares)))
     db.execute(delete(Share).where(Share.user_id == user.id))      # 공유 링크도 사라져서 보호자는 더 이상 볼 수 없음
     db.execute(delete(Guardian).where(Guardian.user_id == user.id))
+    db.execute(delete(RouteRecord).where(RouteRecord.user_id == user.id))  # 경로 추천 기록
     db.delete(user)
     db.commit()  # 여기서 한 번에 반영 (트랜잭션): 중간에 오류가 나면 아무것도 지워지지 않음
     return Response(status_code=204)

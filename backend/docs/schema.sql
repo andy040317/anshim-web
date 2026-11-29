@@ -26,6 +26,24 @@ CREATE TABLE guardians (
 
 CREATE INDEX ix_guardians_user_id ON guardians (user_id);
 
+CREATE TABLE routes (
+	id SERIAL NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	origin_lat FLOAT NOT NULL, 
+	origin_lng FLOAT NOT NULL, 
+	dest_lat FLOAT NOT NULL, 
+	dest_lng FLOAT NOT NULL, 
+	requested_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	hour INTEGER NOT NULL, 
+	result JSON NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_routes_requested_at ON routes (requested_at);
+
+CREATE INDEX ix_routes_user_id ON routes (user_id);
+
 CREATE TABLE shares (
 	id SERIAL NOT NULL, 
 	user_id INTEGER NOT NULL, 

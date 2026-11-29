@@ -57,3 +57,10 @@ SHARE_EXPIRE_MIN = int(os.getenv("SHARE_EXPIRE_MIN") or 60)       # 일반 위�
 # 기본값 = 저장소의 public/data (프론트와 같은 파일을 씀). Render 도 저장소 전체를 받으므로 그대로 동작
 DATA_DIR = Path(os.getenv("DATA_DIR") or Path(__file__).resolve().parents[2] / "public" / "data")
 RISK_TILE_CACHE = int(os.getenv("RISK_TILE_CACHE") or 400)    # 메모리에 남겨 둘 위험도 칸 최대 개수 (1칸 ≈ 1km)
+
+# 경로 엔진(OSRM). 서버가 정해지면 OSRM_URL 만 바꾸면 됨 (지금은 공개 도보 서버, 1초에 1번 이하 호출 규칙)
+OSRM_URL = (os.getenv("OSRM_URL") or "https://routing.openstreetmap.de/routed-foot").strip().rstrip("/")
+OSRM_TOKEN = os.getenv("OSRM_TOKEN", "").strip()              # 팀 서버에 접근 확인값을 두면 X-OSRM-Token 머리말로 보냄
+OSRM_MIN_GAP_MS = int(os.getenv("OSRM_MIN_GAP_MS") or 1100)   # 호출 간격 (공개 서버 규칙). 팀 서버로 바꾸면 0
+OSRM_TIMEOUT_S = float(os.getenv("OSRM_TIMEOUT_S") or 2)      # 호출 하나당 최대 대기 (구현설계서 4.3)
+ROUTE_DEADLINE_S = float(os.getenv("ROUTE_DEADLINE_S") or 3)  # POST /routes 응답 목표 시간. 넘으면 그때까지 평가한 후보로 고름
