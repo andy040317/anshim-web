@@ -1,4 +1,5 @@
-// 위치공유 시작 시트 (FR-10): 보호자 고르기 → 동의 → 링크 생성 → 문자 내용 확인
+// 위치공유 시작 시트 (FR-10, 구현설계서 7.5.11): 보호자 고르기 → 동의 → 링크 생성 → 문자 앱·공유 창·복사로 보내기
+// 공유 중에 다시 열면 새로 만들지 않고 지금 링크를 다시 보여줌 (보내기 전에 시트를 닫았을 때)
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { formatPhone } from '../lib/phone';
@@ -6,6 +7,7 @@ import { Sheet, CopyButton } from '../components/ui';
 import Icon from '../components/Icon';
 import { fmtClock } from '../lib/geo';
 import { SHARE_EXPIRE_MIN, USE_SERVER } from '../config';
+import { isPhone, smsHref, canWebShare, webShare } from '../lib/shareSend';
 
 export default function ShareSheet() {
   const app = useApp();
@@ -32,20 +34,45 @@ export default function ShareSheet() {
     app.createShare(picked, 'normal').then(s => setMade(s)).catch(e => setErr(e.message)).finally(() => setBusy(false));
   };
 
-  if (made) {
+  // 보여줄 공유: 방금 만든 것, 없으면 진행 중인 공유 (토큰을 아는 경우만)
+  const current = app.share && app.share.status === 'active' && app.share.token ? app.share : null;
+  const shown = made || current;
+  if (shown) {
     // 보호자 링크: 지금 사이트 주소 + /s/{토큰} → 보호자가 열면 로그인 없이 보호자 조회 화면 (main.jsx, GuardianLinkPage)
-    const link = window.location.origin + '/s/' + made.token;
-    const names = app.guardians.filter(g => made.guardianIds.includes(g.id)).map(g => g.name).join(', ');
-    const msg = '[안심귀갓길] ' + (app.me ? app.me.name : '사용자') + '님이 귀갓길 위치를 공유했어요. 도착하거나 ' + fmtClock(made.expiresAt) + '이 지나면 링크가 닫혀요.\n' + link;
+    const link = window.location.origin + '/s/' + shown.token;
+    const targets = app.guardians.filter(g => shown.guardianIds.includes(g.id));
+    const names = targets.map(g => g.name).join(', ');
+    const who = app.me ? app.me.name : '사용자';
+    const intro = shown.type === 'sos'
+      ? '[안심귀갓길] ' + who + '님이 긴급(SOS) 상황 위치를 공유했어요. 상황이 끝나면 링크가 닫혀요.'
+      : '[안심귀갓길] ' + who + '님이 귀갓길 위치를 공유했어요. 도착하거나 ' + fmtClock(shown.expiresAt) + '이 지나면 링크가 닫혀요.';
+    const msg = intro + '\n' + link;
+    // 문자 앱 열기: 폰이면 문자 앱에 내용을 채워서 엶 (보내기는 사용자가 직접). PC에는 문자 앱이 없어서 복사 안내
+    const openSms = () => {
+      if (!isPhone()) { app.showToast('PC에서는 문자 앱을 열 수 없음 · 내용 복사 후 보내기'); return; }
+      window.location.href = smsHref(targets.map(g => g.phone), msg);
+    };
+    // 공유하기: 폰의 공유 창(카카오톡·문자 등)을 엶. 지원하지 않는 브라우저는 버튼을 숨김
+    const share = () => webShare({ title: '안심귀갓길 위치공유', text: intro, url: link })
+      .then(ok => { if (!ok) app.showToast('공유 창을 열 수 없음 · 링크 복사 후 보내기'); });
     return (
       <Sheet label="위치공유 링크" onClose={close}>
-        <div className="sheet-hero"><span className="big-ic good"><Icon name="link" size={26} /></span><h2>공유 링크 생성 완료</h2><p className="muted">{names}에게 보낼 문자 내용 · 확인 후 직접 보내기</p></div>
-        <div className="field"><label htmlFor="share-msg">문자 내용</label><textarea id="share-msg" className="input msg" rows={4} readOnly value={msg} /></div>
-        <div className="btn-row">
-          <CopyButton text={msg} label="내용 복사" />
-          <button className="btn btn-secondary btn-sm" onClick={() => app.showToast('실제 앱에서는 문자 앱이 열림 · 시연에서는 열지 않음')}><Icon name="message" size={16} />문자 앱 열기</button>
+        <div className="sheet-hero"><span className="big-ic good"><Icon name="link" size={26} /></span><h2>{made ? '공유 링크 생성 완료' : '공유 중인 링크'}</h2><p className="muted">링크를 복사해 보호자에게 보내기{names ? ' · ' + names : ''}</p></div>
+        <div className="field">
+          <label htmlFor="share-link">보호자 링크</label>
+          <input id="share-link" className="input mono" readOnly value={link} onFocus={e => e.target.select()} />
         </div>
-        <p className="small muted">문자 실제 발송 여부는 앱이 알 수 없어 ‘보냄’으로 표시하지 않음</p>
+        <div className="btn-row">
+          <CopyButton text={link} label="링크 복사" doneMsg="링크 복사됨" failMsg="복사 실패. 링크를 길게 눌러 직접 복사" />
+          <button className="btn btn-secondary btn-sm" onClick={openSms}><Icon name="message" size={16} />문자 앱 열기</button>
+          {canWebShare() && <button className="btn btn-secondary btn-sm" onClick={share}><Icon name="users" size={16} />공유하기</button>}
+        </div>
+        <div className="field"><label htmlFor="share-msg">보낼 내용</label><textarea id="share-msg" className="input msg" rows={4} readOnly value={msg} /></div>
+        <CopyButton text={msg} label="내용 복사" />
+        <ul className="dot-list small muted">
+          <li>보낸 뒤 이 앱으로 돌아와야 위치가 계속 전송됨 (앱이 화면에 떠 있을 때만 5초마다 전송)</li>
+          <li>문자 실제 발송 여부는 앱이 알 수 없어 ‘보냄’으로 표시하지 않음</li>
+        </ul>
         <div className="btn-row">
           {/* 서버 모드: 진짜 보호자 링크를 새 탭으로 엶. 서버 없는 시연: 앱 안의 보호자 시점 화면 */}
           <button className="btn btn-ghost" onClick={() => {

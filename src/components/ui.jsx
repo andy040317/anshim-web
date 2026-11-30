@@ -241,11 +241,12 @@ export function Switch({ checked, onChange, label, hint, disabled }) {
 }
 
 // 글자 복사 버튼 (복사가 막힌 환경이면 안내)
-export function CopyButton({ text, label = '복사' }) {
+//   doneMsg·failMsg: 화면마다 다른 문구가 필요할 때 (예: 위치공유 링크는 "링크 복사됨", 구현설계서 7.5.11)
+export function CopyButton({ text, label = '복사', doneMsg = '복사 완료', failMsg = '복사 실패. 글자를 길게 눌러 직접 복사' }) {
   const app = useApp();
-  const fail = () => app.showToast('복사 실패. 글자를 길게 눌러 직접 복사');
+  const fail = () => app.showToast(failMsg);
   const copy = () => {
-    try { navigator.clipboard.writeText(text).then(() => app.showToast('복사 완료'), fail); } catch (e) { fail(); }
+    try { navigator.clipboard.writeText(text).then(() => app.showToast(doneMsg), fail); } catch (e) { fail(); }
   };
   return <button type="button" className="btn btn-secondary btn-sm" onClick={copy}><Icon name="copy" size={16} />{label}</button>;
 }
