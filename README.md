@@ -185,12 +185,13 @@ py scripts/prepare_map_layers.py
    | 이름 | 값 |
    |---|---|
    | `VITE_KAKAO_JS_KEY` | 카카오 **JavaScript 키** |
-   | `VITE_API_URL` | Render 서버 주소 (`https://○○.onrender.com`, 끝에 `/` 없이) |
+   | `VITE_API_URL` | Render 서버 주소 (`https://○○.onrender.com`, 끝에 `/` 없이). 값이 있으면 진짜 서버를 씀 |
 3. 카카오 디벨로퍼스의 사이트 도메인에 `https://○○.vercel.app`을 추가한다 (localhost는 그대로 둔다)
 4. 이후에는 `main`에 합쳐질 때마다 Vercel이 자동으로 다시 배포한다
 
 - 환경변수를 바꾸거나 추가하면 Vercel에서 **Redeploy**해야 반영된다 (`VITE_` 값은 빌드할 때 화면 코드에 들어가기 때문)
-- 프론트 주소가 바뀌면 Render의 `CORS_ORIGINS`(서버를 불러도 되는 주소 목록)도 고쳐야 한다
+- 앱은 서버를 화면과 같은 주소의 `/api` 로 부르고, `vercel.json` 의 rewrites 가 `/api/*` 를 Render 서버로 넘긴다. 로그인 쿠키가 '같은 사이트 쿠키'가 되어 아이폰 Safari 등에서도 막히지 않는다. **Render 주소가 바뀌면 `vercel.json` 의 주소도 바꾼다**
+- 내 PC에서는 `vite.config.js` 의 proxy 가 같은 일을 한다 (`/api/*` → `.env` 의 `VITE_API_URL`)
 - `.env`·`data/`·`node_modules`는 `.gitignore` 때문에 GitHub에 안 올라간다
 - Vercel 무료(Hobby) 요금제는 **비공개 저장소**에서 계정 주인이 아닌 사람의 커밋 배포를 막는다 → 그래서 공개 저장소로 둔다
 

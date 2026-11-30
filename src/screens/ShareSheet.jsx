@@ -1,6 +1,7 @@
 // 위치공유 시작 시트 (FR-10): 보호자 고르기 → 동의 → 링크 생성 → 문자 내용 확인
 import { useState } from 'react';
 import { useApp } from '../AppContext';
+import { formatPhone } from '../lib/phone';
 import { Sheet, CopyButton } from '../components/ui';
 import Icon from '../components/Icon';
 import { fmtClock } from '../lib/geo';
@@ -62,7 +63,7 @@ export default function ShareSheet() {
           <label key={g.id} className="pick" htmlFor={'pick-' + g.id}>
             <input id={'pick-' + g.id} type="checkbox" checked={picked.includes(g.id)}
               onChange={e => setPicked(p => (e.target.checked ? [...p, g.id] : p.filter(x => x !== g.id)))} />
-            <span className="grow"><b>{g.name}</b><small className="mono">{g.phone}</small></span>
+            <span className="grow"><b>{g.name}</b><small className="mono">{formatPhone(g.phone)}</small></span>
           </label>
         ))}
       </fieldset>

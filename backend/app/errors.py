@@ -3,6 +3,7 @@
 프론트(App.jsx)의 가짜 API가 쓰던 { status, code, message } 와 같은 모양이라 화면 코드를 그대로 쓸 수 있음
 """
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -20,6 +21,7 @@ FIELD_MSG = {
     "pw": "비밀번호 확인 필요",
     "name": "이름 확인 필요",
     "phone": "휴대폰 번호 확인 필요",
+    "email": "이메일 형식이 아님",
     "lat": "위치 좌표 오류",
     "lng": "위치 좌표 오류",
 }
@@ -39,7 +41,9 @@ def install(app: FastAPI):
         else:
             field = next((str(x) for x in reversed(err.get("loc", ())) if isinstance(x, str)), "")
             msg = FIELD_MSG.get(field, "입력값 확인 필요")
-        return JSONResponse({"code": "INVALID_INPUT", "message": msg}, status_code=422)
+        # detail = FastAPI 기본 형식 (칸 이름 loc 으로 앱이 해당 입력란 아래에 문구를 띄움, 구현설계서 7.4)
+        return JSONResponse({"code": "INVALID_INPUT", "message": msg,
+                             "detail": jsonable_encoder(e.errors(), exclude={"ctx", "input", "url"})}, status_code=422)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(request: Request, e: StarletteHTTPException):

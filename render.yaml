@@ -19,7 +19,6 @@ services:
         sync: false
       - key: DATABASE_URL_UNPOOLED   # Neon 직접 연결 주소: backend/.env 의 같은 이름 값을 붙여넣기
         sync: false
-      - key: JWT_SECRET              # 로그인 토큰 비밀키: Render가 임의 값을 만들어 줌
-        generateValue: true
-      - key: CORS_ORIGINS            # 이 서버를 불러도 되는 프론트 주소 (팀 사이트 + 내 PC)
+      - key: CORS_ORIGINS            # 이 서버를 직접 불러도 되는 화면 주소 (웹은 Vercel 의 /api 를 거쳐서 해당 없음)
         value: https://anshim-web.vercel.app,http://localhost:5173
+      # 아이디·비밀번호 찾기 메일을 보내려면 Render 화면 Environment 에 BREVO_API_KEY, MAIL_FROM 을 직접 추가

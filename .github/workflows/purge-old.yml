@@ -1,0 +1,32 @@
+# 오래된 기록 정리 (구현설계서 2.5.4): 하루 1번, 한국 시간 03:00 (UTC 18:00)
+# 종료 공유 7일 · 종료 SOS 30일 · 경로 기록 30일 · 만료 세션 삭제 (backend/jobs/purge_old.py)
+# 필요한 값: 저장소 Settings → Secrets and variables → Actions 에 DATABASE_URL (Neon 연결 주소)
+name: purge-old
+
+on:
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch: {}   # Actions 화면에서 직접 실행도 가능
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: 정리 실행
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FACILITY_SEED: "0"
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL 비밀값이 없어 건너뜀 (Settings → Secrets → Actions 에 등록 필요)"
+            exit 0
+          fi
+          python -m jobs.purge_old

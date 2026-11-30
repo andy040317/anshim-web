@@ -5,16 +5,16 @@ import { API_URL, API_TIMEOUT_MS } from '../config';
 
 const NETWORK_ERROR = { code: 'NETWORK', message: '서버 연결 실패. 인터넷 연결 확인 후 다시 시도' };
 
-export async function request(method, path, { body, token } = {}) {
+export async function request(method, path, { body } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = 'Bearer ' + token; // 로그인 토큰
+  // 로그인은 서버가 내려준 HttpOnly 쿠키로 확인 → credentials: 'include' 로 요청마다 쿠키를 함께 보냄 (구현설계서 3.1 apiRequest)
   // 무료 서버는 잠들었다 깨는 데 1분쯤 걸려서 90초까지 기다림. 그래도 응답이 없으면 끊음
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
   let res;
   try {
-    res = await fetch(API_URL + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal: ctrl.signal });
+    res = await fetch(API_URL + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal: ctrl.signal, credentials: 'include' });
   } catch (e) {
     clearTimeout(timer);
     if (e.name === 'AbortError') throw { status: '시간 초과', code: 'TIMEOUT', message: '서버 응답 없음 (90초). 잠시 후 다시 시도' };
