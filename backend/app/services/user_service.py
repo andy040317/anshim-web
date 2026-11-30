@@ -2,9 +2,9 @@
 from sqlalchemy.orm import Session
 
 from ..core.errors import AppError
-from ..core.security import verify_password
+from ..core.security import hash_password, hash_token, verify_password
 from ..models import User
-from ..repositories import sos_repo, user_repo
+from ..repositories import session_repo, sos_repo, user_repo
 from ..schemas import UserOut
 from . import share_service
 from .auth_service import user_out
@@ -21,6 +21,18 @@ def set_location_consent(db: Session, user: User, location: bool) -> UserOut:
         share_service.end_all_active(db, user.login_id, "user")
     db.commit()
     return user_out(user)
+
+
+def change_password(db: Session, user: User, current_pw: str, new_pw: str, session_token: str | None):
+    """비밀번호 바꾸기 (설계 결정). 지금 비밀번호가 맞아야 하고, 바꾸면 지금 기기를 뺀 다른 기기의 로그인은 끊음
+    (비밀번호가 새어 다른 사람이 로그인해 있었다면 그 로그인도 끝나게)"""
+    if not verify_password(current_pw, user.pw_hash):
+        raise AppError(403, "FORBIDDEN", "현재 비밀번호가 맞지 않음")
+    if current_pw == new_pw:
+        raise AppError(422, "INVALID_INPUT", "현재 비밀번호와 다른 비밀번호 입력 필요")
+    user_repo.update_password(db, user.login_id, hash_password(new_pw))
+    session_repo.delete_by_user_except(db, user.login_id, hash_token(session_token) if session_token else None)
+    db.commit()
 
 
 def withdraw(db: Session, user: User, pw: str):

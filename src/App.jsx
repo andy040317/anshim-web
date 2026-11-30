@@ -317,6 +317,16 @@ export default function App({ onReset }) {
       setScreen('login');
       showToast('탈퇴 완료');
     });
+  // 비밀번호 바꾸기 (내 정보 → 비밀번호 변경). 서버가 다른 기기의 로그인은 끊고 지금 기기는 유지
+  const changePassword = (currentPw, newPw) => (USE_SERVER
+    ? srv('PUT', '/users/me/password', { currentPw, newPw }, { status: 204, note: '비밀번호 변경' })
+    : call('PUT', '/users/me/password', () => {
+      // 가짜 API 도 서버와 같은 규칙
+      const u = users.find(x => x.id === me.id);
+      if (!u || u.pw !== currentPw) fail(403, 'FORBIDDEN', '현재 비밀번호가 맞지 않음');
+      if (currentPw === newPw) fail(422, 'INVALID_INPUT', '현재 비밀번호와 다른 비밀번호 입력 필요');
+      setUsers(list => list.map(x => (x.id === me.id ? { ...x, pw: newPw } : x)));
+    }, { status: 204, note: '비밀번호 변경' }));
   // 탈퇴를 막고 있는 SOS 끝내기 (앱이 SOS 화면을 이미 닫아 버린 경우에도 서버의 SOS 를 종료)
   const endSosForWithdraw = sosId => {
     if (sos && sos.id) { endSos(); return Promise.resolve(); } // 앱에 SOS 가 살아 있으면 평소 '상황 종료'와 같게
@@ -689,7 +699,7 @@ export default function App({ onReset }) {
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion, ensureFacilities, findShelters, routeToShelter,
     findId, resetPassword,
     clock, clockText: fmtClock(clock()), call, pushLog,
-    login, checkId, signup, decideConsent, logout, deleteAccount, endSosForWithdraw, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
+    login, checkId, signup, decideConsent, logout, deleteAccount, endSosForWithdraw, changePassword, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
     addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos,
     currentPos, jumpTo, reset: onReset,
   };

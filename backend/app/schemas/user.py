@@ -79,5 +79,18 @@ class ConsentIn(Camel):
     location: bool       # 위치 수집 동의 여부
 
 
+class PasswordChangeIn(Camel):
+    """로그인한 사용자의 비밀번호 바꾸기 (설계 결정, S2)"""
+    current_pw: str = Field(max_length=200)   # 지금 비밀번호 (본인 확인)
+    new_pw: str                               # 새 비밀번호: 가입 때와 같은 규칙
+
+    @field_validator("new_pw")
+    @classmethod
+    def _new_pw(cls, v):
+        if not PW_RE.match(v):
+            raise ValueError("비밀번호는 8자 이상, 영문과 숫자 포함")
+        return v
+
+
 class WithdrawIn(Camel):
     pw: str = Field(max_length=200)  # 회원 탈퇴 전 본인 확인용 비밀번호

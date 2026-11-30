@@ -1,9 +1,10 @@
-// 내 정보 (FR-02, SIR-02): 위치 동의 변경, 이탈·도착 알림 켜기, 로그아웃, 회원 탈퇴
+// 내 정보 (FR-02, SIR-02): 위치 동의 변경, 이탈·도착 알림 켜기, 비밀번호 변경, 로그아웃, 회원 탈퇴
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { TopBar, TabBar, Switch } from '../components/ui';
 import Icon from '../components/Icon';
 import WithdrawSheet from './WithdrawSheet';
+import PasswordSheet from './PasswordSheet';
 import { notifyState, notifyPref, setNotifyPref, askNotify, showNotify } from '../lib/notify';
 
 export default function MyInfoScreen() {
@@ -11,6 +12,7 @@ export default function MyInfoScreen() {
   const [perm, setPerm] = useState(notifyState);  // 브라우저 알림 권한: unsupported | default | granted | denied
   const [pref, setPref] = useState(notifyPref);   // 이 기기에서 이탈·도착 알림을 받을지
   const [withdraw, setWithdraw] = useState(false); // 회원 탈퇴 확인 창 열림
+  const [pwOpen, setPwOpen] = useState(false);     // 비밀번호 변경 창 열림
   const denied = app.consent === false;
   const name = app.me ? app.me.name : '사용자';
 
@@ -58,6 +60,13 @@ export default function MyInfoScreen() {
             <Switch checked={notifOn} onChange={toggleNotif} label="이탈·도착 알림" hint={notifHint}
               disabled={perm === 'unsupported' || perm === 'denied'} />
           </section>
+          <section className="set-group" aria-label="계정">
+            <h2 className="sec-label">계정</h2>
+            <div className="set-row">
+              <div className="grow"><b>비밀번호</b><small>바꾸면 다른 기기는 로그아웃됨</small></div>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPwOpen(true)}>비밀번호 변경</button>
+            </div>
+          </section>
           <section className="set-group" aria-label="서비스 정보">
             <h2 className="sec-label">서비스 정보</h2>
             <div className="set-row"><div className="grow"><b>서비스 지역</b><small>대구광역시 전체 (군위군 포함)</small></div></div>
@@ -74,6 +83,7 @@ export default function MyInfoScreen() {
       </div>
       <TabBar current="myinfo" />
       {withdraw && <WithdrawSheet onClose={() => setWithdraw(false)} />}
+      {pwOpen && <PasswordSheet onClose={() => setPwOpen(false)} />}
     </div>
   );
 }
