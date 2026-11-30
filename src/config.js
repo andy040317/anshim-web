@@ -24,6 +24,7 @@ export const ROUTER_MIN_GAP_MS = 1100; // 공개 서버 호출 간격 (팀 서�
 
 export const SOS_CANCEL_SEC = 5;   // SOS 취소 대기 시간 (임시값)
 export const SHARE_EXPIRE_MIN = 60; // 공유 링크 만료 시간 (임시값)
+export const SHARE_DELAY_SEC = 30;  // 보호자 화면: 마지막 수신 후 이만큼(초) 지나면 '위치 수신 지연' (구현설계서 7.5.12)
 export const DETOUR_LIMIT = 0.3;   // 우회 허용 한도: 기준 경로 대비 +30% (임시값)
 // 안전 경로 판단 기준 (둘 중 하나만 맞으면 안전 경로로 보여줌)
 //   ① 평균 위험도가 RISK_GAP 점 이상 낮음

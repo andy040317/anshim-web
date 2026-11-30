@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://anshim-api.onrender.com/:path*" }
+    { "source": "/api/:path*", "destination": "https://anshim-api.onrender.com/:path*" },
+    { "source": "/s/:token", "destination": "/index.html" }
   ]
 }

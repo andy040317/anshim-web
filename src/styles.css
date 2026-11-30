@@ -373,6 +373,9 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 .gv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px var(--gr) 12px var(--gl);border-bottom:1px solid var(--line);flex-shrink:0;background:var(--bg)}
 .gv-head h1{font-size:17px;font-weight:700}
 .gv-head p{font-size:12px;color:var(--text-2)}
+/* 보호자 링크 화면 (/s/{token}, GuardianLinkPage) */
+.gl-top{display:flex;align-items:center;gap:6px;min-height:40px;flex-shrink:0;padding:4px var(--gr) 4px var(--gl);border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--text-2)}
+.gl-sos{display:flex;align-items:center;gap:8px;min-height:40px;flex-shrink:0;padding:6px var(--gr) 6px var(--gl);background:var(--danger);color:#fff;font-size:14px;font-weight:700}
 .gv-card{background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:14px var(--gr) calc(16px + var(--sb)) var(--gl);display:flex;flex-direction:column;gap:12px}
 .banner-danger{background:var(--danger-soft);border:1px solid var(--danger);color:var(--text)}
 .banner.banner-danger small{color:var(--danger-text)}

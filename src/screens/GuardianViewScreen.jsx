@@ -1,11 +1,12 @@
-// 보호자 조회 화면 (UIR-GR-01 / FR-11): 보호자가 문자로 받은 링크를 열었을 때 (로그인 없음)
+// 보호자 조회 화면 시연용 (UIR-GR-01 / FR-11): 앱 안에서 보호자 시점을 미리 보는 화면 (서버 없는 시연·구조 패널)
+// 진짜 보호자 링크(/s/{token})는 GuardianLinkPage 가 서버에서 받아 그림
 // 정상 / 수신 지연 / 만료·종료(차단) 상태를 구분해서 보여줌
 import { useEffect, useMemo } from 'react';
 import { useApp } from '../AppContext';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { pointAlong, fmtClock, fmtDist } from '../lib/geo';
-import { COLORS, WALK_MPS } from '../config';
+import { COLORS, WALK_MPS, SHARE_DELAY_SEC } from '../config';
 
 export default function GuardianViewScreen() {
   const app = useApp();
@@ -55,7 +56,7 @@ export default function GuardianViewScreen() {
 
   const now = app.clock();
   const lagSec = Math.max(0, Math.round((now - s.last.at) / 1000));
-  const delayed = lagSec > 12; // 5초 주기인데 12초 넘게 소식이 없으면 지연
+  const delayed = lagSec > SHARE_DELAY_SEC; // 마지막 수신 후 30초 넘게 소식이 없으면 지연 (구현설계서 7.5.12)
   let ahead = null, remain = null;
   if (g && !g.arrived) {
     const p = pointAlong(g.route.pts, g.d);

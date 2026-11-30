@@ -33,7 +33,7 @@ export const META = {
     apis: [['POST', '/shares', '공유 링크 생성 (추측하기 어려운 토큰)', 'ok'], ['DELETE', '/shares/{id}', '공유 종료 · 링크 즉시 무효화', 'ok']] },
   guardianView: { group: '보호자', title: '보호자 조회', ids: ['UC-06·07', 'FR-11', 'UIR-GR-01', 'SIR-03'], comp: 'GuardianViewScreen',
     parts: ['KakaoMap', 'LastReceived', 'LinkStatus'],
-    apis: [['GET', '/shares/{token}', '공유 상태·최근 위치 조회 (로그인 없음, 5초 주기). 서버는 준비됨, 이 화면은 아직 앱 안의 공유 정보를 보여 줌', 'next']] },
+    apis: [['GET', '/shares/{token}', '공유 상태·최근 위치 조회 (로그인 없음, 5초 주기). 진짜 링크 /s/{token} 은 GuardianLinkPage 가 서버에서 받아 표시, 이 시연 화면은 앱 안의 공유 정보를 보여 줌', 'ok']] },
   sos: { group: '긴급', title: 'SOS', ids: ['UC-08', 'FR-12', 'UIR-US-04'], comp: 'SosFlow', parts: ['CancelCountdown', 'SosMap', 'ShelterList', 'ShelterRoute', 'AlarmIndicator', 'ReportDraft'],
     apis: [['POST', '/sos', 'SOS 시작 · 보호자 긴급 공유', 'ok'], ['GET', '/facilities/shelters', '가까운 대피 후보 3곳 (편의점·지구대·119·비상벨)', 'ok'], ['POST', '/routes', '고른 대피 후보까지 도보 길 (최단 경로)', 'ok'], ['EXT', '카카오맵 길찾기 링크', '카카오맵(앱)에서 도보 길찾기'], ['EXT', 'Geolocation watchPosition', '실제 GPS일 때 실시간 위치'], ['POST', '/sos/{id}/end', '상황 종료', 'ok']] },
   myinfo: { group: '기타', title: '내 정보', ids: ['FR-02', 'SIR-02', 'SR-02'], comp: 'MyInfoScreen', parts: ['PermissionRow', 'NotificationRow', 'LogoutButton', 'WithdrawSheet'],
