@@ -38,6 +38,7 @@ export const META = {
     apis: [['POST', '/sos', 'SOS 시작 · 보호자 긴급 공유', 'ok'], ['GET', '/facilities/shelters', '가까운 대피 후보 3곳 (편의점·지구대·119·비상벨)', 'ok'], ['POST', '/routes', '고른 대피 후보까지 도보 길 (최단 경로)', 'ok'], ['EXT', '카카오맵 길찾기 링크', '카카오맵(앱)에서 도보 길찾기'], ['EXT', 'Geolocation watchPosition', '실제 GPS일 때 실시간 위치'], ['POST', '/sos/{id}/end', '상황 종료', 'ok']] },
   myinfo: { group: '기타', title: '내 정보', ids: ['FR-02', 'SIR-02', 'SR-02'], comp: 'MyInfoScreen', parts: ['PermissionRow', 'NotificationRow', 'LogoutButton', 'WithdrawSheet'],
     apis: [['PUT', '/users/me/consents', '위치 동의 변경 (철회하면 진행 중인 공유도 종료)', 'ok'], ['POST', '/auth/logout', '로그아웃', 'ok'],
+      ['EXT', 'Notification API', '이탈·도착 알림 켜기 (권한이 없으면 화면 안 메시지로 안내)'],
       ['DELETE', '/users/me', '회원 탈퇴: 비밀번호 확인 후 계정·보호자·공유·SOS 기록 삭제 (SOS 중이면 막음)', 'ok']] },
 };
 

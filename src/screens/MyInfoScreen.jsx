@@ -1,15 +1,16 @@
-// 내 정보 (FR-02, SIR-02): 위치 동의 변경, 알림(웹 푸시 지원 여부), 로그아웃, 회원 탈퇴
+// 내 정보 (FR-02, SIR-02): 위치 동의 변경, 이탈·도착 알림 켜기, 로그아웃, 회원 탈퇴
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { TopBar, TabBar, Switch } from '../components/ui';
 import Icon from '../components/Icon';
 import WithdrawSheet from './WithdrawSheet';
+import { notifyState, notifyPref, setNotifyPref, askNotify, showNotify } from '../lib/notify';
 
 export default function MyInfoScreen() {
   const app = useApp();
-  const [notif, setNotif] = useState(true);
+  const [perm, setPerm] = useState(notifyState);  // 브라우저 알림 권한: unsupported | default | granted | denied
+  const [pref, setPref] = useState(notifyPref);   // 이 기기에서 이탈·도착 알림을 받을지
   const [withdraw, setWithdraw] = useState(false); // 회원 탈퇴 확인 창 열림
-  const pushOk = 'PushManager' in window && 'serviceWorker' in navigator; // 이 브라우저가 웹 푸시를 지원하는지
   const denied = app.consent === false;
   const name = app.me ? app.me.name : '사용자';
 
@@ -20,6 +21,24 @@ export default function MyInfoScreen() {
       .then(() => app.showToast(next ? '위치 사용 동의 완료' : '위치 동의 철회 · 위치 추적과 공유 중단'))
       .catch(e => app.showToast(e.message));
   };
+
+  // 이탈·도착 알림 켜기/끄기 (SIR-02). 처음 켤 때 브라우저에 알림 권한을 물어봄
+  //   권한이 없거나 지원하지 않는 브라우저는 화면 안 메시지(이탈 배너·도착 안내)로만 안내
+  const notifOn = perm === 'granted' && pref;
+  const toggleNotif = async next => {
+    if (!next) { setNotifyPref(false); setPref(false); return; }
+    const p = perm === 'granted' ? 'granted' : await askNotify();
+    setPerm(p);
+    if (p !== 'granted') { app.showToast(p === 'denied' ? '알림 차단됨 · 화면 안 메시지로 안내' : '알림 허용 안 함 · 화면 안 메시지로 안내'); return; }
+    setNotifyPref(true); setPref(true);
+    showNotify('안심귀갓길', '이탈·도착 알림 켜짐', 'test'); // 알림이 실제로 뜨는지 바로 확인
+  };
+  const notifHint = {
+    unsupported: '이 브라우저는 알림 미지원 · 화면 안 메시지로 안내 (아이폰은 홈 화면에 추가하면 사용 가능)',
+    denied: '브라우저에서 알림 차단됨 · 화면 안 메시지로 안내. 브라우저의 사이트 설정에서 허용 가능',
+    default: '켜면 브라우저가 알림 허용 여부를 물어봄',
+    granted: notifOn ? '경로 이탈·목적지 도착 때 휴대폰 알림' : '꺼짐 · 화면 안 메시지로만 안내',
+  }[perm];
 
   return (
     <div className="screen">
@@ -36,8 +55,8 @@ export default function MyInfoScreen() {
               <div className="grow"><b>위치 정보 사용</b><small>{denied ? '동의 안 함 · 출발지 직접 선택' : '동의함 · 안내·공유 종료 시 삭제'}</small></div>
               <button className="btn btn-ghost btn-sm" onClick={toggleConsent}>{denied ? '동의하기' : '동의 철회'}</button>
             </div>
-            <Switch checked={notif} onChange={setNotif} label="이탈·도착 알림"
-              hint={pushOk ? '이 브라우저는 웹 푸시 지원' : '이 브라우저는 웹 푸시 미지원 · 화면 안 메시지로 안내'} />
+            <Switch checked={notifOn} onChange={toggleNotif} label="이탈·도착 알림" hint={notifHint}
+              disabled={perm === 'unsupported' || perm === 'denied'} />
           </section>
           <section className="set-group" aria-label="서비스 정보">
             <h2 className="sec-label">서비스 정보</h2>

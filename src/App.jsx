@@ -12,6 +12,7 @@ import { loadFacilities, geocodeFire, ensureArea, shelterCandidates } from './li
 import { findRoutes, rerouteFrom } from './lib/router';
 import { fromRouteOut, pickPreferred, candidateLines } from './lib/serverRoutes';
 import { META } from './lib/meta';
+import { showNotify } from './lib/notify';
 import Panel from './components/Panel';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
@@ -433,7 +434,9 @@ export default function App({ onReset }) {
   // 이탈이 확정되면 바로 재탐색 (실패하면 화면의 '다시 찾기' 버튼으로)
   const deviatedKey = guide && guide.deviated && !guide.arrived ? guide.key : null;
   useEffect(() => {
-    if (deviatedKey !== null) reroute().catch(e => showToast(e.message));
+    if (deviatedKey === null) return;
+    showNotify('안심귀갓길', '경로 이탈 · 새 경로 찾는 중', 'guide'); // 알림 권한이 있으면 휴대폰 알림도 (SIR-02). 화면에는 이탈 배너
+    reroute().catch(e => showToast(e.message));
   }, [deviatedKey]);
   const skipToArrival = () => setGuide(g => g && ({ ...g, deviated: false, devPos: null, d: g.total, arrived: true }));
 
@@ -498,8 +501,11 @@ export default function App({ onReset }) {
   const arrived = !!guide && guide.arrived;
   useEffect(() => {
     if (!arrived) return;
-    if (share && share.status === 'active' && share.type === 'normal') endShare('arrived');
+    const sharing = !!share && share.status === 'active' && share.type === 'normal';
+    if (sharing) endShare('arrived');
     setSheet('arrived');
+    // 알림 권한이 있으면 휴대폰 알림도 (SIR-02). 화면에는 도착 안내 시트 (구현설계서 7.5.9 문구)
+    showNotify('안심귀갓길', '목적지 도착 · 안내 종료' + (sharing ? ' · 보호자 위치공유도 종료됨' : ''), 'guide');
   }, [arrived]);
 
   /* ── 보호자·위치공유 ── */
