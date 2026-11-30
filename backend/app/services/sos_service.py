@@ -7,15 +7,17 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from ..core import config
 from ..core.errors import AppError
 from ..models import User, now_utc
-from ..repositories import guardian_repo, route_repo, session_repo, share_repo, sos_repo
+from ..repositories import email_code_repo, guardian_repo, route_repo, session_repo, share_repo, sos_repo
 from ..schemas import SosIn, SosOut
 from . import share_service
 
 SHARE_KEEP = timedelta(days=7)    # 종료·만료된 공유
 SOS_KEEP = timedelta(days=30)     # 종료된 SOS
 ROUTE_KEEP = timedelta(days=30)   # 경로 추천 기록
+EMAIL_CODE_KEEP = timedelta(hours=1)  # 못 쓰게 된 이메일 인증번호 (만료 또는 인증 후 가입 기한이 지난 지 1시간)
 
 
 def start_sos(db: Session, user: User, data: SosIn) -> tuple[SosOut, bool]:
@@ -69,6 +71,7 @@ def purge_old(db: Session, now=None) -> dict:
       - 만료 시각이 지났는데 아무도 조회하지 않아 active 로 남은 공유 → 만료 처리 (위치·목적지·경로 비움)
       - 종료·만료된 공유: 종료 7일 뒤 삭제 (받는 보호자 연결은 CASCADE, 그 공유를 가리키던 SOS 는 연결만 끊김)
       - 종료된 SOS 기록: 종료 30일 뒤 삭제 / 경로 추천 기록: 요청 30일 뒤 삭제 / 만료된 로그인 세션: 바로 삭제
+      - 못 쓰게 된 이메일 인증번호 (만료, 또는 인증 후 30분 가입 기한이 지남): 1시간 여유를 두고 삭제
     """
     now = now or now_utc()
     expired = sum(share_service.expire_if_due(db, s, now) for s in share_repo.list_overdue(db, now))
@@ -77,4 +80,6 @@ def purge_old(db: Session, now=None) -> dict:
             "shares": share_repo.delete_ended_before(db, now - SHARE_KEEP),
             "sos": sos_repo.delete_ended_before(db, now - SOS_KEEP),
             "routes": route_repo.delete_before(db, now - ROUTE_KEEP),
-            "sessions": session_repo.delete_expired(db, now)}
+            "sessions": session_repo.delete_expired(db, now),
+            "email_codes": email_code_repo.delete_stale(db, now - EMAIL_CODE_KEEP,
+                                                        now - timedelta(minutes=config.EMAIL_VERIFIED_MIN) - EMAIL_CODE_KEEP)}

@@ -7,13 +7,14 @@ from app.core.db import SessionLocal
 from app.models import AuthSession, User, now_utc
 from app.core.security import hash_token
 
-from .conftest import join, login_cookie
+from .conftest import join, login_cookie, verify_email
 
 SIGNUP = {"id": "demo", "pw": "safe1234", "name": "김안심", "email": "demo@example.com"}
 
 
 def test_가입과_로그인_쿠키(client):
     assert client.get("/auth/check-id", params={"id": "demo"}).json() == {"available": True}
+    verify_email(client, SIGNUP["email"])
     assert client.post("/auth/signup", json=SIGNUP).status_code == 201
     r = client.get("/auth/check-id", params={"id": "demo"})
     assert r.status_code == 409 and r.json()["code"] == "ID_DUPLICATED"
@@ -87,6 +88,7 @@ def test_입력값_검사(client):
     assert client.post("/auth/signup", json={**SIGNUP, "id": "a" * 21}).status_code == 422  # 20자 초과
     # 긴 비밀번호(72바이트 넘음)도 가입·로그인 가능 (SHA-256 으로 줄여서 bcrypt)
     long_pw = "가" * 60 + "a1"
+    verify_email(client, "l@example.com")
     assert client.post("/auth/signup", json={**SIGNUP, "id": "longpw", "email": "l@example.com", "pw": long_pw}).status_code == 201
     assert login_cookie(client, "longpw", long_pw)
 
@@ -108,10 +110,10 @@ def test_위치_동의_저장(client):
 
 
 def test_아이디_비밀번호_찾기(client, monkeypatch):
+    join(client)  # 가입(이메일 인증 포함)을 먼저 하고, 그다음 메일 보내기를 가짜로 바꿈
     sent = []
     monkeypatch.setattr("app.services.auth_service.send_mail", lambda to, subject, body: sent.append((to, subject, body)) or True)
     monkeypatch.setattr("app.services.auth_service.mail_ready", lambda: True)
-    join(client)
     # 계정이 있든 없든 같은 응답 (202 + 같은 문구)
     a = client.post("/auth/find-id", json={"email": "demo@example.com"})
     b = client.post("/auth/find-id", json={"email": "nobody@example.com"})

@@ -44,7 +44,7 @@ def test_보관_기간이_지난_기록만_지움(client):
     with SessionLocal() as db:
         r = purge_old(db, now)
         db.commit()
-    assert r == {"expired_shares": 1, "shares": 2, "sos": 0, "routes": 1, "sessions": 1}
+    assert r == {"expired_shares": 1, "shares": 2, "sos": 0, "routes": 1, "sessions": 1, "email_codes": 0}
     with SessionLocal() as db:
         left = db.scalars(select(Share)).all()
         assert len(left) == 1 and left[0].status == "expired" and left[0].last_lat is None  # 만료 처리 + 위치 비움

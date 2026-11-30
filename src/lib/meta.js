@@ -7,8 +7,8 @@
 export const META = {
   login: { group: '인증', title: '로그인', ids: ['UC-01', 'FR-01'], comp: 'LoginScreen', parts: ['Field', 'PasswordField', 'PrimaryButton'],
     apis: [['POST', '/auth/login', '아이디·비밀번호 확인 후 로그인 토큰 발급', 'ok']] },
-  signup: { group: '인증', title: '회원가입', ids: ['UC-01', 'FR-01'], comp: 'SignupScreen', parts: ['Field', 'IdCheckButton', 'PasswordField', 'AgreeCheckbox', 'TermsSheet'],
-    apis: [['GET', '/auth/check-id', '아이디 중복 확인', 'ok'], ['POST', '/auth/signup', '회원가입 (비밀번호는 해시로 저장)', 'ok']] },
+  signup: { group: '인증', title: '회원가입', ids: ['UC-01', 'FR-01'], comp: 'SignupScreen', parts: ['Field', 'IdCheckButton', 'PasswordField', 'EmailCodeField', 'AgreeCheckbox', 'TermsSheet'],
+    apis: [['GET', '/auth/check-id', '아이디 중복 확인', 'ok'], ['POST', '/auth/email-code', '이메일 인증번호 받기 (6자리, 10분)', 'ok'], ['POST', '/auth/email-verify', '인증번호 확인', 'ok'], ['POST', '/auth/signup', '회원가입 (인증한 이메일만, 비밀번호는 해시로 저장)', 'ok']] },
   findAccount: { group: '인증', title: '아이디·비밀번호 찾기', ids: ['UC-01', '추가 기능'], comp: 'FindAccountScreen', parts: ['FindTabs', 'Field', 'PrimaryButton'],
     apis: [['POST', '/auth/find-id', '이메일로 아이디 보내기 (지금은 화면만 있음: 가입 때 이메일을 받게 되면 연결)', 'next'],
       ['POST', '/auth/reset-password', '이메일 인증번호 확인 후 새 비밀번호 저장 (지금은 화면만 있음)', 'next']] },

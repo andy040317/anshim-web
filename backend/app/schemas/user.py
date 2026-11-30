@@ -51,6 +51,21 @@ class SignupIn(Camel):
         return check_email(v)
 
 
+class EmailCodeIn(Camel):
+    """회원가입 이메일 인증번호 받기 (설계 결정)"""
+    email: str
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        return check_email(v)
+
+
+class EmailVerifyIn(EmailCodeIn):
+    """받은 인증번호 확인 (6자리 숫자)"""
+    code: str = Field(max_length=10)
+
+
 class FindIdIn(Camel):
     email: str = Field(max_length=100)
 

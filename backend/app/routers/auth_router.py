@@ -1,6 +1,8 @@
 """S1 인증 API (UC-01 / FR-01, SR-02, 구현설계서 3.8.5)
 GET  /auth/check-id         아이디 중복 확인 (쓸 수 있으면 200, 이미 있으면 409)
-POST /auth/signup           회원가입 (비밀번호는 해시로 저장, 이메일 필수)
+POST /auth/email-code       회원가입 이메일 인증번호 받기 (6자리, 10분 유효, 60초 뒤 다시 받기) (설계 결정)
+POST /auth/email-verify     받은 인증번호 확인 (5번 틀리면 번호 취소) (설계 결정)
+POST /auth/signup           회원가입 (비밀번호는 해시로 저장, 이메일 필수, 인증한 이메일만)
 POST /auth/login            로그인 → 세션 쿠키(HttpOnly) 내려줌
 POST /auth/logout           로그아웃 → 세션 행 삭제 + 쿠키 삭제
 POST /auth/find-id          가입한 이메일로 아이디 안내 (계정 유무와 관계없이 같은 응답)
@@ -14,7 +16,7 @@ from ..core.config import SESSION_COOKIE
 from ..core.db import get_db
 from ..core.errors import AppError
 from ..core.security import clear_session_cookie, set_session_cookie
-from ..schemas import FindIdIn, LoginIn, LoginOut, ResetPasswordIn, SignupIn, check_login_id
+from ..schemas import EmailCodeIn, EmailVerifyIn, FindIdIn, LoginIn, LoginOut, ResetPasswordIn, SignupIn, check_login_id
 from ..services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["인증"])
@@ -29,6 +31,17 @@ def check_id(id: str = Query(max_length=50), db: Session = Depends(get_db)):
     if not auth_service.is_id_available(db, login_id):
         raise AppError(409, "ID_DUPLICATED", "이미 사용 중인 아이디")
     return {"available": True}
+
+
+@router.post("/email-code", status_code=202)
+def email_code(body: EmailCodeIn, db: Session = Depends(get_db)):
+    return auth_service.send_email_code(db, body.email)
+
+
+@router.post("/email-verify")
+def email_verify(body: EmailVerifyIn, db: Session = Depends(get_db)):
+    auth_service.verify_email_code(db, body.email, body.code)
+    return {"verified": True}
 
 
 @router.post("/signup", status_code=201)
