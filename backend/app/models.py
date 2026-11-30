@@ -17,7 +17,7 @@ from sqlalchemy import (JSON, REAL, Boolean, CheckConstraint, Column, DateTime, 
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .db import Base
+from .core.db import Base
 
 
 def now_utc():
@@ -131,27 +131,6 @@ class Share(Base):
 
     def is_active(self):
         return self.status == "active"
-
-    def _clear(self):
-        self.last_lat = self.last_lng = self.last_accuracy = self.last_at = None
-        self.dest_name = self.dest_lat = self.dest_lng = None
-        self.route = None
-
-    def close(self, reason, at=None):
-        """공유 종료 (reason = user / arrived / sos): 상태·사유·종료 시각을 남기고 위치·목적지·경로는 바로 비움"""
-        if not self.is_active():
-            return
-        self.status, self.reason, self.ended_at = "ended", reason, at or now_utc()
-        self._clear()
-
-    def expire_if_due(self, now=None):
-        """만료 시각이 지났으면 만료 처리 (타이머 없이 조회·전송할 때 판단, SR-03). 만료했으면 True"""
-        now = now or now_utc()
-        if self.is_active() and self.expires_at is not None and as_utc(self.expires_at) <= now:
-            self.status, self.reason, self.ended_at = "expired", None, as_utc(self.expires_at)
-            self._clear()
-            return True
-        return False
 
 
 class Sos(Base):

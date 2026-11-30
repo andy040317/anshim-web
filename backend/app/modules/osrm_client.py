@@ -10,7 +10,7 @@ import time
 import urllib.error
 import urllib.request
 
-from app import config
+from app.core import config
 
 
 class OsrmError(Exception):

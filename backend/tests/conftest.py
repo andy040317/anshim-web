@@ -5,7 +5,10 @@
 import os
 import tempfile
 
-os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or "sqlite:///" + os.path.join(tempfile.gettempdir(), "anshim-test.db")
+_SQLITE_FILE = os.path.join(tempfile.gettempdir(), "anshim-test.db")
+if not os.getenv("TEST_DATABASE_URL") and os.path.exists(_SQLITE_FILE):
+    os.remove(_SQLITE_FILE)  # 예전 구조의 테이블이 남아 있으면 외래키 검사에 걸리므로 매번 새 파일로 시작
+os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or "sqlite:///" + _SQLITE_FILE
 # backend/.env 에 실제 Neon 주소가 있어도 테스트가 절대 건드리지 않게, 직접 연결 주소도 테스트 DB로 고정
 os.environ["DATABASE_URL_UNPOOLED"] = os.environ["DATABASE_URL"]
 os.environ["FACILITY_SEED"] = "0"  # 테스트마다 시설 8만 곳을 넣지 않게 (시설 테스트가 필요한 만큼 직접 넣음)
@@ -13,7 +16,7 @@ os.environ["FACILITY_SEED"] = "0"  # 테스트마다 시설 8만 곳을 넣지 �
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.db import Base, engine  # noqa: E402
+from app.core.db import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
 

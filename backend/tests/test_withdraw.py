@@ -3,7 +3,7 @@
 """
 from sqlalchemy import func, select
 
-from app.db import SessionLocal
+from app.core.db import SessionLocal
 from app.models import AuthSession, Guardian, Share, Sos, User, share_guardians
 
 from .conftest import add_guardian, join

@@ -1,1 +1,1 @@
-# API 묶음: auth(인증) · users(내 정보·동의) · guardians(보호자) · shares(위치공유) · sos(긴급)
+"""router 계층 (구현설계서 3.8.1): 요청 검사와 응답 변환만. 규칙은 services, DB 는 repositories"""

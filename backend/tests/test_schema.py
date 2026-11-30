@@ -1,8 +1,8 @@
 """DB 구조 버전 맞추기 테스트 (app/db_schema.py) + 공통 응답 규칙"""
 from sqlalchemy import create_engine, inspect, text
 
-from app.db import Base
-from app.db_schema import drop_old_schema
+from app.core.db import Base
+from app.core.db_schema import drop_old_schema
 
 
 def test_예전_구조면_계정_테이블만_지우고_새로_만듦(tmp_path):

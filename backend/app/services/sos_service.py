@@ -1,0 +1,80 @@
+"""S5 긴급 규칙 (구현설계서 3.8.9)
+보호자가 없으면 no_guardian 으로 기록만, 있으면 SOS 공유를 만듦 (위치 동의 확인 없이, 만료 없음)
+진행 중인 SOS 가 있으면 새로 만들지 않고 그것을 돌려줌 (응답 유실 뒤 다시 보내도 중복 없음)
+purge_old: 오래된 기록 정리 (jobs/purge_old.py 가 하루 한 번 부름)
+"""
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy.orm import Session
+
+from ..core.errors import AppError
+from ..models import User, now_utc
+from ..repositories import guardian_repo, route_repo, session_repo, share_repo, sos_repo
+from ..schemas import SosIn, SosOut
+from . import share_service
+
+SHARE_KEEP = timedelta(days=7)    # 종료·만료된 공유
+SOS_KEEP = timedelta(days=30)     # 종료된 SOS
+ROUTE_KEEP = timedelta(days=30)   # 경로 추천 기록
+
+
+def start_sos(db: Session, user: User, data: SosIn) -> tuple[SosOut, bool]:
+    """(응답, 새로 만들었는지). 이미 진행 중이면 그것을 돌려줌 (토큰 원문은 서버에 없어서 share.token 은 비어 있음)"""
+    current = sos_repo.get_active_by_user(db, user.login_id)
+    if current is not None:
+        share = share_service.share_out(current.share) if current.share is not None else None
+        return SosOut(id=current.id, share_status=current.share_status, share=share), False
+
+    now = now_utc()
+    located_at = None
+    if data.pos is not None:
+        located_at = datetime.fromtimestamp(data.located_at / 1000, tz=timezone.utc) if data.located_at else now
+
+    guardians = guardian_repo.list_by_user(db, user.login_id)
+    share, token = None, None
+    if guardians:
+        # 일반 공유 중이었으면 그 공유는 reason=sos 로 끝내고(보호자 화면: "긴급(SOS) 공유로 바뀌어 이 링크는 종료됨"),
+        # 등록된 보호자 모두에게 새 긴급 공유를 만듦
+        share, token = share_service.open_share(db, user, "sos", guardians, data.pos)
+        if data.pos is not None:
+            share.last_at = located_at
+        status = "shared"
+    else:
+        for s in share_service.active_shares(db, user.login_id):  # 보호자가 없어도 진행 중인 일반 공유는 SOS 로 끝냄
+            share_service.close(db, s, "sos")
+        status = "no_guardian"  # 보호자가 없어도 SOS·신고 문안은 진행
+    ev = sos_repo.insert(db, user.login_id, share.id if share else None,
+                         data.pos.lat if data.pos else None, data.pos.lng if data.pos else None,
+                         located_at, data.stale, status, now)
+    db.commit()
+    return SosOut(id=ev.id, share_status=status, share=share_service.share_out(share, token) if share else None), True
+
+
+def end_sos(db: Session, user: User, sos_id: int):
+    """종료 시각 기록, 연결된 SOS 공유를 reason=sos 로 종료"""
+    ev = sos_repo.get(db, sos_id)
+    if ev is None:
+        raise AppError(404, "NOT_FOUND", "SOS 기록 없음")
+    if ev.user_id != user.login_id:
+        raise AppError(403, "FORBIDDEN", "다른 사용자의 SOS")
+    if ev.ended_at is None:
+        sos_repo.mark_ended(db, ev, now_utc())
+    if ev.share is not None and ev.share.type == "sos":
+        share_service.close(db, ev.share, "sos")
+    db.commit()
+
+
+def purge_old(db: Session, now=None) -> dict:
+    """오래된 기록 정리 (구현설계서 5.2 보관 기간). 지운(처리한) 줄 수를 돌려줌. commit 은 부른 쪽이 함
+      - 만료 시각이 지났는데 아무도 조회하지 않아 active 로 남은 공유 → 만료 처리 (위치·목적지·경로 비움)
+      - 종료·만료된 공유: 종료 7일 뒤 삭제 (받는 보호자 연결은 CASCADE, 그 공유를 가리키던 SOS 는 연결만 끊김)
+      - 종료된 SOS 기록: 종료 30일 뒤 삭제 / 경로 추천 기록: 요청 30일 뒤 삭제 / 만료된 로그인 세션: 바로 삭제
+    """
+    now = now or now_utc()
+    expired = sum(share_service.expire_if_due(db, s, now) for s in share_repo.list_overdue(db, now))
+    db.flush()  # 위에서 바꾼 만료 처리를 먼저 반영해야 아래 삭제 기준(ended_at)에 들어감
+    return {"expired_shares": expired,
+            "shares": share_repo.delete_ended_before(db, now - SHARE_KEEP),
+            "sos": sos_repo.delete_ended_before(db, now - SOS_KEEP),
+            "routes": route_repo.delete_before(db, now - ROUTE_KEEP),
+            "sessions": session_repo.delete_expired(db, now)}

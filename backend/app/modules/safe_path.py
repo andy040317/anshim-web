@@ -12,7 +12,7 @@ import math
 import threading
 from collections import OrderedDict
 
-from app import config
+from app.core import config
 from . import route_config as C
 from .geo import dist_m
 

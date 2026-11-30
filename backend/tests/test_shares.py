@@ -3,7 +3,7 @@
 """
 from datetime import timedelta
 
-from app.db import SessionLocal
+from app.core.db import SessionLocal
 from app.models import Share, now_utc
 
 from .conftest import add_guardian, join

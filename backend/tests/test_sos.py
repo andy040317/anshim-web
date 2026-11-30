@@ -1,5 +1,5 @@
 """SOS 테스트 (FR-12, IDR-06, 규격서 3장 4절 예외 처리)"""
-from app.db import SessionLocal
+from app.core.db import SessionLocal
 from app.models import Sos, to_ms
 
 from .conftest import add_guardian, join

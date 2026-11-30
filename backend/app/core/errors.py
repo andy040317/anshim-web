@@ -1,4 +1,4 @@
-"""오류 응답 형식 통일
+"""오류 응답 형식 통일 (구현설계서 3.8.2 errors.py, 3.8.3 오류 코드)
 모든 오류를 {"code": "...", "message": "..."} 모양으로 돌려줌.
 프론트(App.jsx)의 가짜 API가 쓰던 { status, code, message } 와 같은 모양이라 화면 코드를 그대로 쓸 수 있음
 """
@@ -9,13 +9,16 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
-class ApiError(Exception):
+class AppError(Exception):
     """http_status: 응답 번호(401, 404 등), code: 오류 이름, message: 화면에 보여줄 문구, extra: 응답에 덧붙일 값"""
     def __init__(self, http_status, code, message, **extra):
         self.http_status, self.code, self.message, self.extra = http_status, code, message, extra
 
 
-# 입력값 검사에서 걸렸을 때, 칸 이름별 안내 문구 (schemas.py 의 검사기가 직접 문구를 줄 때는 그 문구를 씀)
+ApiError = AppError  # 예전 이름
+
+
+# 입력값 검사에서 걸렸을 때, 칸 이름별 안내 문구 (schemas 의 검사기가 직접 문구를 줄 때는 그 문구를 씀)
 FIELD_MSG = {
     "id": "아이디 확인 필요",
     "pw": "비밀번호 확인 필요",
@@ -28,8 +31,8 @@ FIELD_MSG = {
 
 
 def install(app: FastAPI):
-    @app.exception_handler(ApiError)
-    async def _api_error(request: Request, e: ApiError):
+    @app.exception_handler(AppError)
+    async def _app_error(request: Request, e: AppError):
         return JSONResponse({"code": e.code, "message": e.message, **e.extra}, status_code=e.http_status)
 
     @app.exception_handler(RequestValidationError)
