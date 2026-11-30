@@ -35,7 +35,7 @@ export default function WithdrawSheet({ onClose }) {
   return (
     <Sheet label="회원 탈퇴" onClose={busy ? undefined : onClose}>
       <h2>회원 탈퇴</h2>
-      <p className="muted small">탈퇴하면 아래 정보가 바로 삭제되고 복구 불가</p>
+      <p className="muted small">보호자·위치공유·SOS 기록과 계정이 모두 삭제되고 되돌릴 수 없음</p>
       <ul className="withdraw-list">
         <li>계정 (아이디·이름·비밀번호)</li>
         <li>등록한 보호자 목록</li>
@@ -48,7 +48,7 @@ export default function WithdrawSheet({ onClose }) {
           <p className="form-error" role="alert"><Icon name="alert" size={16} />{err.message}</p>
         )}
         {err && err.sosId && (
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={endSos}>SOS 상황 종료하기</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={endSos}>SOS 종료</button>
         )}
         <div className="btn-row">
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={onClose}>취소</button>

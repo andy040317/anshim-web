@@ -21,7 +21,7 @@ function searchPlaces(word) {
           .map(d => ({ id: d.id, name: d.place_name, addr: d.road_address_name || d.address_name, lat: Number(d.y), lng: Number(d.x), cat: d.category_group_name }))
           .filter(inDaegu)); // 대구 밖 결과는 제외
       } else if (status === S.ZERO_RESULT) resolve([]);
-      else reject({ message: '장소 검색 서버 연결 실패. 잠시 후 다시 시도' });
+      else reject({ message: '장소 검색 실패. 잠시 후 다시 시도' }); // 지도 로드 실패와 다른 문구 (구현설계서 7.5.7)
     }, { bounds: daegu, size: 15 });
   }));
 }
@@ -60,7 +60,7 @@ export default function SearchScreen() {
       <div className="search-top">
         <button className="icon-btn" aria-label="뒤로 가기" onClick={() => app.go('main')}><Icon name="back" size={22} /></button>
         <label htmlFor="search-q" className="sr-only">{mode === 'start' ? '출발지 검색' : '목적지 검색'}</label>
-        <input id="search-q" className="input" autoFocus value={q} onChange={e => setQ(e.target.value)}
+        <input id="search-q" className="input" autoFocus value={q} maxLength={50} onChange={e => setQ(e.target.value)}
           placeholder={mode === 'start' ? '출발지 이름이나 주소 (대구)' : '목적지 이름이나 주소 (대구)'} />
       </div>
       <div className="scroll">
@@ -73,6 +73,7 @@ export default function SearchScreen() {
 
         {!word && (
           <>
+            <p className="small muted" style={{ padding: '12px var(--gr) 0 var(--gl)' }}>장소 이름이나 주소를 입력해 검색</p>
             <p className="list-head">최근 목적지</p>
             {app.recent.length ? app.recent.map(p => (
               <button key={p.name + p.lat} className="place" onClick={() => pick(p)}>
@@ -89,9 +90,9 @@ export default function SearchScreen() {
 
         {word && <p className="list-head">검색 결과</p>}
         {word && res.status === 'loading' && <div className="state-msg"><span className="spinner" aria-hidden="true" /><span>검색하는 중…</span></div>}
-        {word && res.status === 'error' && <div className="state-msg"><Icon name="alert" size={28} /><b>검색 실패</b><span>{res.error.message}</span></div>}
+        {word && res.status === 'error' && <div className="state-msg"><Icon name="alert" size={28} /><b>{res.error.message}</b></div>}
         {word && res.status === 'done' && !res.list.length && (
-          <div className="state-msg"><Icon name="search" size={28} /><b>대구 안에서 ‘{word}’ 검색 결과 없음</b><span>이름을 다시 확인하거나 지도에서 직접 선택</span></div>
+          <div className="state-msg"><Icon name="search" size={28} /><b>‘{word}’ 검색 결과 없음. 다른 이름이나 주소로 검색</b></div>
         )}
         {word && res.status === 'done' && res.list.map(p => (
           <button key={p.id} className="place" onClick={() => pick(p)}>

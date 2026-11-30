@@ -7,7 +7,7 @@ import { useApp } from '../AppContext';
 import { Field, SlowHint, TopBar } from '../components/ui';
 import Icon from '../components/Icon';
 
-const TABS = [['id', '아이디 찾기'], ['pw', '비밀번호 찾기']];
+const TABS = [['id', '아이디 찾기'], ['pw', '비밀번호 재설정']];
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export default function FindAccountScreen() {

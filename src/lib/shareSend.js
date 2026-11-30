@@ -1,5 +1,17 @@
 // 위치공유 링크를 보호자에게 보내는 도우미 (구현설계서 1.5·7.5.11: 서버는 링크만 만들고, 사용자가 복사하거나 문자 앱으로 보냄)
 // 문자는 앱이 자동으로 보내지 않고, 문자 앱에 내용만 채워서 엶 → 사용자가 확인 후 직접 전송
+import { fmtClock } from './geo';
+
+// 보호자에게 보낼 링크와 문구 (위치공유 시트·SOS 화면이 함께 씀)
+//   link: 지금 사이트 주소 + /s/{토큰} → 보호자가 열면 로그인 없이 보호자 조회 화면 (main.jsx, GuardianLinkPage)
+//   share: 서버가 준 공유 { token, type, expiresAt }, who: 사용자 이름
+export function shareMessage(share, who) {
+  const link = window.location.origin + '/s/' + share.token;
+  const intro = share.type === 'sos'
+    ? '[안심귀갓길] ' + who + '님이 긴급(SOS) 상황 위치를 공유했어요. 상황이 끝나면 링크가 닫혀요.'
+    : '[안심귀갓길] ' + who + '님이 귀갓길 위치를 공유했어요. 도착하거나 ' + fmtClock(share.expiresAt) + '이 지나면 링크가 닫혀요.';
+  return { link, intro, msg: intro + '\n' + link };
+}
 
 // 휴대폰인지 (문자 앱을 열 수 있는 기기). 아이패드는 PC처럼 보여서 터치 지원으로 한 번 더 확인
 export function isPhone() {

@@ -25,7 +25,9 @@ export async function request(method, path, { body } = {}) {
   let data = null;
   try { data = await res.json(); } catch (e) { /* JSON 이 아닌 응답 */ }
   if (!res.ok) {
-    throw { status: res.status, code: (data && data.code) || 'HTTP_' + res.status, message: (data && data.message) || '서버 오류. 잠시 후 다시 시도', data };
+    // FastAPI 기본 입력 검증 실패(422)는 message 없이 detail 목록만 옴 → '입력값 확인 필요' (구현설계서 7.4)
+    const fallback = res.status === 422 && data && Array.isArray(data.detail) ? '입력값 확인 필요' : '서버 오류. 잠시 후 다시 시도';
+    throw { status: res.status, code: (data && data.code) || 'HTTP_' + res.status, message: (data && data.message) || fallback, data };
   }
   return data;
 }

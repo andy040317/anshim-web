@@ -144,7 +144,7 @@ export default function RouteCompareScreen() {
         {t.status === 'loading' && (
           <div className="state-msg">
             <span className="spinner" aria-hidden="true" />
-            <b>도보 경로 후보 받는 중</b>
+            <b>안전한 길 찾는 중</b>
           </div>
         )}
         {t.status === 'error' && (
@@ -163,7 +163,7 @@ export default function RouteCompareScreen() {
             <div className="route-list">
               {t.engine === 'straight' && (
                 <p className="banner banner-amber" role="status"><Icon name="alert" size={20} />
-                  <span className="grow"><b>경로 서버 연결 실패</b><small>목적지까지 직선으로 표시 ({t.engineError})</small></span></p>
+                  <span className="grow"><b>경로 서버 연결 실패 · 목적지 방향(직선)으로 안내</b>{t.engineError && <small>{t.engineError}</small>}</span></p>
               )}
               {/* 경로가 하나뿐인 이유를 원인별로 안내 (자세한 후보 정보는 시연 도구 > API 기록) */}
               {t.routes[0].single && t.engine === 'osrm' && <p className="note-box">{SINGLE_MSG[t.reason] || SINGLE_MSG.smallDiff}</p>}
@@ -179,7 +179,7 @@ export default function RouteCompareScreen() {
             <p className="disclaimer"><Icon name="info" size={14} style={{ flexShrink: 0, marginTop: 2 }} />
               범죄 잦은 구간: 생활안전지도 범죄주의 등급 7 이상인 길 (등급 숫자가 클수록 범죄가 잦은 곳) · 골목길: 큰길·중간 길이 아닌 좁은 길의 비율</p>
             <p className="disclaimer"><Icon name="info" size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-              위험도는 범죄주의구간·시간대별 유동인구·CCTV·비상벨·보안등·대피 거점·유흥주점·길 종류를 반영한, 경로끼리 비교하기 위한 상대 지표. 실제 범죄 확률이나 안전을 보장하지 않음</p>
+              위험도는 경로끼리 비교하기 위한 값이며 실제 안전을 보장하지 않음</p>
             <div className="route-foot">
               {app.guardians.length ? (
                 <label className="check" htmlFor="with-share">
@@ -192,10 +192,14 @@ export default function RouteCompareScreen() {
                   <button className="btn btn-ghost btn-sm" onClick={() => app.go('guardians')}>등록</button>
                 </div>
               )}
+              {/* 위치공유를 켰는데 위치 동의를 안 했으면 구현설계서 7.5.8 문구 + '내 정보로' */}
               {needPerm && (
                 <div className="banner banner-amber" role="alert">
                   <Icon name="lock" size={22} />
-                  <div className="grow"><b>안내에는 위치 권한 필요</b><small>권한 없이는 경로 확인만 가능</small></div>
+                  {withShare
+                    ? <div className="grow"><b>위치 수집 동의 필요. 내 정보에서 변경 가능</b></div>
+                    : <div className="grow"><b>안내에는 위치 권한 필요</b><small>권한 없이는 경로 확인만 가능</small></div>}
+                  {withShare && <button className="btn btn-ghost btn-sm" onClick={() => app.go('myinfo')}>내 정보로</button>}
                   <button className="btn btn-amber btn-sm" onClick={allowPerm}>권한 허용</button>
                 </div>
               )}

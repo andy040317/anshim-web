@@ -5,48 +5,42 @@ import { useApp } from '../AppContext';
 import { formatPhone } from '../lib/phone';
 import { Sheet, CopyButton } from '../components/ui';
 import Icon from '../components/Icon';
-import { fmtClock } from '../lib/geo';
 import { SHARE_EXPIRE_MIN, USE_SERVER } from '../config';
-import { isPhone, smsHref, canWebShare, webShare } from '../lib/shareSend';
+import { isPhone, smsHref, canWebShare, webShare, shareMessage } from '../lib/shareSend';
 
 export default function ShareSheet() {
   const app = useApp();
   const [picked, setPicked] = useState(() => app.guardians.map(g => g.id));
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null); // { message, code }
   const [made, setMade] = useState(null);
   const close = () => app.setSheet(null);
 
   if (!app.guardians.length) return (
     <Sheet label="위치공유" onClose={close}>
-      <div className="sheet-hero"><span className="big-ic accent"><Icon name="users" size={26} /></span><h2>등록된 보호자 없음</h2><p className="muted">보호자를 먼저 등록하면 위치공유 링크 발송 가능</p></div>
-      <button className="btn btn-primary" onClick={() => { close(); app.go('guardians'); }}>보호자 등록하러 가기</button>
+      <div className="sheet-hero"><span className="big-ic accent"><Icon name="users" size={26} /></span><h2>등록된 보호자 없음</h2><p className="muted">보호자 등록 필요</p></div>
+      <button className="btn btn-primary" onClick={() => { close(); app.go('guardians'); }}>보호자 등록</button>
       <button className="btn btn-ghost" onClick={close}>닫기</button>
     </Sheet>
   );
 
   const create = () => {
-    if (!picked.length) { setErr('공유할 보호자 한 명 이상 선택 필요'); return; }
-    if (!agree) { setErr('위치공유 동의 후 링크 생성 가능'); return; }
+    if (!picked.length) { setErr({ message: '공유할 보호자 1명 이상 선택 필요' }); return; }
+    if (!agree) { setErr({ message: '위치공유 동의 후 링크 생성 가능' }); return; }
     setBusy(true);
-    setErr('');
-    app.createShare(picked, 'normal').then(s => setMade(s)).catch(e => setErr(e.message)).finally(() => setBusy(false));
+    setErr(null);
+    app.createShare(picked, 'normal').then(s => setMade(s)).catch(e => setErr({ message: e.message, code: e.code })).finally(() => setBusy(false));
   };
 
   // 보여줄 공유: 방금 만든 것, 없으면 진행 중인 공유 (토큰을 아는 경우만)
   const current = app.share && app.share.status === 'active' && app.share.token ? app.share : null;
   const shown = made || current;
   if (shown) {
-    // 보호자 링크: 지금 사이트 주소 + /s/{토큰} → 보호자가 열면 로그인 없이 보호자 조회 화면 (main.jsx, GuardianLinkPage)
-    const link = window.location.origin + '/s/' + shown.token;
+    // 보호자 링크와 보낼 문구 (lib/shareSend.js shareMessage)
+    const { link, intro, msg } = shareMessage(shown, app.me ? app.me.name : '사용자');
     const targets = app.guardians.filter(g => shown.guardianIds.includes(g.id));
     const names = targets.map(g => g.name).join(', ');
-    const who = app.me ? app.me.name : '사용자';
-    const intro = shown.type === 'sos'
-      ? '[안심귀갓길] ' + who + '님이 긴급(SOS) 상황 위치를 공유했어요. 상황이 끝나면 링크가 닫혀요.'
-      : '[안심귀갓길] ' + who + '님이 귀갓길 위치를 공유했어요. 도착하거나 ' + fmtClock(shown.expiresAt) + '이 지나면 링크가 닫혀요.';
-    const msg = intro + '\n' + link;
     // 문자 앱 열기: 폰이면 문자 앱에 내용을 채워서 엶 (보내기는 사용자가 직접). PC에는 문자 앱이 없어서 복사 안내
     const openSms = () => {
       if (!isPhone()) { app.showToast('PC에서는 문자 앱을 열 수 없음 · 내용 복사 후 보내기'); return; }
@@ -58,6 +52,8 @@ export default function ShareSheet() {
     return (
       <Sheet label="위치공유 링크" onClose={close}>
         <div className="sheet-hero"><span className="big-ic good"><Icon name="link" size={26} /></span><h2>{made ? '공유 링크 생성 완료' : '공유 중인 링크'}</h2><p className="muted">링크를 복사해 보호자에게 보내기{names ? ' · ' + names : ''}</p></div>
+        {/* 위치를 아직 못 받았어도 공유는 시작함. 보호자 화면은 위치를 받을 때까지 '아직 위치를 받지 못함' (구현설계서 7.5.11) */}
+        {!app.currentPos && <p className="note-box">위치를 받으면 보호자 화면에 표시</p>}
         <div className="field">
           <label htmlFor="share-link">보호자 링크</label>
           <input id="share-link" className="input mono" readOnly value={link} onFocus={e => e.target.select()} />
@@ -100,6 +96,7 @@ export default function ShareSheet() {
         ))}
       </fieldset>
       <ul className="dot-list small muted">
+        <li>보호자에게 보이는 정보: 현재 위치·목적지·경로·수신 시각</li>
         <li>도착하거나 직접 종료하면 링크 바로 닫힘</li>
         <li>{SHARE_EXPIRE_MIN}분이 지나면 자동 만료</li>
         <li>공유가 끝난 위치 정보는 삭제</li>
@@ -109,7 +106,9 @@ export default function ShareSheet() {
         <input id="share-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />
         <span>위 내용 확인 및 위치공유 동의</span>
       </label>
-      {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
+      {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err.message}</p>}
+      {/* 위치 동의를 안 했으면 서버가 403 CONSENT_REQUIRED → 내 정보에서 동의 (구현설계서 7.5.11) */}
+      {err && err.code === 'CONSENT_REQUIRED' && <button className="btn btn-secondary" onClick={() => { close(); app.go('myinfo'); }}>내 정보로</button>}
       <button className="btn btn-primary" disabled={busy} onClick={create}>{busy ? '링크를 만드는 중…' : '공유 링크 만들기'}</button>
     </Sheet>
   );

@@ -5,12 +5,13 @@ import { USE_SERVER } from '../config';
 import Icon from './Icon';
 
 // 이름표 + 입력칸 + 안내/오류 문구
-export function Field({ id, label, type = 'text', value, onChange, placeholder, msg, msgKind, autoComplete, right, inputMode }) {
+// maxLength: 이 글자 수까지만 입력됨 (구현설계서 7.5 '…자까지만 입력됨')
+export function Field({ id, label, type = 'text', value, onChange, placeholder, msg, msgKind, autoComplete, right, inputMode, maxLength }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <div className="input-row">
-        <input id={id} className="input" type={type} value={value} placeholder={placeholder} autoComplete={autoComplete} inputMode={inputMode}
+        <input id={id} className="input" type={type} value={value} placeholder={placeholder} autoComplete={autoComplete} inputMode={inputMode} maxLength={maxLength}
           aria-invalid={msg && msgKind === 'err' ? 'true' : 'false'} aria-describedby={msg ? id + '-msg' : undefined}
           onChange={e => onChange(e.target.value)} />
         {right}
@@ -21,14 +22,14 @@ export function Field({ id, label, type = 'text', value, onChange, placeholder, 
 }
 
 // 비밀번호 칸 + 눈 모양 버튼: 누르면 입력한 비밀번호를 글자로 보여 주고, 다시 누르면 가림
-export function PasswordField({ id, label, value, onChange, msg, msgKind, autoComplete }) {
+export function PasswordField({ id, label, value, onChange, msg, msgKind, autoComplete, maxLength = 200 }) {
   const [show, setShow] = useState(false);
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <div className="pw-wrap">
         {/* 글자로 보일 때 폰이 첫 글자를 대문자로 바꾸거나 자동 수정하지 않게 끔 */}
-        <input id={id} className="input" type={show ? 'text' : 'password'} value={value} autoComplete={autoComplete}
+        <input id={id} className="input" type={show ? 'text' : 'password'} value={value} autoComplete={autoComplete} maxLength={maxLength}
           autoCapitalize="none" autoCorrect="off" spellCheck={false}
           aria-invalid={msg && msgKind === 'err' ? 'true' : 'false'} aria-describedby={msg ? id + '-msg' : undefined}
           onChange={e => onChange(e.target.value)} />

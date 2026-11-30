@@ -12,6 +12,8 @@ import { timeInfo } from '../lib/risk';
 // 지도 레이어 버튼 (유흥주점은 지도에 표시하지 않음: 위험도 계산과 경로 카드 근거에만 사용)
 const LAYER_LABEL = { cctv: 'CCTV', bell: '비상벨', lamp: '보안등', police: '지구대·파출소', fire: '119안전센터', store: '편의점' };
 
+const NO_POS_MSG = '현재 위치 없음. 출발지를 검색하거나 지도에서 선택';
+
 export default function MainScreen() {
   const app = useApp();
   const denied = app.consent === false;
@@ -40,9 +42,11 @@ export default function MainScreen() {
   const startText = app.startPick ? app.startPick.name
     : denied ? '출발지 선택'
     : app.myPos ? (app.myPos.source === 'gps' ? '현재 위치' : '현재 위치 (시연 위치)') : '위치 확인 중…';
+  // 현재 위치가 없으면(동의 거부·권한 꺼짐) 출발지를 직접 고르게 안내 (구현설계서 7.5.5)
+  const noPos = !app.startPick && (denied || !app.myPos);
   const myCenter = () => {
     const p = app.myPos || app.startPick;
-    if (!p) { app.showToast('위치 동의 안 함 · 현재 위치 확인 불가'); return; }
+    if (!p) { app.showToast(NO_POS_MSG); return; }
     setView({ type: 'center', p, level: 4, key: 'me' + Date.now() });
   };
 
@@ -117,7 +121,10 @@ export default function MainScreen() {
             <div className="ms-peek">
               <div>
                 <h2>안전시설 표시</h2>
-                {!app.facVersion && <small>안전시설 데이터 불러오는 중…</small>}
+                {/* 문구는 구현설계서 7.5.5: 현재 위치 없음 / 안전시설 조회 실패 */}
+                {noPos && <small>{NO_POS_MSG}</small>}
+                {app.facError ? <small className="st-err">안전시설 정보를 불러오지 못함</small>
+                  : !app.facVersion && <small>안전시설 데이터 불러오는 중…</small>}
               </div>
               {/* 앱 시계의 지금 시각 기준: 심야 / 야간 / 주간 (경로 비교 화면과 같은 표시) */}
               <TimePill night={nowTime.dark} text={nowTime.label} />
@@ -126,7 +133,7 @@ export default function MainScreen() {
           {/* 펼쳤을 때 보이는 내용: 시설 종류별 켜기/끄기 */}
           <div className="layer-wrap" role="group" aria-label="지도에 표시할 시설">
             {layerKeys.map(k => (
-              <button key={k} className="lchip" aria-pressed={app.layers[k] ? 'true' : 'false'} onClick={() => app.setLayers(l => ({ ...l, [k]: !l[k] }))}>
+              <button key={k} className="lchip" aria-pressed={app.layers[k] ? 'true' : 'false'} disabled={app.facError} onClick={() => app.setLayers(l => ({ ...l, [k]: !l[k] }))}>
                 <span className={'ldot mk-bg-' + k} />{LAYER_LABEL[k]}
               </button>
             ))}

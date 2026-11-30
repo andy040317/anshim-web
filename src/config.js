@@ -23,6 +23,9 @@ export const ROUTER_URL = 'https://routing.openstreetmap.de/routed-foot';
 export const ROUTER_MIN_GAP_MS = 1100; // 공개 서버 호출 간격 (팀 서버로 바꾸면 0으로)
 
 export const SOS_CANCEL_SEC = 5;   // SOS 취소 대기 시간 (임시값)
+// 112 문자 신고를 받는 번호. 시험·시연 빌드는 112 대신 시험용 번호를 넣음 (구현설계서 7.5.13, 요구사항규격서 6장 긴급 대응 시험 원칙)
+//   .env 또는 Vercel 환경변수 VITE_SOS_SMS_TO 로 정함. 비워 두면 받는 번호 없이 문자 앱을 엶 (사용자가 직접 입력)
+export const SOS_SMS_TO = (import.meta.env.VITE_SOS_SMS_TO || '').trim();
 export const SHARE_EXPIRE_MIN = 60; // 공유 링크 만료 시간 (임시값)
 export const SHARE_DELAY_SEC = 30;  // 보호자 화면: 마지막 수신 후 이만큼(초) 지나면 '위치 수신 지연' (구현설계서 7.5.12)
 export const DETOUR_LIMIT = 0.3;   // 우회 허용 한도: 기준 경로 대비 +30% (임시값)

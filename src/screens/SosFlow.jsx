@@ -1,4 +1,5 @@
-// SOS (UC-08 / FR-12): 취소 대기 → 실행(지도·대피 후보, 경보음 표시, 위치, 보호자 긴급 공유, 112 신고 문안) → 상황 종료
+// SOS (UC-08 / FR-12): 취소 대기 → 실행(지도·대피 후보, 경보음 표시, 위치, 보호자 긴급 공유·링크 보내기, 112 신고 문안) → 상황 종료
+// 화면 문구는 구현설계서 7.5.13
 // 실행 중 화면 위쪽에 지도를 둬서 지도를 보면서 이동할 수 있게 함
 //   - 내 위치(실제 GPS면 실시간으로 움직임) + 가까운 대피 후보 3곳(번호 표시)
 //   - 후보를 누르면 그곳까지 도보 경로를 그리고 남은 거리를 알려줌
@@ -10,21 +11,22 @@ import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { fmtClock, fmtDist, fmtMin, distM, pathLength, projectOnPath } from '../lib/geo';
 import { FAC_NAME } from '../lib/facilities';
-import { SOS_CANCEL_SEC, COLORS, ARRIVE_M, OFF_ROUTE_M, USE_SERVER } from '../config';
+import { SOS_CANCEL_SEC, SOS_SMS_TO, COLORS, ARRIVE_M, OFF_ROUTE_M, USE_SERVER } from '../config';
+import { isPhone, smsHref, canWebShare, webShare, shareMessage } from '../lib/shareSend';
 
 const REFRESH_M = 100; // 처음 찾은 곳에서 100m 넘게 움직이면 대피 후보를 다시 찾음
 
-// 112 문자신고에 붙여 넣을 문안
+// 112 문자신고 문안 (구현설계서 6.7.2 템플릿)
+//   GPS 정상: 위치 + 확인 시각 / 끊김: 위치 + 마지막 확인 시각 (GPS 신호 끊김) / 좌표 없음: 사용자 입력 장소
 function buildReport(name, pos, at, stale, place) {
   const lines = ['[긴급 신고] 도움이 필요합니다.', '이름: ' + name];
   if (pos) {
     lines.push('위치: 위도 ' + pos.lat.toFixed(6) + ', 경도 ' + pos.lng.toFixed(6));
-    lines.push((stale ? '마지막 확인 시각: ' : '확인 시각: ') + fmtClock(at, true) + (stale ? ' (GPS 신호 끊김)' : ''));
+    lines.push(stale ? '마지막 확인 시각 ' + fmtClock(at, true) + ' (GPS 신호 끊김)' : '확인 시각: ' + fmtClock(at, true));
   } else {
-    lines.push('위치: ' + (place || '(위치를 확인하지 못했어요. 장소를 적어 주세요)'));
+    lines.push('사용자 입력 장소: ' + place);
   }
   lines.push('상황: ');
-  lines.push('- 안심귀갓길 앱이 만든 신고 문안');
   return lines.join('\n');
 }
 
@@ -157,12 +159,27 @@ export default function SosFlow() {
 
   // 2) 실행 중
   const sh = app.share && app.share.status === 'active' && app.share.type === 'sos' ? app.share : null;
-  const names = sh ? app.guardians.filter(g => sh.guardianIds.includes(g.id)).map(g => g.name).join(', ') : '';
+  const targets = sh ? app.guardians.filter(g => sh.guardianIds.includes(g.id)) : [];
   let shareState;
-  if (!app.guardians.length) shareState = ['muted', '등록된 보호자 없음 · 공유 안 함. 신고 문안은 준비 완료'];
-  else if (s.shareFailed) shareState = ['st-err', '통신 오류로 보호자 공유 실패. 문자로 직접 알리기'];
-  else if (sh) shareState = ['st-ok', names + '에게 긴급 위치 공유 중'];
+  if (s.serverFailed || s.shareFailed) shareState = ['st-err', '서버 연결 실패 · 보호자 공유 안 됨. 신고 문안은 준비 완료'];
+  else if (sh) shareState = ['st-ok', '보호자 ' + sh.guardianIds.length + '명에게 긴급 공유 중'];
+  else if (!app.guardians.length) shareState = ['muted', '등록된 보호자 없음 · 공유 안 함. 신고 문안은 준비 완료'];
   else shareState = ['muted', '보호자 공유 시작 중…'];
+  // 보호자 링크 보내기 (구현설계서 1.5: 서버는 링크만 만들고 사용자가 문자 앱·공유 창·복사로 보냄)
+  const send = sh && sh.token ? shareMessage(sh, name) : null;
+  const openGuardianSms = () => {
+    if (!isPhone()) { app.showToast('PC에서는 문자 앱을 열 수 없음 · 내용 복사 후 보내기'); return; }
+    window.location.href = smsHref(targets.map(g => g.phone), send.msg);
+  };
+  const shareLink = () => webShare({ title: '안심귀갓길 긴급 위치공유', text: send.intro, url: send.link })
+    .then(ok => { if (!ok) app.showToast('공유 창을 열 수 없음 · 링크 복사 후 보내기'); });
+  // 112 신고 문안 → 문자 앱 (시험·시연 빌드는 112 대신 시험용 번호, config.js SOS_SMS_TO)
+  const smsOk = isPhone();
+  const testBuild = SOS_SMS_TO !== '112';
+  const openReportSms = () => {
+    app.pushLog('EXT', '문자 앱 열기', 200, testBuild ? '시험용 번호 (112 아님)' : '112');
+    window.location.href = smsHref(SOS_SMS_TO ? [SOS_SMS_TO] : [], report);
+  };
 
   // 고른 후보까지 남은 거리 (경로 위에 내 위치를 맞춰서 계산)
   let remain = null, off = false, reached = false;
@@ -198,7 +215,7 @@ export default function SosFlow() {
                 <span className="mono small">약 {fmtDist(f.d)}</span>
               </button>
             );
-          }) : <p className="small muted">{shelterError || (pos ? (base ? '3km 안에 대피 후보 없음. 밝고 사람이 많은 큰길로 이동' : '가까운 대피 후보 찾는 중') : '위치 확인 후 가까운 편의점·지구대·비상벨 표시')}</p>}
+          }) : <p className="small muted">{shelterError || (pos ? (base ? '3km 안 대피 후보 없음 · 112 신고와 보호자 연락 우선' : '가까운 대피 후보 찾는 중') : '위치 확인 후 가까운 편의점·지구대·비상벨 표시')}</p>}
           {sel && (
             <div className="sos-route" role="status">
               {route && route.status === 'loading' && <p className="small"><span className="spinner sm" aria-hidden="true" /> {selText.name}까지 도보 경로 찾는 중…</p>}
@@ -215,7 +232,7 @@ export default function SosFlow() {
               {pos && (
                 <a className="btn btn-light btn-sm" href={kakaoWalkUrl(pos, sel, selText.name)} target="_blank" rel="noopener noreferrer"
                   onClick={() => app.pushLog('EXT', '카카오맵 길찾기 링크', 200, selText.name + '까지 도보')}>
-                  <Icon name="map" size={16} />카카오맵으로 길찾기
+                  <Icon name="map" size={16} />카카오맵 길찾기
                 </a>
               )}
               <p className="small muted">카카오맵 앱이 있으면 앱에서 열림. 이 화면으로 돌아와도 SOS는 계속 실행 중</p>
@@ -224,21 +241,21 @@ export default function SosFlow() {
         </section>
         <section className="sos-card alarm" aria-label="경보음">
           <div className={'bars' + (s.alarm ? '' : ' off')} aria-hidden="true"><span /><span /><span /><span /></div>
-          <div className="grow"><b>{s.alarm ? '경보음 울리는 중' : '경보음 꺼짐'}</b><small>무음·진동 모드에서도 울림. 앱 패키징 후 네이티브 기능으로 구현 예정</small></div>
-          <button className="btn btn-line btn-sm" onClick={() => app.setSos(x => ({ ...x, alarm: !x.alarm }))}>{s.alarm ? '끄기' : '켜기'}</button>
+          <div className="grow"><b>{s.alarm ? '경보음 재생 중' : '경보음 꺼짐'}</b><small>무음·진동 모드에서도 울림. 앱 패키징 후 네이티브 기능으로 구현 예정</small></div>
+          <button className="btn btn-line btn-sm" onClick={() => app.setSos(x => ({ ...x, alarm: !x.alarm }))}>{s.alarm ? '경보음 끄기' : '경보음 켜기'}</button>
         </section>
         <section className="sos-card" aria-label="내 위치">
           <h3>SOS 실행 위치</h3>
           {s.pos ? (
             <>
               <p className="mono">위도 {s.pos.lat.toFixed(6)} · 경도 {s.pos.lng.toFixed(6)}</p>
-              <p className="small muted">{s.stale ? 'GPS 신호 끊김 · 마지막 위치 표시 · ' + fmtClock(s.at, true) + ' 확인' : fmtClock(s.at, true) + ' 확인'}
+              <p className="small muted">{s.stale ? '마지막 확인 위치 ' + fmtClock(s.at, true) + ' (GPS 신호 끊김)' : fmtClock(s.at, true) + ' 확인'}
                 {gpsLive ? ' · 지도에는 현재 위치 실시간 표시' : ''}</p>
             </>
           ) : (
             <>
-              <p className="small muted">현재 위치 확인 실패. 지금 있는 장소를 직접 입력</p>
-              <Field id="sos-place" label="지금 있는 장소" value={place} placeholder="예: 반월당역 2번 출구 앞"
+              <p className="small st-err">위치 미확인 · 현재 장소를 직접 입력</p>
+              <Field id="sos-place" label="지금 있는 장소" value={place} placeholder="예: 반월당역 2번 출구 앞" maxLength={100}
                 onChange={v => { setPlace(v); setReport(buildReport(name, null, null, false, v)); }} />
             </>
           )}
@@ -246,6 +263,20 @@ export default function SosFlow() {
         <section className="sos-card" aria-label="보호자 긴급 공유">
           <h3>보호자 긴급 공유</h3>
           <p className={'small ' + shareState[0]}>{shareState[1]}</p>
+          {sh && targets.length > 0 && <p className="small muted">{targets.map(g => g.name).join(', ')}</p>}
+          {(s.serverFailed || s.shareFailed) && USE_SERVER && (
+            <button className="btn btn-line btn-sm" disabled={s.sending} onClick={app.retrySos}>{s.sending ? '다시 보내는 중…' : '다시 시도'}</button>
+          )}
+          {send && (
+            <>
+              <p className="small">보호자에게 링크를 보내야 위치를 볼 수 있음</p>
+              <div className="btn-row">
+                <button className="btn btn-secondary btn-sm" onClick={openGuardianSms}><Icon name="message" size={16} />문자 앱 열기</button>
+                <CopyButton text={send.link} label="링크 복사" doneMsg="링크 복사됨" failMsg="복사 실패. 링크를 길게 눌러 직접 복사" />
+                {canWebShare() && <button className="btn btn-secondary btn-sm" onClick={shareLink}><Icon name="users" size={16} />공유하기</button>}
+              </div>
+            </>
+          )}
         </section>
         <section className="sos-card" aria-label="112 신고 문안">
           <h3>112 신고 문안</h3>
@@ -253,21 +284,24 @@ export default function SosFlow() {
           <textarea id="sos-report" className="input msg" rows={6} value={report} onChange={e => setReport(e.target.value)} />
           <div className="btn-row">
             <CopyButton text={report} label="문안 복사" />
-            <button className="btn btn-secondary btn-sm" onClick={() => app.showToast('실제 앱에서는 112 문자 앱이 열림 · 시연에서는 열지 않음')}><Icon name="message" size={16} />문자 앱 열기</button>
+            {smsOk && <button className="btn btn-secondary btn-sm" onClick={openReportSms}><Icon name="message" size={16} />문자 앱 열기</button>}
           </div>
-          <p className="small muted">‘상황’에 내용을 덧붙인 뒤 직접 보내기. 실제 발송 여부는 앱이 알 수 없음</p>
+          {!smsOk && <p className="small st-err">문자 앱을 열 수 없음 · 문안 복사 후 112에 직접 문자 전송</p>}
+          {smsOk && testBuild && <p className="small muted">{SOS_SMS_TO ? '시험·시연 빌드 · 문자 수신 번호를 112 대신 시험용 번호로 채움' : '시험·시연 빌드 · 문자 수신 번호를 비워 둠 (112 아님)'}</p>}
+          <p className="small muted">‘상황’은 비워도 됨. 실제 발송 여부는 앱이 알 수 없음</p>
         </section>
       </div>
       <footer className="sos-foot">
+        {s.endFailed && <p className="small st-err" role="alert">SOS 종료 실패. 다시 시도</p>}
         {confirmEnd ? (
           <>
-            <p className="small">상황 종료 확인 · 경보음과 보호자 긴급 공유 종료</p>
+            <p className="small">SOS 종료? 보호자 긴급 공유도 끝남</p>
             <div className="btn-row">
-              <button className="btn btn-line" onClick={() => setConfirmEnd(false)}>아직 아님</button>
-              <button className="btn btn-light" onClick={app.endSos}>상황 종료</button>
+              <button className="btn btn-line" disabled={s.ending} onClick={() => setConfirmEnd(false)}>취소</button>
+              <button className="btn btn-light" disabled={s.ending} onClick={() => app.endSos().catch(() => {})}>{s.ending ? '종료하는 중…' : '종료'}</button>
             </div>
           </>
-        ) : <button className="btn btn-light" onClick={() => setConfirmEnd(true)}>상황 종료하기</button>}
+        ) : <button className="btn btn-light" onClick={() => setConfirmEnd(true)}>상황 종료</button>}
       </footer>
     </div>
   );

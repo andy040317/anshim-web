@@ -39,6 +39,8 @@ const SCREENS = {
 const SHEETS = { pick: PickSheet, share: ShareSheet, arrived: ArrivedSheet };
 
 // 시연용 목적지 (패널에서 화면으로 바로 이동할 때 사용)
+// 일반 공유 60분 만료 안내 (구현설계서 7.5.9)
+const SHARE_EXPIRED_MSG = '공유 시간(' + SHARE_EXPIRE_MIN + '분)이 지나 위치공유 종료';
 const DEMO_DEST = { lat: 35.8662, lng: 128.6052, name: '시연 목적지 (중구 삼덕동)', addr: '대구 중구 삼덕동' };
 
 // 오늘 h시 정각의 시각(ms) — 시연 도구에서 시간대를 고를 때 사용
@@ -85,6 +87,7 @@ export default function App({ onReset }) {
   const [panelTab, setPanelTab] = useState('structure');
   const [kakaoState, setKakaoState] = useState({ status: 'loading', error: '' });
   const [facVersion, setFacVersion] = useState(0);    // 시설 데이터가 바뀔 때마다 +1
+  const [facError, setFacError] = useState(false);    // 안전시설 조회 실패 → 메인 지도에 문구, 시설 토글 끔 (구현설계서 7.5.5)
   const [, setTick] = useState(0);
   const demoRef = useRef(demo);
   demoRef.current = demo;
@@ -150,7 +153,7 @@ export default function App({ onReset }) {
     if (!USE_SERVER) {
       loadFacilities()
         .then(s => { setFacVersion(v => v + 1); pushLog('GET', '/facilities', 200, 'CCTV ' + s.cctv.length + '곳 · 비상벨 ' + s.bell.length + '곳 · 119 ' + s.fire.length + '곳'); })
-        .catch(e => { pushLog('GET', '/facilities', 'ERR', e.message); showToast('안전시설 데이터 불러오기 실패'); });
+        .catch(e => { pushLog('GET', '/facilities', 'ERR', e.message); setFacError(true); });
     }
     loadKakaoMap()
       .then(() => setKakaoState({ status: 'ready', error: '' }))
@@ -171,8 +174,8 @@ export default function App({ onReset }) {
     if (!USE_SERVER || !loggedInRef.current) return Promise.resolve(false);
     const get = (path, n) => srv('GET', path, undefined, { note: '지도 범위 안전시설 (' + n + '칸)' });
     return ensureArea(get, sw, ne)
-      .then(changed => { if (changed) setFacVersion(v => v + 1); return changed; })
-      .catch(() => false); // 실패해도 지도·경로는 계속 (기록에 오류가 남음)
+      .then(changed => { setFacError(false); if (changed) setFacVersion(v => v + 1); return changed; })
+      .catch(() => { setFacError(true); return false; }); // 실패해도 지도·검색·SOS는 계속 (메인 지도에 실패 문구, 구현설계서 7.5.5)
   }, [srv]);
 
   // ── 내 위치 (브라우저 Geolocation) ──
@@ -189,7 +192,7 @@ export default function App({ onReset }) {
         setMyPos({ ...pos, source: 'gps' });
         pushLog('EXT', 'Geolocation API', 200, '현재 위치 받음');
       },
-      err => fallbackToDemo(err.code === 1 ? '브라우저 위치 권한 꺼짐' : '위치 확인 실패'),
+      err => fallbackToDemo(err.code === 1 ? '위치 권한 꺼짐. 브라우저 설정에서 이 사이트의 위치 권한 허용 필요' : '위치 확인 실패'),
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
     );
   };
@@ -309,7 +312,7 @@ export default function App({ onReset }) {
   };
   // 로그인 직후 동의 화면에서 고를 때
   const decideConsent = ok => changeConsent(ok)
-    .then(() => { setScreen('main'); if (!ok) showToast('지도 터치 또는 검색으로 출발지 선택'); })
+    .then(() => { setScreen('main'); if (!ok) showToast('출발지를 검색하거나 지도에서 선택'); })
     .catch(e => { showToast(e.message); throw e; });
   const logout = () => {
     if (share && share.status === 'active') endShare('user'); // 로그아웃하면 진행 중인 공유도 끝냄
@@ -353,8 +356,13 @@ export default function App({ onReset }) {
     }, { status: 204, note: '비밀번호 변경' }));
   // 탈퇴를 막고 있는 SOS 끝내기 (앱이 SOS 화면을 이미 닫아 버린 경우에도 서버의 SOS 를 종료)
   const endSosForWithdraw = sosId => {
-    if (sos && sos.id) { endSos(); return Promise.resolve(); } // 앱에 SOS 가 살아 있으면 평소 '상황 종료'와 같게
-    return srv('POST', '/sos/' + sosId + '/end', undefined, { status: 204, note: '상황 종료 (탈퇴 전)' });
+    if (!USE_SERVER || (sos && sos.serverId)) return endSos(); // 앱에 떠 있는 SOS 와 같은 기록이면 평소 '상황 종료'와 같게
+    return srv('POST', '/sos/' + sosId + '/end', undefined, { status: 204, note: '상황 종료 (탈퇴 전)' })
+      .then(() => {
+        // 서버 기록 번호를 못 받은 채 떠 있던 SOS 화면도 닫음 (서버가 긴급 공유까지 끝냄)
+        setShare(s => (s && s.status === 'active' && s.type === 'sos' ? { ...s, status: 'ended', reason: 'sos' } : s));
+        setSos(null);
+      });
   };
 
   // 아이디·비밀번호 찾기 화면 열기
@@ -372,6 +380,7 @@ export default function App({ onReset }) {
   const requestRoutes = (dest, opts = {}) => {
     const start = opts.start || routeStart();
     if (!start) { showToast('출발지 먼저 선택 필요'); return Promise.resolve(); }
+    if (distM(start, dest) <= ARRIVE_M) { showToast('출발지와 도착지가 너무 가까움 (30m 이내)'); return Promise.resolve(); }
     // 출발 시각(0~23시): 앱 시계의 지금 시각 (7시 30분이면 7시). '다시 시도'는 처음 계산한 시각(opts.hour)을 그대로 씀
     const hour = opts.hour ?? new Date(clock()).getHours();
     const night = NIGHT_HOURS.includes(hour);
@@ -401,8 +410,7 @@ export default function App({ onReset }) {
     }
     return call('POST', '/routes', async () => {
       if (demoRef.current.routeFail) fail(422, 'NO_ROUTE', '이 목적지까지 도보 경로 생성 실패');
-      if (!inDaegu(start) || !inDaegu(dest)) fail(400, 'OUT_OF_AREA', '출발지 또는 목적지가 서비스 지역(대구) 밖');
-      if (distM(start, dest) < 30) fail(400, 'TOO_CLOSE', '출발지와 목적지가 30m 이내라 경로 불필요');
+      if (!inDaegu(start) || !inDaegu(dest)) fail(422, 'OUT_OF_AREA', '서비스 지역(대구) 밖 경로는 조회 불가');
       await loadFacilities();
       return findRoutes(start, dest, hour, pushLog);
     }, { delay: 50, note });
@@ -509,7 +517,7 @@ export default function App({ onReset }) {
         });
       },
       err => {
-        const msg = err.code === 1 ? '위치 권한 꺼짐. 브라우저 설정에서 이 사이트의 위치 권한 허용 필요'
+        const msg = err.code === 1 ? '위치 권한 꺼짐. 안내를 멈춤. 위치 권한 허용 후 다시 시작'
           : '위치 수신 안 됨. 실외로 이동하거나 잠시 대기';
         setGpsInfo(s => ({ ...s, error: msg }));
       },
@@ -599,7 +607,7 @@ export default function App({ onReset }) {
       : call('DELETE', '/shares/' + share.id, () => true, { note })).catch(() => {});
     setShare(s => s && ({ ...s, status: 'ended', reason }));
   };
-  const expireShare = () => { setShare(s => s && ({ ...s, status: 'expired', reason: 'expired' })); showToast('공유 링크 만료'); };
+  const expireShare = () => { setShare(s => s && ({ ...s, status: 'expired', reason: 'expired' })); showToast(SHARE_EXPIRED_MSG); };
   // 공유 중에는 5초마다 위치 전송 (시연 도구의 "수신 지연"을 켜면 멈춤)
   const shareActive = !!share && share.status === 'active';
   const shareRef = useRef(null);
@@ -618,10 +626,18 @@ export default function App({ onReset }) {
       setShare(s => (s && s.status === 'active' ? { ...s, last: { pos: posRef.current, at: clock() } } : s));
       const s = shareRef.current, p = posRef.current;
       if (USE_SERVER && s && p) {
-        srv('POST', '/shares/' + s.id + '/locations', { lat: p.lat, lng: p.lng }, { note: '위치 전송 (5초 주기)' }).catch(e => {
-          // 서버에서 이미 끝난(만료된) 공유면 화면도 끝난 상태로
-          if (e.status === 410) setShare(x => x && ({ ...x, status: e.data && e.data.status === 'expired' ? 'expired' : 'ended', reason: e.data ? e.data.reason : 'user' }));
-        });
+        srv('POST', '/shares/' + s.id + '/locations', { lat: p.lat, lng: p.lng }, { note: '위치 전송 (5초 주기)' })
+          .then(() => setShare(x => (x && x.sendFailed ? { ...x, sendFailed: false } : x)))
+          .catch(e => {
+            // 서버에서 이미 끝난(만료된) 공유면 화면도 끝난 상태로. 만료면 안내 (안내는 계속)
+            if (e.status === 410) {
+              const expired = !!e.data && e.data.status === 'expired';
+              setShare(x => x && ({ ...x, status: expired ? 'expired' : 'ended', reason: e.data ? e.data.reason : 'user', sendFailed: false }));
+              if (expired) showToast(SHARE_EXPIRED_MSG);
+              return;
+            }
+            setShare(x => (x && x.status === 'active' ? { ...x, sendFailed: true } : x)); // 다음 5초에 다시 보냄
+          });
       } else if (!USE_SERVER) {
         pushLog('POST', '/shares/{id}/locations', 200, '위치 전송 (5초 주기)');
       }
@@ -630,28 +646,31 @@ export default function App({ onReset }) {
   }, [shareActive, visible]);
 
   /* ── SOS ── */
-  const startSos = () => { setSheet(null); setSos({ phase: 'countdown', left: SOS_CANCEL_SEC }); };
-  const cancelSos = () => { setSos(null); showToast('SOS 취소 · 위치공유 시작 안 함'); };
+  // 이미 카운트다운 중이거나 실행 중이면 새로 시작하지 않고 지금 SOS 화면을 그대로 보여 줌
+  const startSos = () => { setSheet(null); setSos(s => s || { phase: 'countdown', left: SOS_CANCEL_SEC }); };
+  const cancelSos = () => { setSos(null); showToast('SOS 취소됨 · 아무것도 보내지 않음'); };
+  // 서버에 SOS 기록 + 보호자 긴급 공유 요청 (처음 실행, '다시 시도'가 함께 씀)
+  //   일반 공유 중이었으면 서버가 그 공유를 끝내고(reason=sos) 새 긴급 공유를 만듦 (구현설계서 6.7)
+  //   이미 진행 중인 SOS 가 있으면 서버가 그것을 돌려줌 (토큰 없음 → 지금 공유 정보를 그대로 씀) → 다시 보내도 중복 기록 없음
+  const postSos = ({ pos, at, stale }) => {
+    setSos(s => s && ({ ...s, serverFailed: false, sending: true }));
+    const body = { pos: pos ? { lat: pos.lat, lng: pos.lng } : null, locatedAt: pos ? Math.round(toRealTime(at)) : null, stale };
+    return srv('POST', '/sos', body, { status: 201, note: 'SOS 시작 · 보호자 긴급 공유' })
+      .then(r => {
+        setSos(s => s && ({ ...s, serverId: r.id, sending: false })); // 상황 종료 때 쓸 서버 기록 번호
+        if (!r.share) return;                                        // 보호자가 없으면 공유 없이 진행
+        if (r.share.token) setShare(fromServerShare(r.share));
+        else setShare(s => s && ({ ...s, type: 'sos', expiresAt: null, guardianIds: r.share.guardianIds }));
+      })
+      .catch(() => setSos(s => s && ({ ...s, serverFailed: true, sending: false }))); // 통신 오류·401: 신고 문안은 그대로
+  };
+  const retrySos = () => { if (sos && sos.phase === 'active') postSos(sos); };
   const activateSos = () => {
     const stale = demoRef.current.gpsLost;
     const at = stale ? demoRef.current.gpsLostAt || clock() : clock();
     const pos = posRef.current;
-    setSos(s => ({ ...s, phase: 'active', id: makeToken(6), pos, at, stale, alarm: true, shareFailed: false }));
-    if (USE_SERVER) {
-      // 서버가 SOS 기록 저장 + 보호자 긴급 공유까지 한 번에 처리
-      //   일반 공유 중이었으면 서버가 그 공유를 끝내고(reason=sos) 새 긴급 공유를 만듦 (구현설계서 6.7)
-      //   이미 진행 중인 SOS 가 있으면 서버가 그것을 돌려줌 (토큰 없음 → 지금 공유 정보를 그대로 씀)
-      const body = { pos: pos ? { lat: pos.lat, lng: pos.lng } : null, locatedAt: pos ? Math.round(toRealTime(at)) : null, stale };
-      srv('POST', '/sos', body, { status: 201, note: 'SOS 시작 · 보호자 긴급 공유' })
-        .then(r => {
-          setSos(s => s && ({ ...s, id: r.id })); // 상황 종료 때 쓸 서버 기록 번호
-          if (!r.share) return;                   // 보호자가 없으면 공유 없이 진행
-          if (r.share.token) setShare(fromServerShare(r.share));
-          else setShare(s => s && ({ ...s, type: 'sos', expiresAt: null, guardianIds: r.share.guardianIds }));
-        })
-        .catch(() => setSos(s => s && ({ ...s, shareFailed: guardians.length > 0 })));
-      return;
-    }
+    setSos(s => ({ ...s, phase: 'active', id: makeToken(6), pos, at, stale, alarm: true, shareFailed: false, serverFailed: false }));
+    if (USE_SERVER) { postSos({ pos, at, stale }); return; }
     call('POST', '/sos', () => true, { status: 201, note: 'SOS 시작' }).catch(() => {});
     // 가짜 API 도 서버와 같게: 일반 공유는 끝내고(sos) 등록된 보호자 모두에게 새 긴급 공유
     if (guardians.length) createShare(guardians.map(g => g.id), 'sos').catch(() => setSos(s => s && ({ ...s, shareFailed: true })));
@@ -663,13 +682,26 @@ export default function App({ onReset }) {
     const t = setTimeout(() => setSos(s => (s && s.phase === 'countdown' ? { ...s, left: s.left - 1 } : s)), 1000);
     return () => clearTimeout(t);
   }, [sos && sos.phase, sos && sos.left]);
+  // 상황 종료: 서버가 종료를 확인한 뒤에만 닫음. 실패하면 SOS 화면과 공유를 그대로 두고 다시 시도 (구현설계서 7.5.13)
+  //   서버에 SOS 기록이 만들어지지 않았으면(처음 요청부터 실패) 끝낼 것이 없어서 바로 닫음
   const endSos = () => {
-    (USE_SERVER
-      ? srv('POST', '/sos/' + (sos && sos.id) + '/end', undefined, { note: '상황 종료' })
-      : call('POST', '/sos/' + (sos && sos.id) + '/end', () => true, { note: '상황 종료' })).catch(() => {});
+    if (!sos) return Promise.resolve();
+    const closeLocal = () => { setSos(null); showToast('상황 종료 · 긴급 공유도 종료'); };
+    if (USE_SERVER) {
+      if (!sos.serverId) { closeLocal(); return Promise.resolve(); }
+      setSos(s => s && ({ ...s, ending: true, endFailed: false }));
+      return srv('POST', '/sos/' + sos.serverId + '/end', undefined, { note: '상황 종료' })
+        .then(() => {
+          // 서버가 연결된 긴급 공유도 함께 끝냄 → 화면에서도 끝난 상태로만 바꿈
+          setShare(s => (s && s.status === 'active' && s.type === 'sos' ? { ...s, status: 'ended', reason: 'sos' } : s));
+          closeLocal();
+        })
+        .catch(e => { setSos(s => s && ({ ...s, ending: false, endFailed: true })); throw e; });
+    }
+    call('POST', '/sos/' + sos.id + '/end', () => true, { note: '상황 종료' }).catch(() => {});
     if (share && share.status === 'active' && share.type === 'sos') endShare('sos');
-    setSos(null);
-    showToast('상황 종료 · 긴급 공유도 종료');
+    closeLocal();
+    return Promise.resolve();
   };
 
   /* ── 패널에서 화면으로 바로 이동 (시연용) ── */
@@ -724,7 +756,7 @@ export default function App({ onReset }) {
     findId, resetPassword,
     clock, clockText: fmtClock(clock()), call, pushLog,
     login, checkId, signup, sendEmailCode, verifyEmailCode, decideConsent, logout, deleteAccount, endSosForWithdraw, changePassword, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
-    addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos,
+    addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos, retrySos, facError,
     currentPos, jumpTo, reset: onReset,
   };
   const Screen = SCREENS[screen] || MainScreen;
