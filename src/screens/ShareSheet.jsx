@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { formatPhone } from '../lib/phone';
-import { Sheet, CopyButton } from '../components/ui';
+import { Sheet } from '../components/ui';
 import Icon from '../components/Icon';
+import SendLinkButtons from '../components/SendLinkButtons';
 import { SHARE_EXPIRE_MIN, USE_SERVER } from '../config';
-import { isPhone, smsHref, canWebShare, webShare, shareMessage } from '../lib/shareSend';
+import { shareMessage } from '../lib/shareSend';
 
 export default function ShareSheet() {
   const app = useApp();
@@ -38,33 +39,16 @@ export default function ShareSheet() {
   const shown = made || current;
   if (shown) {
     // 보호자 링크와 보낼 문구 (lib/shareSend.js shareMessage)
-    const { link, intro, msg } = shareMessage(shown, app.me ? app.me.name : '사용자');
+    const send = shareMessage(shown, app.me ? app.me.name : '사용자');
     const targets = app.guardians.filter(g => shown.guardianIds.includes(g.id));
     const names = targets.map(g => g.name).join(', ');
-    // 문자 앱 열기: 폰이면 문자 앱에 내용을 채워서 엶 (보내기는 사용자가 직접). PC에는 문자 앱이 없어서 복사 안내
-    const openSms = () => {
-      if (!isPhone()) { app.showToast('PC에서는 문자 앱을 열 수 없음 · 내용 복사 후 보내기'); return; }
-      window.location.href = smsHref(targets.map(g => g.phone), msg);
-    };
-    // 공유하기: 폰의 공유 창(카카오톡·문자 등)을 엶. 지원하지 않는 브라우저는 버튼을 숨김
-    const share = () => webShare({ title: '안심귀갓길 위치공유', text: intro, url: link })
-      .then(ok => { if (!ok) app.showToast('공유 창을 열 수 없음 · 링크 복사 후 보내기'); });
     return (
       <Sheet label="위치공유 링크" onClose={close}>
-        <div className="sheet-hero"><span className="big-ic good"><Icon name="link" size={26} /></span><h2>{made ? '공유 링크 생성 완료' : '공유 중인 링크'}</h2><p className="muted">링크를 복사해 보호자에게 보내기{names ? ' · ' + names : ''}</p></div>
+        <div className="sheet-hero"><span className="big-ic good"><Icon name="link" size={26} /></span><h2>{made ? '공유 링크 생성 완료' : '공유 중인 링크'}</h2><p className="muted">보호자에게 링크 보내기{names ? ' · ' + names : ''}</p></div>
         {/* 위치를 아직 못 받았어도 공유는 시작함. 보호자 화면은 위치를 받을 때까지 '아직 위치를 받지 못함' (구현설계서 7.5.11) */}
         {!app.currentPos && <p className="note-box">위치를 받으면 보호자 화면에 표시</p>}
-        <div className="field">
-          <label htmlFor="share-link">보호자 링크</label>
-          <input id="share-link" className="input mono" readOnly value={link} onFocus={e => e.target.select()} />
-        </div>
-        <div className="btn-row">
-          <CopyButton text={link} label="링크 복사" doneMsg="링크 복사됨" failMsg="복사 실패. 링크를 길게 눌러 직접 복사" />
-          <button className="btn btn-secondary btn-sm" onClick={openSms}><Icon name="message" size={16} />문자 앱 열기</button>
-          {canWebShare() && <button className="btn btn-secondary btn-sm" onClick={share}><Icon name="users" size={16} />공유하기</button>}
-        </div>
-        <div className="field"><label htmlFor="share-msg">보낼 내용</label><textarea id="share-msg" className="input msg" rows={4} readOnly value={msg} /></div>
-        <CopyButton text={msg} label="내용 복사" />
+        {/* 문자로 보내기(큰 버튼) · 카카오톡 등 다른 앱 · 복사 + 보낼 내용 미리보기 (components/SendLinkButtons.jsx) */}
+        <SendLinkButtons send={send} phones={targets.map(g => g.phone)} title="안심귀갓길 위치공유" />
         <ul className="dot-list small muted">
           <li>보낸 뒤 이 앱으로 돌아와야 위치가 계속 전송됨 (앱이 화면에 떠 있을 때만 5초마다 전송)</li>
           <li>문자 실제 발송 여부는 앱이 알 수 없어 ‘보냄’으로 표시하지 않음</li>
@@ -72,7 +56,7 @@ export default function ShareSheet() {
         <div className="btn-row">
           {/* 서버 모드: 진짜 보호자 링크를 새 탭으로 엶. 서버 없는 시연: 앱 안의 보호자 시점 화면 */}
           <button className="btn btn-ghost" onClick={() => {
-            if (USE_SERVER) { window.open(link, '_blank', 'noopener'); return; }
+            if (USE_SERVER) { window.open(send.link, '_blank', 'noopener'); return; }
             close(); app.setViewAs('guardian');
           }}><Icon name="eye" size={16} />보호자 화면 보기</button>
           <button className="btn btn-primary" onClick={close}>확인</button>

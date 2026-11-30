@@ -649,9 +649,16 @@ export default function App({ onReset }) {
   // 이미 카운트다운 중이거나 실행 중이면 새로 시작하지 않고 지금 SOS 화면을 그대로 보여 줌
   const startSos = () => { setSheet(null); setSos(s => s || { phase: 'countdown', left: SOS_CANCEL_SEC }); };
   const cancelSos = () => { setSos(null); showToast('SOS 취소됨 · 아무것도 보내지 않음'); };
+  // 일반 공유 → 긴급 공유로 바꾼 상태 (같은 공유·같은 링크). 토큰과 위치 전송은 그대로 이어 씀
+  //   normalGuardianIds: 일반 공유 때 링크를 받은 보호자 → SOS 화면에서 "보낸 링크도 긴급 화면으로 바뀜" 안내
+  const toSosShare = (s, guardianIds) => ({
+    ...s, type: 'sos', expiresAt: null, guardianIds,
+    normalGuardianIds: s.normalGuardianIds || (s.type === 'normal' ? s.guardianIds : null),
+  });
   // 서버에 SOS 기록 + 보호자 긴급 공유 요청 (처음 실행, '다시 시도'가 함께 씀)
-  //   일반 공유 중이었으면 서버가 그 공유를 끝내고(reason=sos) 새 긴급 공유를 만듦 (구현설계서 6.7)
-  //   이미 진행 중인 SOS 가 있으면 서버가 그것을 돌려줌 (토큰 없음 → 지금 공유 정보를 그대로 씀) → 다시 보내도 중복 기록 없음
+  //   일반 공유 중이었으면 서버가 같은 공유를 긴급 공유로 바꿈 → 보호자가 받은 링크가 그대로 긴급 화면이 됨
+  //   응답에 토큰이 없으면(서버는 토큰 원문을 저장하지 않음) 지금 공유 정보를 그대로 씀:
+  //   일반 공유가 바뀐 경우, 또는 이미 진행 중인 SOS 를 다시 받은 경우 → 다시 보내도 중복 기록 없음
   const postSos = ({ pos, at, stale }) => {
     setSos(s => s && ({ ...s, serverFailed: false, sending: true }));
     const body = { pos: pos ? { lat: pos.lat, lng: pos.lng } : null, locatedAt: pos ? Math.round(toRealTime(at)) : null, stale };
@@ -660,7 +667,7 @@ export default function App({ onReset }) {
         setSos(s => s && ({ ...s, serverId: r.id, sending: false })); // 상황 종료 때 쓸 서버 기록 번호
         if (!r.share) return;                                        // 보호자가 없으면 공유 없이 진행
         if (r.share.token) setShare(fromServerShare(r.share));
-        else setShare(s => s && ({ ...s, type: 'sos', expiresAt: null, guardianIds: r.share.guardianIds }));
+        else setShare(s => (s && s.id === r.share.id ? toSosShare(s, r.share.guardianIds) : fromServerShare(r.share)));
       })
       .catch(() => setSos(s => s && ({ ...s, serverFailed: true, sending: false }))); // 통신 오류·401: 신고 문안은 그대로
   };
@@ -672,8 +679,10 @@ export default function App({ onReset }) {
     setSos(s => ({ ...s, phase: 'active', id: makeToken(6), pos, at, stale, alarm: true, shareFailed: false, serverFailed: false }));
     if (USE_SERVER) { postSos({ pos, at, stale }); return; }
     call('POST', '/sos', () => true, { status: 201, note: 'SOS 시작' }).catch(() => {});
-    // 가짜 API 도 서버와 같게: 일반 공유는 끝내고(sos) 등록된 보호자 모두에게 새 긴급 공유
-    if (guardians.length) createShare(guardians.map(g => g.id), 'sos').catch(() => setSos(s => s && ({ ...s, shareFailed: true })));
+    // 가짜 API 도 서버와 같게: 일반 공유 중이면 같은 링크를 긴급 공유로 바꾸고(보호자 전체), 아니면 새 긴급 공유
+    const allIds = guardians.map(g => g.id);
+    if (guardians.length && share && share.status === 'active') setShare(s => ({ ...toSosShare(s, allIds), last: { pos: pos || s.last.pos, at } }));
+    else if (guardians.length) createShare(allIds, 'sos').catch(() => setSos(s => s && ({ ...s, shareFailed: true })));
     else if (share && share.status === 'active') setShare(s => ({ ...s, status: 'ended', reason: 'sos' }));
   };
   useEffect(() => {

@@ -32,9 +32,12 @@ def share_out(s: Share, token: str | None = None) -> ShareOut:
 
 
 def gone(s: Share) -> AppError:
-    """끝난 공유 → 410 SHARE_GONE. 위치는 주지 않고 상태·종료 사유만 (만료는 status=expired, reason 없음)"""
-    return AppError(410, "SHARE_GONE", GONE_MSG.get(s.reason, "공유 시간(60분)이 지나 링크 만료"),
-                    status=s.status, reason=s.reason)
+    """끝난 공유 → 410 SHARE_GONE. 위치는 주지 않고 상태·종료 사유·종류만 (만료는 status=expired, reason 없음)
+    긴급 공유(일반 공유가 SOS 로 바뀐 것 포함)가 상황 종료로 닫혔으면 'SOS 로 바뀜'이 아니라 '긴급 상황 종료' 문구"""
+    msg = GONE_MSG.get(s.reason, "공유 시간(60분)이 지나 링크 만료")
+    if s.reason == "sos" and s.type == "sos":
+        msg = "긴급 상황 종료 · 공유 종료"
+    return AppError(410, "SHARE_GONE", msg, status=s.status, reason=s.reason, type=s.type)
 
 
 # ── 상태 바꾸기 (commit 은 부른 쪽이 함) ──
@@ -77,6 +80,17 @@ def open_share(db: Session, user: User, kind: str, guardians: list[Guardian], po
     s = share_repo.insert(db, user.login_id, hash_token(token), kind, now, expires_at, pos, dest, route)
     share_repo.link_guardians(db, s, guardians)
     return s, token
+
+
+def switch_to_sos(db: Session, s: Share, guardians: list[Guardian], pos=None, located_at=None) -> Share:
+    """진행 중인 일반 공유를 같은 링크 그대로 긴급(SOS) 공유로 바꿈 (commit 안 함, S5 가 사용)
+    보호자가 이미 받은 링크(토큰)가 그대로 살아 있어서, 보호자 화면은 다음 조회(5초 안)에 긴급 화면으로 바뀜
+    받는 보호자는 등록된 보호자 전체로 넓힘. 목적지·경로는 지우지 않음 (어디로 가던 중이었는지 보이게)"""
+    share_repo.set_sos(db, s)
+    share_repo.link_guardians(db, s, guardians)
+    if pos is not None:
+        share_repo.update_last_location(db, s, pos.lat, pos.lng, None, located_at or now_utc())
+    return s
 
 
 def my_share(db: Session, user: User, share_id: int) -> Share:

@@ -2,9 +2,12 @@
 // 보호자가 문자로 받은 링크 https://<사이트>/s/{token} 을 열면 앱(App) 대신 이 화면만 뜸 (main.jsx 에서 주소로 구분)
 // 로그인 없이 GET /shares/{token} 을 5초마다 불러 이름·마지막 위치·목적지·경로·마지막 수신 시각을 보여줌
 // 410(종료·만료)·404(잘못된 링크)가 오면 조회를 멈추고 위치 없이 이유만 보여줌
+// 사용자가 일반 위치공유 중에 SOS 를 누르면 서버가 같은 링크를 긴급 공유로 바꿈 → 다음 조회(5초 안)에 type=sos 를 받아
+// 화면 전체 경고 창을 한 번 띄우고, 탭 제목을 [긴급]으로 바꾼 뒤 빨간 띠 + 지도로 보여줌
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
+import { SosAlert } from '../components/ui';
 import { request } from '../lib/api';
 import { loadKakaoMap } from '../lib/loadKakaoMap';
 import { fmtClock } from '../lib/geo';
@@ -15,11 +18,12 @@ const WAKE_MS = 5000;   // 첫 응답이 5초 넘게 없으면 '서버 깨우는
 
 // 410 응답의 상태·사유 → 화면 문구 (구현설계서 7.5.12 표)
 //   wasSos: 앞서 받은 공유가 SOS 공유였는지. SOS 공유가 상황 종료로 닫힌 경우는 'SOS 로 바뀜' 문구가 맞지 않아서 따로 씀
+//   data.type: 서버가 알려 주는 공유 종류. 링크를 상황 종료 뒤에 처음 열어도 긴급 공유였는지 알 수 있음
 function goneText(data, wasSos) {
   if (data && data.status === 'expired') return { title: '만료된 링크', why: '공유 시간(60분)이 지나 링크 만료' };
   const reason = data ? data.reason : null;
   if (reason === 'arrived') return { title: '닫힌 링크', why: '사용자가 목적지에 도착해 공유 종료' };
-  if (reason === 'sos') return { title: '닫힌 링크', why: wasSos ? '긴급 상황 종료 · 공유 종료' : '긴급(SOS) 공유로 바뀌어 이 링크는 종료됨' };
+  if (reason === 'sos') return { title: '닫힌 링크', why: wasSos || data.type === 'sos' ? '긴급 상황 종료 · 공유 종료' : '긴급(SOS) 공유로 바뀌어 이 링크는 종료됨' };
   return { title: '닫힌 링크', why: '사용자가 공유를 종료함' };
 }
 
@@ -40,8 +44,15 @@ export default function GuardianLinkPage({ token }) {
   const [now, setNow] = useState(Date.now());   // 1초마다 갱신 → '몇 초 전'·남은 분 표시
   const [mapFail, setMapFail] = useState(false); // 지도(카카오맵)를 못 불러오면 좌표를 글자로 보여줌 (7.5.12)
   const wasSosRef = useRef(false);
+  const [sosAlert, setSosAlert] = useState(false); // SOS 경고 창 표시 중
+  const sosSeenRef = useRef(false);                 // 경고 창은 처음 SOS 를 받았을 때 한 번만
 
-  useEffect(() => { document.title = '안심귀갓길 · 보호자 위치 조회'; }, []);
+  // 탭 제목: SOS 중이면 [긴급] 을 붙여서 다른 탭에 있어도 보이게
+  const sosNow = !!data && data.type === 'sos';
+  const who = data ? data.name : '';
+  useEffect(() => {
+    document.title = sosNow ? '[긴급] ' + who + '님 SOS · 안심귀갓길' : '안심귀갓길 · 보호자 위치 조회';
+  }, [sosNow, who]);
   useEffect(() => { loadKakaoMap().catch(() => setMapFail(true)); }, []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
@@ -58,6 +69,7 @@ export default function GuardianLinkPage({ token }) {
         .then(r => {
           if (!alive) return;
           wasSosRef.current = r.type === 'sos';
+          if (r.type === 'sos' && !sosSeenRef.current) { sosSeenRef.current = true; setSosAlert(true); } // 귀가 중 → SOS 로 바뀐 순간
           setData(r); setNetErr(false); setView('active');
         })
         .catch(e => {
@@ -189,6 +201,7 @@ export default function GuardianLinkPage({ token }) {
           </section>
         </div>
       </div>
+      {sos && sosAlert && <SosAlert name={data.name} onClose={() => setSosAlert(false)} />}
     </div>
   );
 }

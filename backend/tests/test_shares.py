@@ -52,7 +52,8 @@ def test_종료_토큰은_차단되고_위치가_지워짐(client):
 
     r = client.get("/shares/" + s["token"])
     assert r.status_code == 410
-    assert r.json() == {"code": "SHARE_GONE", "message": "사용자가 목적지에 도착해 공유 종료", "status": "ended", "reason": "arrived"}
+    assert r.json() == {"code": "SHARE_GONE", "message": "사용자가 목적지에 도착해 공유 종료", "status": "ended", "reason": "arrived",
+                        "type": "normal"}
     with SessionLocal() as db:
         row = db.get(Share, s["id"])
         assert row.last_lat is None and row.route is None and row.dest_lat is None  # 목적이 끝난 위치정보는 삭제

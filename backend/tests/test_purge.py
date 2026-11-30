@@ -20,9 +20,10 @@ def n(model):
 def test_보관_기간이_지난_기록만_지움(client):
     h = join(client)
     gid = add_guardian(client, h)
-    # 공유: 일반 공유(SOS 로 끝남) · SOS 공유 · 만료 시각이 지났지만 active 로 남은 것
+    # 공유: 일반 공유(사용자가 끝냄) · SOS 공유 · 만료 시각이 지났지만 active 로 남은 것
     live = client.post("/shares", json={"guardianIds": [gid], "pos": POS}, headers=h).json()
-    sos = client.post("/sos", json={"pos": POS}, headers=h).json()          # SOS 공유가 일반 공유를 끝냄(sos)
+    client.delete(f"/shares/{live['id']}", headers=h)                       # 일반 공유를 먼저 끝냄 → SOS 는 새 공유를 만듦
+    sos = client.post("/sos", json={"pos": POS}, headers=h).json()          # (공유 중이면 같은 공유를 SOS 로 바꿈, test_sos)
     client.post(f"/sos/{sos['id']}/end", headers=h)
     now = now_utc()
     with SessionLocal() as db:
