@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import GuardianLinkPage, { tokenFromPath } from './screens/GuardianLinkPage';
+import { registerServiceWorker } from './lib/pwa';
 import './styles.css';
 
 // 화면을 그리다 오류가 나도 빈 화면 대신 안내를 보여줌
@@ -41,3 +42,4 @@ function Root() {
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
+registerServiceWorker(); // 홈 화면 설치용 서비스 워커 (배포 빌드에서만)
