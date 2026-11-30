@@ -61,7 +61,8 @@ uvicorn app.main:app --reload     # 서버 켜기. --reload = 코드를 고치�
 | `DATABASE_URL_UNPOOLED` | (Neon) 직접 연결 주소. 있으면 테이블 만들기에 이 주소를 씀 | `DATABASE_URL` 과 같음 |
 | `ALLOWED_ORIGINS` (또는 예전 이름 `CORS_ORIGINS`) | 이 서버를 직접 불러도 되는 화면 주소 (쉼표로 여러 개). 웹은 Vercel 의 `/api` 를 거쳐서 해당 없음, 안드로이드 앱(`https://localhost`)용 | `http://localhost:5173` |
 | `SESSION_DAYS` | 로그인 유지 기간(일) | 7 |
-| `BREVO_API_KEY`, `MAIL_FROM` | 아이디·비밀번호 찾기 메일 (Brevo 메일 API 키, Brevo 에서 인증한 보내는 사람 주소). 없으면 메일을 보내지 않고, 비밀번호도 바꾸지 않음 | 없음 |
+| `BREVO_API_KEY`, `MAIL_FROM` | 회원가입 인증번호·아이디·비밀번호 찾기 메일 (Brevo 메일 API 키, Brevo 에서 인증한 보내는 사람 주소). 없으면 메일을 보내지 않고, 비밀번호도 바꾸지 않음 | 없음 |
+| `EMAIL_CODE_DEV` | `1` 이면 메일 설정이 없을 때 회원가입 인증번호를 응답(`devCode`)으로 돌려줌. **내 PC 개발·테스트용, 배포 서버(Render)에는 넣지 않음**. 없으면 메일 설정 없이는 가입할 수 없음 | `0` |
 | `SHARE_EXPIRE_MIN` | 일반 위치공유 링크 유효시간(분). 규격서 "설계 단계 확정" 항목이라 임시값 | 60 |
 | `DATA_DIR` | 경로 계산 데이터 폴더 (위험도 칸 `risk/`, 도로망 칸 `graph/`, 안전시설 `*.json`) | 저장소의 `public/data` |
 | `RISK_TILE_CACHE` | 메모리에 남겨 둘 위험도 칸 최대 개수 (1칸 ≈ 1km) | 400 |
@@ -110,7 +111,9 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 | 방식 | 주소 | 로그인 | 하는 일 | 요구사항 |
 |---|---|---|---|---|
 | GET | `/auth/check-id?id=` | | 아이디 중복 확인 (쓸 수 있으면 200, 이미 있으면 409 `ID_DUPLICATED`) | FR-01 |
-| POST | `/auth/signup` | | 회원가입 (아이디·비밀번호·이름·이메일. 비밀번호는 bcrypt 해시로 저장). 중복이면 409 `ID_DUPLICATED`·`EMAIL_DUPLICATED` | FR-01, SR-02 |
+| POST | `/auth/email-code` | | 회원가입 이메일 인증번호(6자리)를 메일로. 10분 유효, 60초 안에 다시 요청하면 429 `TOO_MANY_REQUESTS`, 가입된 이메일은 409 `EMAIL_DUPLICATED`, 메일 발송 실패 503 `MAIL_FAILED` (설계 결정) | FR-01 |
+| POST | `/auth/email-verify` | | 받은 인증번호 확인. 틀리면 422 `CODE_MISMATCH`(남은 횟수), 만료·5번 틀림은 422 `CODE_EXPIRED` (설계 결정) | FR-01 |
+| POST | `/auth/signup` | | 회원가입 (아이디·비밀번호·이름·이메일. 비밀번호는 bcrypt 해시로 저장). 인증한 지 30분 안의 이메일만 (아니면 403 `EMAIL_NOT_VERIFIED`). 중복이면 409 `ID_DUPLICATED`·`EMAIL_DUPLICATED` | FR-01, SR-02 |
 | POST | `/auth/login` | | 로그인 → 세션 쿠키 `session` (HttpOnly; Secure; SameSite=None, 7일) | FR-01 |
 | POST | `/auth/logout` | | 로그아웃 → 세션 삭제(바로 무효) + 쿠키 삭제 | |
 | POST | `/auth/find-id` | | 가입한 이메일로 아이디 안내. 계정 유무와 관계없이 202 + 같은 문구 | FR-01 |
@@ -141,10 +144,14 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 | `UNAUTHORIZED` | 401 | 로그인 정보 불일치, 쿠키 없음·만료 |
 | `FORBIDDEN` | 403 | 남의 보호자·공유·SOS 에 접근, 탈퇴·비밀번호 변경 때 비밀번호 불일치 |
 | `CONSENT_REQUIRED` | 403 | 위치 동의 없이 일반 공유 시작 |
+| `EMAIL_NOT_VERIFIED` | 403 | 이메일 인증 없이 회원가입 (설계 결정) |
 | `NOT_FOUND` | 404 | 없는 자원, 없는 공유 링크 |
 | `ID_DUPLICATED` / `EMAIL_DUPLICATED` / `GUARDIAN_DUPLICATED` | 409 | 아이디·이메일·보호자 번호 중복 |
 | `SOS_ACTIVE` | 409 | SOS 진행 중 탈퇴 (응답에 `sosId`) |
 | `SHARE_GONE` | 410 | 끝난·만료된 공유에 위치 전송 또는 링크 조회 (응답에 `status`, `reason` 만) |
+| `CODE_MISMATCH` / `CODE_EXPIRED` | 422 | 이메일 인증번호가 틀림 / 만료·5번 틀림 (설계 결정) |
+| `TOO_MANY_REQUESTS` | 429 | 이메일 인증번호를 60초 안에 다시 요청 (응답에 `retryAfter` 초) |
+| `MAIL_FAILED` | 503 | 인증 메일을 보내지 못함 |
 | `INVALID_INPUT` / `OUT_OF_AREA` | 422 | 입력값 오류(응답 `detail` 에 칸 이름) / 서비스 지역 밖 |
 | `DB_DOWN` | 503 | `/health` 에서 DB 가 응답하지 않음 |
 
@@ -175,9 +182,10 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 - **경로 계산**: `app/modules/` 가 브라우저(`src/lib/`)와 같은 계산을 해요. 위험도·도로망·시설 데이터는 저장소의 `public/data` 파일을 그대로 읽어요 (`DATA_DIR`).
 - **경로 응답 3초**: 공개 OSRM 은 1초에 1번만 부를 수 있어 후보 4개를 다 못 받을 수 있어요. 그래서 위험도 반영 탐색은 OSRM 을 기다리는 동안 미리 계산하고, 바로 가는 길 → 위험도 반영 → CCTV 경유 순으로 시간 안에 받을 수 있는 만큼만 받아요. 못 만든 후보는 응답의 `skipped` 에 남아요.
 - **로그인 세션**: 로그인하면 추측할 수 없는 난수를 HttpOnly 쿠키로 내려 주고, DB `sessions` 에는 그 해시만 저장해요. 요청마다 쿠키 값을 해시해서 찾으므로 로그아웃·탈퇴하면 바로 무효가 돼요. 스크립트는 HttpOnly 쿠키를 읽을 수 없어요.
+- **이메일 인증번호**: 6자리 난수를 메일로 보내고 DB `email_codes` 에는 `SHA-256(이메일 + 번호)` 만 저장해요. 10분 유효, 5번 틀리면 취소, 60초 뒤 다시 받기. 인증한 뒤 30분 안에 가입해야 하고, 가입하면 기록을 지워요 (설계 결정).
 - **비밀번호 해시**: bcrypt 는 72바이트가 넘는 입력에서 오류가 나서, SHA-256 으로 줄인 뒤 bcrypt 로 해시해요.
 - **DB 구조 버전**: 3단계에서 테이블 구조를 구현설계서 5.2 대로 바꿨어요. 서버가 켜질 때 예전 구조(users 에 `password_hash` 칸)가 남아 있으면 계정·보호자·공유·SOS·경로 테이블을 지우고 새로 만들어요 (`app/core/db_schema.py`). 안전시설 테이블은 그대로예요.
-- **오래된 기록 정리**: `jobs/purge_old.py` 를 GitHub Actions 가 하루 1번(한국 시간 03:00) 실행해요 (`.github/workflows/purge-old.yml`). 종료 공유 7일 · 종료 SOS 30일 · 경로 기록 30일 · 만료 세션을 지우고, 만료 시각이 지났는데 남아 있는 공유는 만료 처리해요. 저장소 Settings → Secrets and variables → Actions 에 `DATABASE_URL` 을 넣어야 실행돼요. 직접 실행: `python -m jobs.purge_old`
+- **오래된 기록 정리**: `jobs/purge_old.py` 를 GitHub Actions 가 하루 1번(한국 시간 03:00) 실행해요 (`.github/workflows/purge-old.yml`). 종료 공유 7일 · 종료 SOS 30일 · 경로 기록 30일 · 만료 세션 · 못 쓰게 된 이메일 인증번호를 지우고, 만료 시각이 지났는데 남아 있는 공유는 만료 처리해요. 저장소 Settings → Secrets and variables → Actions 에 `DATABASE_URL` 을 넣어야 실행돼요. 직접 실행: `python -m jobs.purge_old`
 - **경로 기록 삭제**: 새 기록을 저장할 때도 30일 지난 기록을 함께 지워요.
 - **탈퇴**: `users` 행 하나만 지우면 DB 의 `ON DELETE CASCADE` 로 세션·보호자·공유·SOS·경로가 함께 지워져요 (구현설계서 5.2). 테스트용 SQLite 도 외래키 규칙을 켜서 같은 동작을 해요 (`core/db.py`).
 - **안전시설 데이터 넣기**: 서버가 켜질 때 `public/data` 의 시설 파일 6개 내용 요약값(버전)을 `batch_runs` 의 마지막 성공 기록과 비교해서, 다를 때만 `facilities` 를 통째로 바꿔요. 다른 스레드에서 하고 한 트랜잭션이라, 넣는 동안에도 조회는 이전 데이터로 돼요.

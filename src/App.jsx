@@ -252,11 +252,35 @@ export default function App({ onReset }) {
       throw e;
     })
     : call('GET', '/auth/check-id?id=' + id, () => ({ available: !users.some(u => u.id === id) && id !== 'admin' })));
+  // 회원가입 이메일 인증번호 (설계 결정): 받기 → 확인 → 가입. 서버는 메일로 보내고, 가짜 API 는 메일이 없어 화면 안내로 번호를 보여줌
+  const fakeCodes = useRef({}); // 가짜 API 용 { 이메일: { code, until, tries, verified } }
+  const sendEmailCode = email => (USE_SERVER
+    ? srv('POST', '/auth/email-code', { email }, { status: 202, note: '이메일 인증번호 받기' })
+    : call('POST', '/auth/email-code', () => {
+      if (users.some(u => u.email === email)) fail(409, 'EMAIL_DUPLICATED', '이미 가입된 이메일. 아이디 찾기 이용');
+      const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+      fakeCodes.current[email] = { code, until: Date.now() + 600000, tries: 0, verified: false };
+      return { message: '인증번호를 보냄. 메일함(스팸함 포함) 확인', expiresIn: 600, resendIn: 60, devCode: code };
+    }, { status: 202, note: '이메일 인증번호 받기' }));
+  const verifyEmailCode = (email, code) => (USE_SERVER
+    ? srv('POST', '/auth/email-verify', { email, code }, { note: '이메일 인증번호 확인' })
+    : call('POST', '/auth/email-verify', () => {
+      const c = fakeCodes.current[email];
+      if (!c || c.until <= Date.now()) fail(422, 'CODE_EXPIRED', '인증번호가 만료됨. 다시 받기 필요');
+      if (c.code !== code) {
+        c.tries += 1;
+        if (c.tries >= 5) { delete fakeCodes.current[email]; fail(422, 'CODE_EXPIRED', '5번 틀려 인증번호가 취소됨. 다시 받기 필요'); }
+        fail(422, 'CODE_MISMATCH', '인증번호가 맞지 않음 (남은 횟수 ' + (5 - c.tries) + '번)');
+      }
+      c.verified = true;
+      return { verified: true };
+    }, { note: '이메일 인증번호 확인' }));
   const signup = data => (USE_SERVER
     ? srv('POST', '/auth/signup', data, { status: 201 })
     : call('POST', '/auth/signup', () => {
       if (users.some(u => u.id === data.id)) fail(409, 'ID_DUPLICATED', '이미 사용 중인 아이디. 다른 아이디로 중복 확인 필요');
       if (users.some(u => u.email === data.email)) fail(409, 'EMAIL_DUPLICATED', '이미 가입된 이메일. 아이디 찾기 이용');
+      if (!(fakeCodes.current[data.email] && fakeCodes.current[data.email].verified)) fail(403, 'EMAIL_NOT_VERIFIED', '이메일 인증 필요');
       setUsers(us => [...us, data]);
       return true;
     }, { status: 201 })).then(() => { setPrefillId(data.id); setScreen('login'); showToast('가입 완료. 로그인 필요'); });
@@ -699,7 +723,7 @@ export default function App({ onReset }) {
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion, ensureFacilities, findShelters, routeToShelter,
     findId, resetPassword,
     clock, clockText: fmtClock(clock()), call, pushLog,
-    login, checkId, signup, decideConsent, logout, deleteAccount, endSosForWithdraw, changePassword, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
+    login, checkId, signup, sendEmailCode, verifyEmailCode, decideConsent, logout, deleteAccount, endSosForWithdraw, changePassword, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
     addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos,
     currentPos, jumpTo, reset: onReset,
   };

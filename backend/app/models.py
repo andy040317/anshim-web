@@ -8,6 +8,7 @@
   routes         경로 추천 기록 (IDR-02, 요청 30일 뒤 삭제)
   facilities     안전시설 6종 위치 (지도 표시·SOS 대피 후보)
   batch_runs     데이터 적재 기록 (어떤 버전의 시설 데이터가 들어 있는지)
+  email_codes    회원가입 이메일 인증번호 (설계 결정, 10분 유효, 가입하면 삭제)
 시각은 모두 UTC(세계 표준시)로 저장하고, API 응답에서는 밀리초 숫자로 바꿔서 줌
 """
 from datetime import datetime, timezone
@@ -207,3 +208,17 @@ class BatchRun(Base):
     status: Mapped[str] = mapped_column(String(10))                # running / ok / failed
     version: Mapped[str] = mapped_column(String(30))
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class EmailCode(Base):
+    """회원가입 이메일 인증번호 (설계 결정). 이메일당 1개. 번호는 원문 대신 해시만 저장
+    10분 지나면 못 쓰고, 5번 틀리면 지움. 인증한 뒤 30분 안에 가입해야 하고, 가입하면 지움. 남은 행은 정리 작업이 지움"""
+    __tablename__ = "email_codes"
+    __table_args__ = (Index("idx_email_codes_expires_at", "expires_at"),)
+
+    email: Mapped[str] = mapped_column(String(100), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64))             # SHA-256(이메일 + 번호)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)    # 다시 받기 60초 제한 기준
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))                   # 보낸 시각 + 10분
+    attempts: Mapped[int] = mapped_column(SmallInteger, default=0)                          # 틀린 횟수
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # 인증한 시각 (없음 = 아직)

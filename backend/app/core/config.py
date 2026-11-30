@@ -72,6 +72,14 @@ FACILITY_SEED = (os.getenv("FACILITY_SEED") or "1").strip() != "0"
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
 MAIL_FROM = os.getenv("MAIL_FROM", "").strip()                    # Brevo 에서 인증한 보내는 사람 주소
 
+# 회원가입 이메일 인증번호 (설계 결정)
+EMAIL_CODE_MIN = int(os.getenv("EMAIL_CODE_MIN") or 10)            # 인증번호 유효 시간(분)
+EMAIL_CODE_RESEND_S = int(os.getenv("EMAIL_CODE_RESEND_S") or 60)  # 다시 받기까지 기다리는 시간(초)
+EMAIL_CODE_MAX_TRY = int(os.getenv("EMAIL_CODE_MAX_TRY") or 5)     # 이만큼 틀리면 그 번호는 취소
+EMAIL_VERIFIED_MIN = int(os.getenv("EMAIL_VERIFIED_MIN") or 30)    # 인증한 뒤 이 시간(분) 안에 가입해야 함
+# 개발용: 메일 설정(BREVO_API_KEY, MAIL_FROM)이 없을 때 인증번호를 응답(devCode)으로 돌려줌. 배포 서버(Render)에는 넣지 않음
+EMAIL_CODE_DEV = (os.getenv("EMAIL_CODE_DEV") or "0").strip() == "1"
+
 
 def get_settings():
     """설정값 묶음 (구현설계서 3.8.2 get_settings). 이 파일의 대문자 이름을 그대로 담아 돌려줌"""

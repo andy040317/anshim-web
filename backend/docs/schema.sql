@@ -13,6 +13,18 @@ CREATE TABLE batch_runs (
 
 CREATE INDEX idx_batch_runs_job_started ON batch_runs (job, started_at);
 
+CREATE TABLE email_codes (
+	email VARCHAR(100) NOT NULL, 
+	code_hash VARCHAR(64) NOT NULL, 
+	sent_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	attempts SMALLINT NOT NULL, 
+	verified_at TIMESTAMP WITH TIME ZONE, 
+	PRIMARY KEY (email)
+);
+
+CREATE INDEX idx_email_codes_expires_at ON email_codes (expires_at);
+
 CREATE TABLE facilities (
 	id SERIAL NOT NULL, 
 	type VARCHAR(6) NOT NULL, 
