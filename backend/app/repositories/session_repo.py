@@ -26,5 +26,13 @@ def delete_by_user(db: Session, user_id: str):
     db.execute(sql_delete(AuthSession).where(AuthSession.user_id == user_id))
 
 
+def delete_by_user_except(db: Session, user_id: str, keep_session_id: str | None):
+    """그 사용자의 다른 기기 로그인만 끊음 (비밀번호를 바꿨을 때, 지금 기기는 유지)"""
+    q = sql_delete(AuthSession).where(AuthSession.user_id == user_id)
+    if keep_session_id:
+        q = q.where(AuthSession.id != keep_session_id)
+    db.execute(q)
+
+
 def delete_expired(db: Session, now: datetime) -> int:
     return db.execute(sql_delete(AuthSession).where(AuthSession.expires_at <= now)).rowcount

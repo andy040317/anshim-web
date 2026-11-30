@@ -117,6 +117,7 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 | POST | `/auth/reset-password` | | 아이디·이메일이 맞으면 임시 비밀번호를 메일로. 같은 응답 | FR-01 |
 | GET | `/users/me` | 필요 | 내 정보 | |
 | PUT | `/users/me/consents` | 필요 | 위치 동의 저장. 동의를 거두면 진행 중인 공유도 종료 | FR-02, SR-01 |
+| PUT | `/users/me/password` | 필요 | 비밀번호 바꾸기 (`currentPw`, `newPw`). 현재 비밀번호가 틀리면 403, 바꾸면 지금 기기를 뺀 다른 기기 로그인은 끊김 (설계 결정) | SR-02 |
 | DELETE | `/users/me` | 필요 | 회원 탈퇴 (본문에 비밀번호). 계정·보호자·공유·SOS 기록을 한 번에 삭제. SOS 진행 중이면 409 + `sosId` | SR-02 |
 | GET·POST | `/guardians` | 필요 | 내 보호자 목록·등록 (번호는 숫자만 10~11자리로 저장, 같은 번호는 409 `GUARDIAN_DUPLICATED`) | FR-09 |
 | PUT·DELETE | `/guardians/{id}` | 필요 | 보호자 수정·삭제 (내 보호자만) | FR-09, SR-02 |
@@ -138,7 +139,7 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 | 코드 | 상태 | 언제 |
 |---|---|---|
 | `UNAUTHORIZED` | 401 | 로그인 정보 불일치, 쿠키 없음·만료 |
-| `FORBIDDEN` | 403 | 남의 보호자·공유·SOS 에 접근, 탈퇴 비밀번호 불일치 |
+| `FORBIDDEN` | 403 | 남의 보호자·공유·SOS 에 접근, 탈퇴·비밀번호 변경 때 비밀번호 불일치 |
 | `CONSENT_REQUIRED` | 403 | 위치 동의 없이 일반 공유 시작 |
 | `NOT_FOUND` | 404 | 없는 자원, 없는 공유 링크 |
 | `ID_DUPLICATED` / `EMAIL_DUPLICATED` / `GUARDIAN_DUPLICATED` | 409 | 아이디·이메일·보호자 번호 중복 |

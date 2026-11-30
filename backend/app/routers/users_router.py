@@ -1,16 +1,18 @@
 """S2 내 정보 API (FR-02, SR-01, SR-02, 구현설계서 3.8.6)
 GET    /users/me            내 정보
 PUT    /users/me/consents   위치 수집 동의 저장. 동의를 거두면 진행 중인 위치공유를 종료하고 위치·목적지·경로를 비움
+PUT    /users/me/password   비밀번호 바꾸기 (지금 비밀번호 확인, 다른 기기 로그인은 끊김) (설계 결정)
 DELETE /users/me            회원 탈퇴: 비밀번호 확인 후 계정과 그 사람의 모든 기록 삭제
 """
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
+from ..core.config import SESSION_COOKIE
 from ..core.db import get_db
 from ..core.deps import current_user
 from ..core.security import clear_session_cookie
 from ..models import User
-from ..schemas import ConsentIn, UserOut, WithdrawIn
+from ..schemas import ConsentIn, PasswordChangeIn, UserOut, WithdrawIn
 from ..services import user_service
 
 router = APIRouter(prefix="/users", tags=["내 정보"])
@@ -24,6 +26,13 @@ def get_me(user: User = Depends(current_user)):
 @router.put("/me/consents", response_model=UserOut)
 def update_consents(body: ConsentIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return user_service.set_location_consent(db, user, body.location)
+
+
+@router.put("/me/password", status_code=204)
+def change_password(body: PasswordChangeIn, request: Request, user: User = Depends(current_user),
+                    db: Session = Depends(get_db)):
+    user_service.change_password(db, user, body.current_pw, body.new_pw, request.cookies.get(SESSION_COOKIE))
+    return Response(status_code=204)
 
 
 @router.delete("/me", status_code=204)
