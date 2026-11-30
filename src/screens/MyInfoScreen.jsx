@@ -29,15 +29,15 @@ export default function MyInfoScreen() {
     if (!next) { setNotifyPref(false); setPref(false); return; }
     const p = perm === 'granted' ? 'granted' : await askNotify();
     setPerm(p);
-    if (p !== 'granted') { app.showToast(p === 'denied' ? '알림 차단됨 · 화면 안 메시지로 안내' : '알림 허용 안 함 · 화면 안 메시지로 안내'); return; }
+    if (p !== 'granted') { app.showToast('알림 꺼짐 · 이탈·도착 안내는 화면 배너로 표시'); return; }
     setNotifyPref(true); setPref(true);
     showNotify('안심귀갓길', '이탈·도착 알림 켜짐', 'test'); // 알림이 실제로 뜨는지 바로 확인
   };
   const notifHint = {
-    unsupported: '이 브라우저는 알림 미지원 · 화면 안 메시지로 안내 (아이폰은 홈 화면에 추가하면 사용 가능)',
-    denied: '브라우저에서 알림 차단됨 · 화면 안 메시지로 안내. 브라우저의 사이트 설정에서 허용 가능',
+    unsupported: '알림 꺼짐 · 이탈·도착 안내는 화면 배너로 표시 (이 브라우저는 알림 미지원. 아이폰은 홈 화면에 추가하면 사용 가능)',
+    denied: '알림 꺼짐 · 이탈·도착 안내는 화면 배너로 표시 (브라우저의 사이트 설정에서 허용 가능)',
     default: '켜면 브라우저가 알림 허용 여부를 물어봄',
-    granted: notifOn ? '경로 이탈·목적지 도착 때 휴대폰 알림' : '꺼짐 · 화면 안 메시지로만 안내',
+    granted: notifOn ? '경로 이탈·목적지 도착 때 휴대폰 알림' : '알림 꺼짐 · 이탈·도착 안내는 화면 배너로 표시',
   }[perm];
 
   return (
