@@ -1,6 +1,6 @@
 """DB 주소 처리 테스트: Neon 이 주는 주소 모양을 서버가 맞게 다루는지"""
-from app.config import _db_url
-from app.db import connect_args
+from app.core.config import _db_url
+from app.core.db import connect_args
 
 POOLED = "postgresql://neondb_owner:pw@ep-odd-bird-a1b2c3-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
 DIRECT = "postgresql://neondb_owner:pw@ep-odd-bird-a1b2c3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"

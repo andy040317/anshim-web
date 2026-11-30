@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from app.db import SessionLocal
+from app.core.db import SessionLocal
 from app.models import AuthSession, RouteRecord, Share, Sos, now_utc
 from jobs.purge_old import purge_old
 

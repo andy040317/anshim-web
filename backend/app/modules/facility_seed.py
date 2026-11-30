@@ -76,7 +76,7 @@ def seed_facilities(engine, data_dir, force=False):
 def seed_in_background(data_dir):
     """서버 시작 때 스레드에서 부르는 함수. 많이 넣는 작업이라 직접 연결 주소로 함 (Neon 권장).
     실패해도 서버는 계속 동작 (로그만 남김)"""
-    from ..db import engine, schema_engine
+    from ..core.db import engine, schema_engine
 
     eng = schema_engine()
     try:

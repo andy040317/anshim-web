@@ -9,7 +9,7 @@ import json
 import math
 import threading
 
-from app import config
+from app.core import config
 from .geo import dist_m
 
 CELL = 0.002  # 격자 한 칸 크기(도). 위도 방향 약 220m — facilities.js 와 같음

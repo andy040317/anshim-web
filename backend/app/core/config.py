@@ -1,14 +1,18 @@
-"""서버 설정값
+"""서버 설정값 (구현설계서 3.8.2 config.py, 환경변수 이름은 2.5.2)
 환경변수에서 읽고, backend/.env 파일이 있으면 그 내용도 환경변수로 씀.
 DB 비밀번호·메일 API 키는 코드에 넣지 않음 (SR-04)
+다른 파일은 config.DATABASE_URL 처럼 바로 쓰거나, get_settings() 로 한 번에 받음
 """
 import os
 from pathlib import Path
+from types import SimpleNamespace
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]  # backend 폴더 (app/core/config.py 에서 두 칸 위)
 
 
 def _load_env_file():
     """backend/.env 파일을 읽어 환경변수로 등록 (이미 있는 환경변수는 그대로 둠)"""
-    path = Path(__file__).resolve().parent.parent / ".env"
+    path = BACKEND_DIR / ".env"
     if not path.exists():
         return
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -24,7 +28,7 @@ def _load_env_file():
 def _db_url(url):
     """DB 주소 정리: 비어 있으면 개발용 SQLite, PostgreSQL 이면 psycopg(3) 드라이버를 쓰도록 바꿈"""
     if not url:
-        return "sqlite:///" + str(Path(__file__).resolve().parent.parent / "anshim-dev.db")
+        return "sqlite:///" + str(BACKEND_DIR / "anshim-dev.db")
     # 클라우드 DB가 주는 주소는 보통 postgres:// 또는 postgresql:// 로 시작함
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
@@ -51,7 +55,7 @@ SHARE_EXPIRE_MIN = int(os.getenv("SHARE_EXPIRE_MIN") or 60)       # 일반 위�
 
 # 경로 계산 데이터 폴더 (위험도 칸 risk/, 도로망 칸 graph/, 안전시설 *.json)
 # 기본값 = 저장소의 public/data (프론트와 같은 파일을 씀). Render 도 저장소 전체를 받으므로 그대로 동작
-DATA_DIR = Path(os.getenv("DATA_DIR") or Path(__file__).resolve().parents[2] / "public" / "data")
+DATA_DIR = Path(os.getenv("DATA_DIR") or BACKEND_DIR.parent / "public" / "data")
 RISK_TILE_CACHE = int(os.getenv("RISK_TILE_CACHE") or 400)    # 메모리에 남겨 둘 위험도 칸 최대 개수 (1칸 ≈ 1km)
 
 # 경로 엔진(OSRM). 서버가 정해지면 OSRM_URL 만 바꾸면 됨 (지금은 공개 도보 서버, 1초에 1번 이하 호출 규칙)
@@ -67,3 +71,8 @@ FACILITY_SEED = (os.getenv("FACILITY_SEED") or "1").strip() != "0"
 # 아이디·비밀번호 찾기 메일 (Brevo 메일 API, 구현설계서 2.5.3). 둘 다 있어야 보냄. 없으면 보내지 않고 기록만 남김
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
 MAIL_FROM = os.getenv("MAIL_FROM", "").strip()                    # Brevo 에서 인증한 보내는 사람 주소
+
+
+def get_settings():
+    """설정값 묶음 (구현설계서 3.8.2 get_settings). 이 파일의 대문자 이름을 그대로 담아 돌려줌"""
+    return SimpleNamespace(**{k: v for k, v in globals().items() if k.isupper()})

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app import config
+from app.core import config
 from app.modules import route_search as rs
 from app.modules.facility_index import FacilityIndex
 from app.modules.osrm_client import OsrmError, route_url

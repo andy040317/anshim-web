@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql  # noqa: E402
 from sqlalchemy.schema import CreateIndex, CreateTable  # noqa: E402
 
 from app import models  # noqa: E402,F401
-from app.db import Base  # noqa: E402
+from app.core.db import Base  # noqa: E402
 
 parts = ["-- 안심귀갓길 DB 테이블 정의 (backend/app/models.py 에서 자동 생성, 직접 고치지 마세요)\n"]
 for table in Base.metadata.sorted_tables:  # 다른 테이블을 참조하는 순서대로

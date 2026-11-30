@@ -30,7 +30,7 @@
 
 | 위치 | 내용 |
 |---|---|
-| `backend/` | 백엔드 서버 (FastAPI + PostgreSQL). 켜는 법·API 목록·Render 배포는 `backend/README.md` |
+| `backend/` | 백엔드 서버 (FastAPI + PostgreSQL). router → service → repository 3계층 (구현설계서 3.8.1). 켜는 법·폴더·API 목록·Render 배포는 `backend/README.md` |
 | `render.yaml` | Render 배포 설정 (백엔드 서버를 어떻게 켤지) |
 | `src/App.jsx` | 앱 전체 상태와 동작 (로그인, 위치, 경로, 안내, 공유, SOS). 서버/가짜 API 고르기도 여기서 |
 | `src/config.js` | 설정값 (서버 주소, 안전 경로 기준, 어두운 길 기준, SOS 취소 시간 등 임시값) |

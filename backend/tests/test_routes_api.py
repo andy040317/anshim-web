@@ -7,11 +7,12 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import func, select
 
-from app.db import SessionLocal
+from app.core.db import SessionLocal
 from app.main import app
 from app.models import RouteRecord
 from app.modules.osrm_client import OsrmError
-from app.routers.routes import get_osrm, hour_of
+from app.routers.routes_router import get_osrm
+from app.services.route_service import hour_of
 
 from .conftest import join
 from .test_route_search import FIX, RecordedOsrm

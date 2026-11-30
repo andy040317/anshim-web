@@ -4,8 +4,8 @@ import random
 
 from sqlalchemy import func, select
 
-from app import config
-from app.db import SessionLocal, engine
+from app.core import config
+from app.core.db import SessionLocal, engine
 from app.models import BatchRun, Facility
 from app.modules.facility_index import FacilityIndex
 from app.modules.facility_seed import seed_facilities

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app import config
+from app.core import config
 from app.modules import risk_eval
 from app.modules.geo import dist_m, js_round, path_length, sample_path
 

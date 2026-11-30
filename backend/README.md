@@ -3,7 +3,24 @@
 로그인·위치 동의·보호자·위치공유·SOS·경로 추천·안전시설 조회를 처리하는 백엔드 서버예요.
 프론트(프로젝트 최상위 폴더)는 `.env`에 서버 주소(`VITE_API_URL`)가 있으면 이 서버를 쓰고, 없으면 지금처럼 브라우저 안의 가짜 API로 동작해요.
 
-> 경로 추천 `POST /routes` 와 안전시설 `GET /facilities` 는 서버에 있어요. 프론트가 이 API 들을 쓰도록 바꾸는 건 다음 작업이에요.
+> 경로 추천 `POST /routes` 와 안전시설 `GET /facilities` 도 서버가 계산해요. 서버 모드의 프론트는 이 API 들을 써요.
+
+**폴더 구조 (구현설계서 3.8.1)** — `app/` 이 설계서의 `server/` 에 해당해요.
+
+| 위치 | 하는 일 |
+|---|---|
+| `app/main.py` | 앱 만들기, 라우터 등록, CORS·압축·오류 처리 |
+| `app/core/` | 공통: `config.py`(설정) · `db.py`(DB 연결) · `security.py`(비밀번호 해시·토큰·쿠키) · `deps.py`(로그인 확인 `current_user`) · `errors.py`(오류 형식 `AppError`) · `mailer.py`(메일) · `db_schema.py`(예전 DB 구조 정리) |
+| `app/routers/` | `<이름>_router.py`: 요청 검사와 응답 변환만 |
+| `app/services/` | `<이름>_service.py`: 규칙 처리, 트랜잭션 시작·끝(commit) |
+| `app/repositories/` | `<이름>_repo.py`: SQL 만, commit 하지 않음 |
+| `app/schemas/` | 요청·응답 모양 (모듈별 파일, `from app.schemas import ShareIn` 처럼 꺼내 씀) |
+| `app/models.py` | DB 테이블 (구현설계서 5.2) |
+| `app/modules/` | 경로 계산: `risk_eval.py`(M3) · `route_search.py`(M4) · `osrm_client.py` 등 |
+| `jobs/purge_old.py` | 오래된 기록 정리 (규칙은 `services/sos_service.py` 의 `purge_old`) |
+| `tests/` | 자동 테스트 (pytest) |
+
+규칙: router 는 repository 를 직접 부르지 않아요. 다른 모듈의 데이터가 필요하면 그 모듈의 service 를 불러요 (예: SOS 가 `share_service.open_share`).
 
 ## 1. 내 PC에서 서버 켜기
 
@@ -158,9 +175,10 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 - **경로 응답 3초**: 공개 OSRM 은 1초에 1번만 부를 수 있어 후보 4개를 다 못 받을 수 있어요. 그래서 위험도 반영 탐색은 OSRM 을 기다리는 동안 미리 계산하고, 바로 가는 길 → 위험도 반영 → CCTV 경유 순으로 시간 안에 받을 수 있는 만큼만 받아요. 못 만든 후보는 응답의 `skipped` 에 남아요.
 - **로그인 세션**: 로그인하면 추측할 수 없는 난수를 HttpOnly 쿠키로 내려 주고, DB `sessions` 에는 그 해시만 저장해요. 요청마다 쿠키 값을 해시해서 찾으므로 로그아웃·탈퇴하면 바로 무효가 돼요. 스크립트는 HttpOnly 쿠키를 읽을 수 없어요.
 - **비밀번호 해시**: bcrypt 는 72바이트가 넘는 입력에서 오류가 나서, SHA-256 으로 줄인 뒤 bcrypt 로 해시해요.
-- **DB 구조 버전**: 3단계에서 테이블 구조를 구현설계서 5.2 대로 바꿨어요. 서버가 켜질 때 예전 구조(users 에 `password_hash` 칸)가 남아 있으면 계정·보호자·공유·SOS·경로 테이블을 지우고 새로 만들어요 (`app/db_schema.py`). 안전시설 테이블은 그대로예요.
+- **DB 구조 버전**: 3단계에서 테이블 구조를 구현설계서 5.2 대로 바꿨어요. 서버가 켜질 때 예전 구조(users 에 `password_hash` 칸)가 남아 있으면 계정·보호자·공유·SOS·경로 테이블을 지우고 새로 만들어요 (`app/core/db_schema.py`). 안전시설 테이블은 그대로예요.
 - **오래된 기록 정리**: `jobs/purge_old.py` 를 GitHub Actions 가 하루 1번(한국 시간 03:00) 실행해요 (`.github/workflows/purge-old.yml`). 종료 공유 7일 · 종료 SOS 30일 · 경로 기록 30일 · 만료 세션을 지우고, 만료 시각이 지났는데 남아 있는 공유는 만료 처리해요. 저장소 Settings → Secrets and variables → Actions 에 `DATABASE_URL` 을 넣어야 실행돼요. 직접 실행: `python -m jobs.purge_old`
 - **경로 기록 삭제**: 새 기록을 저장할 때도 30일 지난 기록을 함께 지워요.
+- **탈퇴**: `users` 행 하나만 지우면 DB 의 `ON DELETE CASCADE` 로 세션·보호자·공유·SOS·경로가 함께 지워져요 (구현설계서 5.2). 테스트용 SQLite 도 외래키 규칙을 켜서 같은 동작을 해요 (`core/db.py`).
 - **안전시설 데이터 넣기**: 서버가 켜질 때 `public/data` 의 시설 파일 6개 내용 요약값(버전)을 `batch_runs` 의 마지막 성공 기록과 비교해서, 다를 때만 `facilities` 를 통째로 바꿔요. 다른 스레드에서 하고 한 트랜잭션이라, 넣는 동안에도 조회는 이전 데이터로 돼요.
 - **응답 압축**: 1KB 넘는 응답은 gzip 으로 보내요 (FastAPI 기본 기능).
 - **아직 정할 것**: 테이블 구조를 다음에 바꿀 때 쓸 마이그레이션 도구(Alembic) 도입 여부

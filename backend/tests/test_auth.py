@@ -3,9 +3,9 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.db import SessionLocal
+from app.core.db import SessionLocal
 from app.models import AuthSession, User, now_utc
-from app.security import hash_token
+from app.core.security import hash_token
 
 from .conftest import join, login_cookie
 
@@ -109,8 +109,8 @@ def test_위치_동의_저장(client):
 
 def test_아이디_비밀번호_찾기(client, monkeypatch):
     sent = []
-    monkeypatch.setattr("app.routers.auth.send_mail", lambda to, subject, body: sent.append((to, subject, body)) or True)
-    monkeypatch.setattr("app.routers.auth.mail_ready", lambda: True)
+    monkeypatch.setattr("app.services.auth_service.send_mail", lambda to, subject, body: sent.append((to, subject, body)) or True)
+    monkeypatch.setattr("app.services.auth_service.mail_ready", lambda: True)
     join(client)
     # 계정이 있든 없든 같은 응답 (202 + 같은 문구)
     a = client.post("/auth/find-id", json={"email": "demo@example.com"})

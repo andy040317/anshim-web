@@ -1,6 +1,7 @@
-"""안심귀갓길 API 서버 시작점
+"""안심귀갓길 API 서버 시작점 (구현설계서 3.8.1 main.py: 앱 생성, 라우터 등록, CORS, GZip, 오류 처리기)
 실행: (backend 폴더에서) uvicorn app.main:app --reload
 API 문서: 서버를 켠 뒤 http://localhost:8000/docs
+폴더: core(공통) → routers(요청·응답) → services(규칙·트랜잭션) → repositories(DB) / modules(경로 계산 M3·M4)
 """
 import threading
 from contextlib import asynccontextmanager
@@ -8,21 +9,21 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from sqlalchemy import text
 
-from . import errors, models  # noqa: F401  (models 를 불러와야 테이블 정의가 등록됨)
-from .config import CORS_ORIGINS, DATA_DIR, FACILITY_SEED
-from .db import Base, engine, schema_engine
-from .db_schema import drop_old_schema
-from .errors import ApiError
+from . import models  # noqa: F401  (models 를 불러와야 테이블 정의가 등록됨)
+from .core import errors
+from .core.config import CORS_ORIGINS, DATA_DIR, FACILITY_SEED
+from .core.db import Base, engine, schema_engine
+from .core.db_schema import drop_old_schema
 from .modules.facility_seed import seed_in_background
-from .routers import auth, facilities, guardians, routes, shares, sos, users
+from .routers import (auth_router, facilities_router, guardians_router, health_router, routes_router, shares_router,
+                      sos_router, users_router)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 서버가 켜질 때 테이블이 없으면 만듦 (이미 있으면 그대로 둠). 직접 연결 주소가 있으면 그걸로 (db.schema_engine)
-    # 예전 구조(3단계 전)가 남아 있으면 먼저 지움 (db_schema.py). 다음에 구조를 바꿀 때는 마이그레이션 도구(Alembic) 도입 권장
+    # 예전 구조(3단계 전)가 남아 있으면 먼저 지움 (core/db_schema.py). 다음에 구조를 바꿀 때는 마이그레이션 도구(Alembic) 도입 권장
     eng = schema_engine()
     drop_old_schema(eng)
     Base.metadata.create_all(eng)
@@ -59,16 +60,6 @@ async def no_store(request: Request, call_next):
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 errors.install(app)
 
-for r in (auth, users, guardians, shares, sos, routes, facilities):
+for r in (auth_router, users_router, guardians_router, shares_router, sos_router, health_router, routes_router,
+          facilities_router):
     app.include_router(r.router)
-
-
-@app.get("/health", tags=["상태"])
-def health():
-    """서버·DB가 살아 있는지 확인 (배포 서비스의 상태 점검용). DB 가 응답하지 않으면 503 DB_DOWN"""
-    try:
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-    except Exception:  # noqa: BLE001
-        raise ApiError(503, "DB_DOWN", "DB 응답 없음", ok=False) from None
-    return {"ok": True}
