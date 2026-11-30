@@ -67,6 +67,7 @@ export default function GuardianViewScreen() {
   return (
     <div className="screen">
       {banner}
+      {s.type === 'sos' && <div className="gl-sos" role="alert"><Icon name="alert" size={18} />긴급(SOS) 상황 공유 중</div>}
       <div className="gv-head">
         <div><h1>{name}님의 위치</h1><p>{g && !g.arrived ? g.dest.name + '(으)로 이동 중' : '현재 위치'}</p></div>
         {s.type === 'sos' ? <span className="chip chip-danger">긴급 SOS</span> : <span className="chip chip-accent">귀가 중</span>}
@@ -88,14 +89,14 @@ export default function GuardianViewScreen() {
             {delayed && (
               <div className="banner banner-amber" role="status">
                 <Icon name="clock" size={22} />
-                <div className="grow"><b>위치 수신 지연</b><small>마지막으로 받은 위치 표시 · 링크는 아직 열려 있음</small></div>
+                <div className="grow"><b>위치 수신 지연 · 마지막 위치 {fmtClock(s.last.at, true)}</b><small>링크는 아직 열려 있음</small></div>
               </div>
             )}
             <div className="stat-grid two">
               <div className="stat"><span>마지막 수신</span><b>{fmtClock(s.last.at, true)}</b><small>{lagSec}초 전</small></div>
               <div className="stat">
-                <span>{remain !== null ? '도착 예정' : '링크 만료'}</span>
-                <b>{remain !== null ? fmtClock(now + (remain / WALK_MPS) * 1000) : s.expiresAt ? fmtClock(s.expiresAt) : '없음'}</b>
+                <span>{remain !== null ? '도착 예정' : s.expiresAt ? '링크 만료' : '공유'}</span>
+                <b>{remain !== null ? fmtClock(now + (remain / WALK_MPS) * 1000) : s.expiresAt ? fmtClock(s.expiresAt) : '종료 시까지 공유'}</b>
                 <small>{remain !== null ? '남은 거리 ' + fmtDist(remain) : '그 전에 끝날 수 있음'}</small>
               </div>
             </div>

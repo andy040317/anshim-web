@@ -37,6 +37,7 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
   clickRef.current = onMapClick;   // 항상 최신 함수를 쓰도록
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0); // '다시 시도'를 누를 때마다 +1 → 지도를 다시 불러옴
   const [idle, setIdle] = useState(0); // 지도 이동이 끝날 때마다 +1 → 시설 다시 그림
   const app = useApp();
 
@@ -57,7 +58,7 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
       })
       .catch(e => { if (alive) setError(e.message); });
     return () => { alive = false; };
-  }, []);
+  }, [attempt]);
 
   // 화면 크기가 바뀌면 지도에 알려줌 (안 하면 지도 일부가 회색으로 남음)
   useEffect(() => {
@@ -236,8 +237,9 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
       {!ready && !error && <div className="map-fallback"><span className="spinner" aria-hidden="true" />지도를 불러오는 중…</div>}
       {error && (
         <div className="map-fallback err" role="alert">
-          <b>지도 표시 불가</b>
+          <b>지도를 불러오지 못함</b>
           <span>{error}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setError(''); setAttempt(n => n + 1); }}>다시 시도</button>
         </div>
       )}
     </div>

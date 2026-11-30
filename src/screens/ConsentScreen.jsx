@@ -1,12 +1,12 @@
-// 위치 동의 화면 (FR-02): 목적 안내 → 동의 / 거부(출발지 직접 입력)
+// 위치 동의 화면 (FR-02): 목적 안내 → 동의 / 거부(출발지 직접 입력). 문구는 구현설계서 7.5.4
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import Icon from '../components/Icon';
 
 const PURPOSES = [
-  ['map', '현재 위치 표시와 경로 안내'],
-  ['refresh', '경로 이탈·도착 판단 (30m 기준)'],
-  ['users', '보호자 위치공유와 SOS 신고 문안'],
+  ['map', '경로 안내 중 현재 위치 표시'],
+  ['users', '보호자 위치공유'],
+  ['alert', 'SOS 때 위치 확인'],
 ];
 
 export default function ConsentScreen() {
@@ -27,10 +27,13 @@ export default function ConsentScreen() {
               <li key={t} className="consent-item"><span className="ic"><Icon name={ic} size={18} /></span><span style={{ paddingTop: 7 }}>{t}</span></li>
             ))}
           </ul>
-          <p className="note-box">동의하면 브라우저가 위치 권한을 한 번 더 확인 · 안내·공유 종료 시 위치 정보 삭제 · 동의하지 않아도 지도 터치나 검색으로 출발지 선택 가능</p>
+          <ul className="dot-list small muted">
+            <li>공유가 끝나면 위치 삭제</li>
+            <li>거부해도 출발지를 직접 입력해 경로 조회 가능</li>
+          </ul>
           <div className="stack" style={{ gap: 10 }}>
-            <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}>동의하고 시작하기</button>
-            <button className="btn btn-ghost" disabled={busy} onClick={() => decide(false)}>동의하지 않고 계속하기</button>
+            <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}>동의</button>
+            <button className="btn btn-ghost" disabled={busy} onClick={() => decide(false)}>거부</button>
           </div>
         </div>
       </div>

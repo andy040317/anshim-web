@@ -13,12 +13,14 @@ export default function MyInfoScreen() {
   const [pref, setPref] = useState(notifyPref);   // 이 기기에서 이탈·도착 알림을 받을지
   const [withdraw, setWithdraw] = useState(false); // 회원 탈퇴 확인 창 열림
   const [pwOpen, setPwOpen] = useState(false);     // 비밀번호 변경 창 열림
+  const [confirm, setConfirm] = useState(null);    // 확인 창: 'consent'(동의 끄기) / 'logout'
   const denied = app.consent === false;
   const name = app.me ? app.me.name : '사용자';
 
   // 서버 저장 + 철회 때 안내·공유 중단은 App.jsx 의 changeConsent 가 처리 (FR-07)
   const toggleConsent = () => {
     const next = denied; // 지금 거부 상태면 동의로, 아니면 철회로
+    setConfirm(null);
     app.changeConsent(next)
       .then(() => app.showToast(next ? '위치 사용 동의 완료' : '위치 동의 철회 · 위치 추적과 공유 중단'))
       .catch(e => app.showToast(e.message));
@@ -55,8 +57,16 @@ export default function MyInfoScreen() {
             <h2 className="sec-label">권한과 알림</h2>
             <div className="set-row">
               <div className="grow"><b>위치 정보 사용</b><small>{denied ? '동의 안 함 · 출발지 직접 선택' : '동의함 · 안내·공유 종료 시 삭제'}</small></div>
-              <button className="btn btn-ghost btn-sm" onClick={toggleConsent}>{denied ? '동의하기' : '동의 철회'}</button>
+              <button className="btn btn-ghost btn-sm" onClick={denied ? toggleConsent : () => setConfirm('consent')}>{denied ? '동의하기' : '동의 철회'}</button>
             </div>
+            {/* 동의를 끄기 전 확인 (구현설계서 7.5.14) */}
+            {confirm === 'consent' && (
+              <div className="set-row" role="alertdialog" aria-label="위치 동의 끄기 확인">
+                <div className="grow"><b>동의를 끄면 진행 중인 위치공유가 종료됨</b></div>
+                <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
+                <button className="btn btn-danger btn-sm" onClick={toggleConsent}>끄기</button>
+              </div>
+            )}
             <Switch checked={notifOn} onChange={toggleNotif} label="이탈·도착 알림" hint={notifHint}
               disabled={perm === 'unsupported' || perm === 'denied'} />
           </section>
@@ -74,7 +84,13 @@ export default function MyInfoScreen() {
             {/* 지금 반영된 데이터: public/data/risk/ (구간 위험도) + public/data/*.json (안전시설 위치) 기준 */}
             <div className="set-row"><div className="grow"><b>지금 반영된 데이터</b><small>위험도: 범죄주의구간·시간대별 유동인구·CCTV·안전비상벨·보안등·유흥주점·길 종류 · 안전시설: 지구대·파출소·119안전센터·편의점 (대구 기준)</small></div></div>
           </section>
-          <button className="btn btn-ghost" onClick={app.logout}><Icon name="logout" size={18} />로그아웃</button>
+          {confirm === 'logout' ? (
+            <div className="set-row" role="alertdialog" aria-label="로그아웃 확인">
+              <div className="grow"><b>로그아웃?</b></div>
+              <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
+              <button className="btn btn-primary btn-sm" onClick={app.logout}>로그아웃</button>
+            </div>
+          ) : <button className="btn btn-ghost" onClick={() => setConfirm('logout')}><Icon name="logout" size={18} />로그아웃</button>}
           {/* 회원 탈퇴: 실수로 누르지 않게 작은 글씨로. 누르면 확인 창(WithdrawSheet) */}
           <p className="center">
             <button type="button" className="link-btn danger-link" onClick={() => setWithdraw(true)}>회원 탈퇴</button>

@@ -1,4 +1,4 @@
-// 로그인 화면 (UC-01 / FR-01)
+// 로그인 화면 (UC-01 / FR-01). 문구는 구현설계서 7.5.1
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { Field, PasswordField, SlowHint } from '../components/ui';
@@ -9,11 +9,16 @@ export default function LoginScreen() {
   const [id, setId] = useState(app.prefillId || '');
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
+  const [errs, setErrs] = useState({}); // 칸마다 오류 문구 { id, pw }
   const [busy, setBusy] = useState(false);
 
   const submit = e => {
     e.preventDefault();
-    if (!id.trim() || !pw) { setErr('아이디와 비밀번호 입력 필요'); return; }
+    const er = {};
+    if (!id.trim()) er.id = '아이디 입력 필요';
+    if (!pw) er.pw = '비밀번호 입력 필요';
+    setErrs(er);
+    if (Object.keys(er).length) return;
     setBusy(true);
     setErr('');
     app.login(id.trim(), pw).catch(er => { setErr(er.message); setBusy(false); });
@@ -30,8 +35,10 @@ export default function LoginScreen() {
             <p className="brand-sub">유동인구·범죄안전데이터 기반 도보 안심귀갓길 서비스</p>
           </div>
           <form className="stack" onSubmit={submit} noValidate>
-            <Field id="login-id" label="아이디" value={id} onChange={setId} autoComplete="username" />
-            <PasswordField id="login-pw" label="비밀번호" value={pw} onChange={setPw} autoComplete="current-password" />
+            <Field id="login-id" label="아이디" value={id} onChange={v => { setId(v); setErrs(e => ({ ...e, id: undefined })); }} autoComplete="username"
+              maxLength={50} msg={errs.id} msgKind="err" />
+            <PasswordField id="login-pw" label="비밀번호" value={pw} onChange={v => { setPw(v); setErrs(e => ({ ...e, pw: undefined })); }} autoComplete="current-password"
+              msg={errs.pw} msgKind="err" />
             {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
             <SlowHint active={busy} />
@@ -41,7 +48,7 @@ export default function LoginScreen() {
               <p className="center muted">
                 <button type="button" className="link-btn" onClick={() => app.openFind('id')}>아이디 찾기</button>
                 <span aria-hidden="true"> · </span>
-                <button type="button" className="link-btn" onClick={() => app.openFind('pw')}>비밀번호 찾기</button>
+                <button type="button" className="link-btn" onClick={() => app.openFind('pw')}>비밀번호 재설정</button>
               </p>
               <p className="center muted">처음이라면<button type="button" className="link-btn" onClick={() => app.go('signup')}>회원가입</button></p>
             </div>

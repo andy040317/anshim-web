@@ -43,18 +43,16 @@ export default function PickSheet() {
       <div className="pick-head">
         <span className="big-ic accent"><Icon name="pin" size={24} /></span>
         <div style={{ minWidth: 0 }}>
-          <h2>{addr === null ? '주소를 찾는 중…' : addr || '주소 정보가 없는 위치'}</h2>
-          <p className="small muted mono">{coord}</p>
+          {/* 주소가 없으면 좌표로 표시 (좌표로 선택은 가능, 구현설계서 7.5.6) */}
+          <h2>{addr === null ? '주소를 찾는 중…' : addr || '주소 없음 · 위도 ' + p.lat.toFixed(5) + ', 경도 ' + p.lng.toFixed(5)}</h2>
+          {addr && <p className="small muted mono">{coord}</p>}
         </div>
       </div>
-      {!inside ? (
-        <p className="form-error" role="alert"><Icon name="alert" size={16} />서비스 지역(대구) 밖 · 대구 안에서 선택</p>
-      ) : (
-        <div className="btn-row">
-          <button className="btn btn-secondary" onClick={() => app.choosePlace('start', place)}>출발지로</button>
-          <button className="btn btn-primary" onClick={() => app.choosePlace('dest', place)}>도착지로</button>
-        </div>
-      )}
+      {!inside && <p className="form-error" role="alert"><Icon name="alert" size={16} />서비스 지역(대구) 밖. 대구 안에서 선택 필요</p>}
+      <div className="btn-row">
+        <button className="btn btn-secondary" disabled={!inside} onClick={() => app.choosePlace('start', place)}>출발지로</button>
+        <button className="btn btn-primary" disabled={!inside} onClick={() => app.choosePlace('dest', place)}>도착지로</button>
+      </div>
       <button className="btn btn-ghost" onClick={close}>닫기</button>
     </Sheet>
   );

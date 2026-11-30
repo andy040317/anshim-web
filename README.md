@@ -198,6 +198,7 @@ py scripts/prepare_map_layers.py
    |---|---|
    | `VITE_KAKAO_JS_KEY` | 카카오 **JavaScript 키** |
    | `VITE_API_URL` | Render 서버 주소 (`https://○○.onrender.com`, 끝에 `/` 없이). 값이 있으면 진짜 서버를 씀 |
+   | `VITE_SOS_SMS_TO` | (선택) SOS 112 신고 문안을 문자 앱으로 열 때 채울 받는 번호. 시연 빌드는 112 대신 시험용 번호 (구현설계서 7.5.13). 비우면 번호 없이 열림 |
 3. 카카오 디벨로퍼스의 사이트 도메인에 `https://○○.vercel.app`을 추가한다 (localhost는 그대로 둔다)
 4. 이후에는 `main`에 합쳐질 때마다 Vercel이 자동으로 다시 배포한다
 

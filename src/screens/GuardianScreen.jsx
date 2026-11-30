@@ -1,4 +1,4 @@
-// 보호자 관리 (UC-05 / FR-09): 등록·수정·삭제, 연락처 형식 검사, 이용 목적 동의
+// 보호자 관리 (UC-05 / FR-09): 등록·수정·삭제, 연락처 형식 검사, 이용 목적 동의. 문구는 구현설계서 7.5.10
 import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
 import { formatPhone } from '../lib/phone'; // 숫자만 입력해도 010-1234-5678 모양으로 바꿔줌
@@ -14,34 +14,39 @@ export default function GuardianScreen() {
   const [loadErr, setLoadErr] = useState(false);
 
   // 화면을 열 때 보호자 목록을 새로 받음 (진짜 서버면 서버에서). 실패하면 마지막으로 받은 목록을 보여 줌
-  useEffect(() => { app.loadGuardians().catch(() => setLoadErr(true)); }, []);
+  const reload = () => { setLoadErr(false); app.loadGuardians().catch(() => setLoadErr(true)); };
+  useEffect(reload, []);
 
   const openNew = () => { setForm({ name: '', phone: '', agree: false }); setErrs({}); };
   const openEdit = g => { setForm({ ...g, phone: formatPhone(g.phone), agree: true }); setErrs({}); };
   const save = e => {
     e.preventDefault();
     const er = {};
-    if (!form.name.trim()) er.name = '이름 입력 필요';
+    if (!form.name.trim() || form.name.trim().length > 20) er.name = '보호자 이름 입력 필요 (20자 이내)';
     if (!/^01[016789]\d{7,8}$/.test(form.phone.replace(/\D/g, ''))) er.phone = '휴대전화 번호 형식이 아님 (예: 010-1234-5678)';
-    if (!form.agree) er.agree = '이용 목적 확인 후 동의 필요';
+    if (!form.agree) er.agree = '보호자 동의 확인 필요';
     setErrs(er);
     if (Object.keys(er).length) return;
     setBusy(true);
     const data = { id: form.id, name: form.name.trim(), phone: form.phone };
     (form.id ? app.updateGuardian(data) : app.addGuardian(data))
       .then(() => { app.showToast(form.id ? '보호자 정보 수정 완료' : '보호자 등록 완료'); setForm(null); })
-      .catch(x => setErrs(x.code === 'GUARDIAN_DUPLICATED' ? { phone: x.message } : { form: x.message }))
+      .catch(x => {
+        // 수정하려던 보호자가 이미 없음(404) → 목록으로 돌아가 새로 고침
+        if (x.status === 404) { app.showToast(x.message); setForm(null); reload(); return; }
+        setErrs(x.code === 'GUARDIAN_DUPLICATED' ? { phone: x.message } : { form: x.message });
+      })
       .finally(() => setBusy(false));
   };
   const del = g => app.removeGuardian(g.id)
     .then(() => { app.showToast(g.name + '님 보호자 삭제 완료'); setConfirmDel(null); })
-    .catch(x => app.showToast(x.message));
+    .catch(x => { app.showToast(x.message); setConfirmDel(null); if (x.status === 404) reload(); });
 
   return (
     <div className="screen">
       <TopBar
         title={form ? (form.id ? '보호자 정보 수정' : '보호자 등록') : '보호자 관리'}
-        sub={form ? null : '위치공유와 SOS 때 연락할 사람'}
+        sub="보호자 연락처는 위치공유와 SOS 알림에만 사용"
         onBack={form ? () => setForm(null) : null}
         right={!form && app.guardians.length > 0 && <button className="btn btn-primary btn-sm" onClick={openNew}><Icon name="plus" size={16} />등록</button>}
       />
@@ -53,7 +58,7 @@ export default function GuardianScreen() {
               onChange={v => setForm(f => ({ ...f, phone: formatPhone(v) }))} placeholder="010-0000-0000" msg={errs.phone} msgKind="err" />
             <label className="check" htmlFor="g-agree">
               <input id="g-agree" type="checkbox" checked={form.agree} onChange={e => setForm(f => ({ ...f, agree: e.target.checked }))} />
-              <span>이 번호로 위치공유 링크와 긴급 상황 정보 발송에 동의 · 보호자에게도 미리 알리기
+              <span>보호자에게 위치공유·SOS 연락 목적을 알리고 동의를 받음
                 {errs.agree && <span className="field-msg err" style={{ display: 'block' }}>{errs.agree}</span>}</span>
             </label>
             {errs.form && <p className="form-error" role="alert"><Icon name="alert" size={16} />{errs.form}</p>}
@@ -64,18 +69,24 @@ export default function GuardianScreen() {
           </form>
         ) : (
           <div className="stack">
-            {loadErr && <p className="form-error" role="alert"><Icon name="alert" size={16} />목록 새로 불러오기 실패 · 마지막으로 받은 목록 표시</p>}
+            {loadErr && (
+              <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
+                <p className="form-error" role="alert"><Icon name="alert" size={16} />보호자 목록을 불러오지 못함</p>
+                <button className="btn btn-secondary btn-sm" onClick={reload}>다시 시도</button>
+              </div>
+            )}
             {app.guardians.length === 0 ? (
               <div className="empty stack" style={{ alignItems: 'center' }}>
-                <span>등록된 보호자 없음. 보호자를 등록하면 안내 중 위치 공유, SOS 때 긴급 공유 가능</span>
-                <button className="btn btn-primary btn-sm" onClick={openNew}><Icon name="plus" size={16} />보호자 등록하기</button>
+                <span>등록된 보호자 없음. 보호자를 등록하면 위치공유와 SOS 알림 가능</span>
+                <button className="btn btn-primary btn-sm" onClick={openNew}><Icon name="plus" size={16} />보호자 등록</button>
               </div>
             ) : (
               <ul className="g-list">
                 {app.guardians.map(g => (
                   <li key={g.id} className="g-item">
                     <span className="g-avatar" aria-hidden="true">{g.name.slice(0, 1)}</span>
-                    <div className="grow"><b>{g.name}</b><small className="mono">{formatPhone(g.phone)}</small></div>
+                    <div className="grow"><b>{g.name}</b>
+                      {confirmDel === g.id ? <small>{g.name} 보호자 삭제? 이후 위치공유·SOS 대상에서 빠짐</small> : <small className="mono">{formatPhone(g.phone)}</small>}</div>
                     {confirmDel === g.id ? (
                       <>
                         <button className="btn btn-danger btn-sm" onClick={() => del(g)}>삭제</button>

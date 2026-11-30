@@ -1,4 +1,4 @@
-// 안내 중 (FR-07·08): 회전 안내, 남은 거리, 이탈 알림·재탐색, 위치공유 상태, SOS
+// 안내 중 (FR-07·08): 회전 안내, 남은 거리, 이탈 알림·재탐색, 위치공유 상태, SOS. 화면 문구는 구현설계서 7.5.9·7.5.11
 // 위치는 두 가지 방식 (App.jsx)
 //   실제 위치(gps): 폰의 실시간 위치(watchPosition)를 경로 위에 맞춰서 진행
 //   시연 자동 이동(sim): 위치가 경로를 따라 자동으로 움직임 (PC 발표용)
@@ -13,13 +13,14 @@ import { TopBar } from '../components/ui';
 import { pointAlong, fmtDist, fmtMin, fmtClock } from '../lib/geo';
 import { nextManeuver } from '../lib/router';
 import { placesAlong, aheadList, darkRunsAlong } from '../lib/guideInfo';
-import { COLORS, SOS_CANCEL_SEC, WALK_MPS, DARK_ALERT_AHEAD_M, DARK_ALERT_MIN_M, GPS_STALE_MS } from '../config';
+import { COLORS, SOS_CANCEL_SEC, WALK_MPS, DARK_ALERT_AHEAD_M, DARK_ALERT_MIN_M, GPS_STALE_MS, SHARE_EXPIRE_MIN } from '../config';
 
 export default function GuideScreen() {
   const app = useApp();
   const g = app.guide;
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false); // 앞쪽 시설 목록 펼침
+  const [confirm, setConfirm] = useState(null); // 확인 창: 'end'(안내 종료) / 'stop'(공유 중지)
   const view = useMemo(() => (g ? { type: 'fit', pts: g.route.pts.filter((_, i) => i % 3 === 0).concat([g.route.pts[g.route.pts.length - 1]]), pad: { top: 240, bottom: 250, left: 40, right: 40 }, key: 'guide-' + g.key } : null), [g && g.key]);
   // 경로를 따라 지나는 시설: 경로가 바뀔 때(재탐색 포함)와 시설 데이터가 늘었을 때만 다시 계산
   const places = useMemo(() => (g ? placesAlong(g.route.pts) : []), [g && g.key, app.facVersion]);
@@ -108,7 +109,7 @@ export default function GuideScreen() {
           {gps && gi.error && (
             <div className="banner banner-amber" role="alert">
               <Icon name="signal" size={22} />
-              <div className="grow"><b>실제 위치 수신 안 됨</b><small>{gi.error}</small></div>
+              <div className="grow"><b>{gi.error}</b></div>
               <button className="btn btn-amber btn-sm" onClick={() => app.setGuideMode('sim')}>시연 이동</button>
             </div>
           )}
@@ -121,13 +122,13 @@ export default function GuideScreen() {
           {weak && !gi.error && (
             <div className="banner banner-amber" role="status">
               <Icon name="signal" size={22} />
-              <div className="grow"><b>위치 신호 약함</b><small>마지막 위치({fmtClock(gi.lastFixAt, true)} 확인) 표시 중</small></div>
+              <div className="grow"><b>GPS 신호 없음 · 마지막 위치 {fmtClock(gi.lastFixAt, true)}</b></div>
             </div>
           )}
           {!gps && app.demo.gpsLost && (
             <div className="banner banner-amber" role="status">
               <Icon name="signal" size={22} />
-              <div className="grow"><b>GPS 신호 수신 안 됨</b><small>마지막 위치({fmtClock(app.demo.gpsLostAt || app.clock(), true)} 확인) 표시 중</small></div>
+              <div className="grow"><b>GPS 신호 없음 · 마지막 위치 {fmtClock(app.demo.gpsLostAt || app.clock(), true)}</b></div>
             </div>
           )}
           {g.deviated && (
@@ -148,8 +149,8 @@ export default function GuideScreen() {
               {(darkNow || darkNext) && (
                 <span className="next-fac dark-alert">
                   <Icon name="moon" size={13} />
-                  {darkNow ? '어두운 길 지나는 중 · ' + fmtDist(darkNow.to - g.d) + ' 남음'
-                    : fmtDist(darkNext.from - g.d) + ' 앞 어두운 길 (약 ' + fmtDist(darkNext.to - darkNext.from) + ')'}
+                  {darkNow ? '어두운 길 구간 · 주변 주의'
+                    : fmtDist(darkNext.from - g.d) + ' 앞 어두운 길 ' + fmtDist(darkNext.to - darkNext.from) + ' · 보안등·CCTV 없음'}
                 </span>
               )}
               {open && top && (
@@ -173,23 +174,40 @@ export default function GuideScreen() {
             </div>
           )}
           <section className="guide-bottom" aria-label="위치공유와 긴급 버튼">
-            {s ? (
+            {s && confirm === 'stop' ? (
+              <div className="share-row">
+                <div className="grow"><b>위치공유 중지? 보호자 링크도 바로 끊김</b></div>
+                <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
+                <button className="btn btn-danger btn-sm" onClick={() => { app.endShare('user'); setConfirm(null); app.showToast('위치공유 종료됨'); }}>중지</button>
+              </div>
+            ) : s ? (
               <div className="share-row">
                 <span className={'share-ic' + (s.type === 'sos' ? ' sos' : '')}><Icon name="users" size={18} /></span>
-                <div className="grow"><b>{names || '보호자'}에게 {s.type === 'sos' ? '긴급 ' : ''}위치 공유 중</b><small>{s.expiresAt ? '도착하면 자동 종료 · 링크 만료 ' + fmtClock(s.expiresAt) : '상황을 종료할 때까지 공유'}</small></div>
+                {/* 위치 전송이 실패하는 동안은 '공유 중'으로 표시하지 않음 */}
+                <div className="grow"><b>{s.sendFailed ? '위치 전송 실패 · 다시 시도 중'
+                  : s.type === 'sos' ? '보호자 ' + s.guardianIds.length + '명에게 긴급 공유 중'
+                  : '보호자 ' + s.guardianIds.length + '명에게 공유 중 · ' + Math.max(0, Math.ceil((s.expiresAt - app.clock()) / 60000)) + '분 남음'}</b>
+                  <small>{names}{names ? ' · ' : ''}{s.expiresAt ? '도착하면 자동 종료' : '상황을 종료할 때까지 공유'}</small></div>
                 {/* 링크: 보내기 전에 시트를 닫았어도 같은 링크를 다시 보고 보낼 수 있게 */}
                 {s.token && <button className="btn btn-ghost btn-sm" onClick={() => app.setSheet('share')}>링크</button>}
-                <button className="btn btn-ghost btn-sm" onClick={() => app.endShare('user')}>공유 종료</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setConfirm('stop')}>공유 중지</button>
               </div>
             ) : (
               <button className="share-row" onClick={() => app.setSheet('share')}>
                 <span className="share-ic"><Icon name="link" size={18} /></span>
-                <div className="grow"><b>보호자에게 위치 공유하기</b><small>{app.share ? (app.share.status === 'expired' ? '이전 링크 만료' : '이전 공유 종료') : '링크를 만들어 문자로 보내기'}</small></div>
+                <div className="grow"><b>보호자에게 위치 공유하기</b><small>{app.share ? (app.share.status === 'expired' ? '공유 시간(' + SHARE_EXPIRE_MIN + '분)이 지나 위치공유 종료' : '이전 공유 종료') : '링크를 만들어 문자로 보내기'}</small></div>
                 <Icon name="plus" size={18} />
               </button>
             )}
+            {confirm === 'end' && (
+              <div className="share-row" role="alertdialog" aria-label="안내 종료 확인">
+                <div className="grow"><b>안내 종료? 위치공유 중이면 함께 종료됨</b></div>
+                <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
+                <button className="btn btn-primary btn-sm" onClick={() => { setConfirm(null); app.endGuide(); }}>종료</button>
+              </div>
+            )}
             <div className="guide-actions">
-              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={app.endGuide}>안내 종료</button>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setConfirm('end')}>안내 종료</button>
               <button className="btn btn-sos" aria-label="SOS 긴급 도움 요청" onClick={app.startSos}><b>SOS</b><small>{SOS_CANCEL_SEC}초 안에 취소 가능</small></button>
             </div>
           </section>
