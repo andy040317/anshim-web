@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { request } from '../lib/api';
+import { loadKakaoMap } from '../lib/loadKakaoMap';
 import { fmtClock } from '../lib/geo';
 import { COLORS, USE_SERVER, SHARE_DELAY_SEC } from '../config';
 
@@ -37,9 +38,11 @@ export default function GuardianLinkPage({ token }) {
   const [netErr, setNetErr] = useState(false);  // 통신 오류 (마지막 표시 유지, 다음 주기에 다시 시도)
   const [slow, setSlow] = useState(false);      // 첫 응답이 늦음 (무료 서버가 잠에서 깨는 중)
   const [now, setNow] = useState(Date.now());   // 1초마다 갱신 → '몇 초 전'·남은 분 표시
+  const [mapFail, setMapFail] = useState(false); // 지도(카카오맵)를 못 불러오면 좌표를 글자로 보여줌 (7.5.12)
   const wasSosRef = useRef(false);
 
   useEffect(() => { document.title = '안심귀갓길 · 보호자 위치 조회'; }, []);
+  useEffect(() => { loadKakaoMap().catch(() => setMapFail(true)); }, []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   // 5초마다 조회. 앞 요청이 끝나기 전에는 새 요청을 보내지 않음 (서버가 느릴 때 요청이 쌓이지 않게)
@@ -141,8 +144,15 @@ export default function GuardianLinkPage({ token }) {
       </div>
       <div className="map-area">
         {/* 안전시설은 로그인한 사용자만 받을 수 있어서 보호자 화면에는 표시하지 않음 (위치·목적지·경로만, 7.5.12) */}
-        <KakaoMap view={mapView} routes={routePts ? [{ pts: routePts, color: COLORS.safe, width: 6, opacity: 0.85 }] : []}
-          user={pos} userStale={delayed} dest={dest} follow label={data.name + '님의 마지막 위치 지도'} />
+        {mapFail ? (
+          <div className="state-msg">
+            <b>지도를 불러오지 못함</b>
+            <span>{last ? '위도 ' + last.lat.toFixed(5) + ', 경도 ' + last.lng.toFixed(5) + ' · ' + fmtClock(last.at, true) : '아직 위치를 받지 못함'}</span>
+          </div>
+        ) : (
+          <KakaoMap view={mapView} routes={routePts ? [{ pts: routePts, color: COLORS.safe, width: 6, opacity: 0.85 }] : []}
+            user={pos} userStale={delayed} dest={dest} follow label={data.name + '님의 마지막 위치 지도'} />
+        )}
         <div className="map-bottom">
           <section className="gv-card" aria-label="위치 수신 정보">
             {netErr && (
