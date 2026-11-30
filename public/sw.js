@@ -63,3 +63,14 @@ self.addEventListener('fetch', e => {
     })());
   }
 });
+
+// 알림(이탈·도착)을 누르면 열려 있는 앱 화면으로 돌아감. 없으면 새로 엶
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = list.find(c => new URL(c.url).origin === self.location.origin && !new URL(c.url).pathname.startsWith('/s/'));
+    if (app) return app.focus();
+    return self.clients.openWindow('/');
+  })());
+});
