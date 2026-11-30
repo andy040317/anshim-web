@@ -169,7 +169,7 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 | `sos` | SOS 시각, 사용한 위치와 확인 시각, GPS 끊김 여부, 공유 처리 상태. 종료 30일 뒤 삭제 | IDR-06 |
 | `routes` | 경로 추천 요청(출발·도착·시간대)과 결과(최단·안전 경로 좌표·길이·위험도, 사유). 요청 30일 뒤 삭제 | IDR-02 |
 | `facilities` | 안전시설 6종 위치·이름·대수·브랜드 (약 8만 곳) | FR-13 |
-| `batch_runs` | 데이터 적재 기록 (작업 종류, 시각, 상태, 데이터 버전) | FR-13 |
+| `batch_runs` | 데이터 적재 기록 (작업 종류 facility·risk·graph, 시각, 상태, 데이터 버전) | FR-13 |
 
 ## 6. 설계 메모 (구조설계서에 옮겨 쓸 수 있음)
 
@@ -185,6 +185,7 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 - **이메일 인증번호**: 6자리 난수를 메일로 보내고 DB `email_codes` 에는 `SHA-256(이메일 + 번호)` 만 저장해요. 10분 유효, 5번 틀리면 취소, 60초 뒤 다시 받기. 인증한 뒤 30분 안에 가입해야 하고, 가입하면 기록을 지워요 (설계 결정).
 - **비밀번호 해시**: bcrypt 는 72바이트가 넘는 입력에서 오류가 나서, SHA-256 으로 줄인 뒤 bcrypt 로 해시해요.
 - **DB 구조 버전**: 3단계에서 테이블 구조를 구현설계서 5.2 대로 바꿨어요. 서버가 켜질 때 예전 구조(users 에 `password_hash` 칸)가 남아 있으면 계정·보호자·공유·SOS·경로 테이블을 지우고 새로 만들어요 (`app/core/db_schema.py`). 안전시설 테이블은 그대로예요.
+- **위험도·도로망 월 1회 갱신**: GitHub Actions(`.github/workflows/data-update.yml`)가 매월 2일 03:00 에 `scripts/batch_update.py` 를 실행해 `public/data` 를 다시 만들고 Pull Request 를 올려요. 이때 `backend/data_version.json`(데이터 버전)도 바뀌어서, 합치면 Render 가 서버를 다시 배포해 새 데이터를 읽어요. `DATABASE_URL` 비밀값이 있으면 `batch_runs` 에 job `risk`·`graph` 로 기록해요.
 - **오래된 기록 정리**: `jobs/purge_old.py` 를 GitHub Actions 가 하루 1번(한국 시간 03:00) 실행해요 (`.github/workflows/purge-old.yml`). 종료 공유 7일 · 종료 SOS 30일 · 경로 기록 30일 · 만료 세션 · 못 쓰게 된 이메일 인증번호를 지우고, 만료 시각이 지났는데 남아 있는 공유는 만료 처리해요. 저장소 Settings → Secrets and variables → Actions 에 `DATABASE_URL` 을 넣어야 실행돼요. 직접 실행: `python -m jobs.purge_old`
 - **경로 기록 삭제**: 새 기록을 저장할 때도 30일 지난 기록을 함께 지워요.
 - **탈퇴**: `users` 행 하나만 지우면 DB 의 `ON DELETE CASCADE` 로 세션·보호자·공유·SOS·경로가 함께 지워져요 (구현설계서 5.2). 테스트용 SQLite 도 외래키 규칙을 켜서 같은 동작을 해요 (`core/db.py`).
