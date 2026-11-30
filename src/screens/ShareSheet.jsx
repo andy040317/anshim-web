@@ -5,7 +5,7 @@ import { formatPhone } from '../lib/phone';
 import { Sheet, CopyButton } from '../components/ui';
 import Icon from '../components/Icon';
 import { fmtClock } from '../lib/geo';
-import { SHARE_EXPIRE_MIN } from '../config';
+import { SHARE_EXPIRE_MIN, USE_SERVER } from '../config';
 
 export default function ShareSheet() {
   const app = useApp();
@@ -33,7 +33,8 @@ export default function ShareSheet() {
   };
 
   if (made) {
-    const link = 'https://anshim.example/s/' + made.token; // 실제 서비스 도메인이 정해지면 바뀜
+    // 보호자 링크: 지금 사이트 주소 + /s/{토큰} → 보호자가 열면 로그인 없이 보호자 조회 화면 (main.jsx, GuardianLinkPage)
+    const link = window.location.origin + '/s/' + made.token;
     const names = app.guardians.filter(g => made.guardianIds.includes(g.id)).map(g => g.name).join(', ');
     const msg = '[안심귀갓길] ' + (app.me ? app.me.name : '사용자') + '님이 귀갓길 위치를 공유했어요. 도착하거나 ' + fmtClock(made.expiresAt) + '이 지나면 링크가 닫혀요.\n' + link;
     return (
@@ -46,7 +47,11 @@ export default function ShareSheet() {
         </div>
         <p className="small muted">문자 실제 발송 여부는 앱이 알 수 없어 ‘보냄’으로 표시하지 않음</p>
         <div className="btn-row">
-          <button className="btn btn-ghost" onClick={() => { close(); app.setViewAs('guardian'); }}><Icon name="eye" size={16} />보호자 화면 보기</button>
+          {/* 서버 모드: 진짜 보호자 링크를 새 탭으로 엶. 서버 없는 시연: 앱 안의 보호자 시점 화면 */}
+          <button className="btn btn-ghost" onClick={() => {
+            if (USE_SERVER) { window.open(link, '_blank', 'noopener'); return; }
+            close(); app.setViewAs('guardian');
+          }}><Icon name="eye" size={16} />보호자 화면 보기</button>
           <button className="btn btn-primary" onClick={close}>확인</button>
         </div>
       </Sheet>
@@ -71,6 +76,7 @@ export default function ShareSheet() {
         <li>도착하거나 직접 종료하면 링크 바로 닫힘</li>
         <li>{SHARE_EXPIRE_MIN}분이 지나면 자동 만료</li>
         <li>공유가 끝난 위치 정보는 삭제</li>
+        <li>링크를 받은 사람은 누구나 위치를 볼 수 있으니 보호자에게만 전달</li>
       </ul>
       <label className="check" htmlFor="share-agree">
         <input id="share-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />
