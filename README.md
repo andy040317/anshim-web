@@ -38,6 +38,7 @@
 | `src/components/KakaoMap.jsx` | 카카오맵 부품 (경로 선, 표시, 안전시설, 지도 클릭) |
 | `src/components/Panel.jsx` | 오른쪽 구조·시연 도구·API 기록 패널 |
 | `src/lib/api.js` | 서버(FastAPI) 호출 도우미 |
+| `src/lib/pwa.js` · `public/sw.js` · `public/manifest.webmanifest` · `public/icons/` | 홈 화면 설치(PWA): 서비스 워커 등록, 앱 이름·아이콘 (아이콘은 `scripts/make_icons.py`로 만듦) |
 | `src/lib/router.js` | OSRM 경로 받기 + 후보 평가 + 안전 경로 고르기 |
 | `src/lib/risk.js` | 경로 위 도로 구간의 시간대별 위험도 읽기 (`public/data/risk/`) |
 | `src/lib/safepath.js` | 위험도 반영 길 찾기 (`public/data/graph/` 도로망으로 직접 계산) |
@@ -56,15 +57,16 @@
 | 파일 | 화면 |
 |---|---|
 | `LoginScreen` · `SignupScreen` · `ConsentScreen` | 로그인 · 회원가입(비밀번호 보기 버튼, 약관 보기) · 위치 동의 |
-| `FindAccountScreen` · `TermsSheet` | 아이디·비밀번호 찾기 · 약관 보기 (**둘 다 아직 뼈대**, 아래 참고) |
+| `FindAccountScreen` · `TermsSheet` | 아이디·비밀번호 찾기 (가입 이메일로 안내 메일) · 약관 보기 (**아직 뼈대**, 아래 참고) |
 | `MainScreen` · `SearchScreen` · `PickSheet` | 메인 지도(끌어 올리는 아래 시트) · 장소 검색 · 지도에서 누른 곳을 출발지/도착지로 고르기 |
 | `RouteCompareScreen` | 경로 비교 (최단 경로 / 안전 경로) |
 | `GuideScreen` · `ArrivedSheet` | 안내 중 · 도착 |
-| `GuardianScreen` · `ShareSheet` · `GuardianViewScreen` | 보호자 관리 · 공유 시작 · 보호자가 링크로 보는 화면 |
+| `GuardianScreen` · `ShareSheet` | 보호자 관리 · 공유 시작 |
+| `GuardianLinkPage` · `GuardianViewScreen` | 보호자가 링크(`/s/{token}`)로 여는 화면 (서버에서 받아 표시) · 앱 안에서 보호자 시점을 미리 보는 시연 화면 |
 | `SosFlow` | SOS (취소 대기 → 실행 화면, 대피 후보 지도) |
 | `MyInfoScreen` · `WithdrawSheet` | 내 정보 (위치 동의 변경, 알림, 로그아웃) · 회원 탈퇴 확인 창 (비밀번호 다시 입력) |
 
-> **아직 뼈대인 것**: 아이디·비밀번호 찾기는 화면만 있고 실제로 찾지는 않는다(가입 때 이메일을 받지 않아 본인 확인을 못 한다). 약관 글도 틀만 있어서 `src/lib/terms.js`에 내용을 채워야 한다.
+> **아직 뼈대인 것**: 약관 글은 틀만 있어서 `src/lib/terms.js`에 내용을 채워야 한다.
 
 ## 3. 위험도 계산 (데이터 파이프라인 연결 버전)
 
@@ -195,6 +197,10 @@ py scripts/prepare_map_layers.py
 - 내 PC에서는 `vite.config.js` 의 proxy 가 같은 일을 한다 (`/api/*` → `.env` 의 `VITE_API_URL`)
 - `.env`·`data/`·`node_modules`는 `.gitignore` 때문에 GitHub에 안 올라간다
 - Vercel 무료(Hobby) 요금제는 **비공개 저장소**에서 계정 주인이 아닌 사람의 커밋 배포를 막는다 → 그래서 공개 저장소로 둔다
+
+**홈 화면 설치 (PWA)**: 배포 사이트를 휴대폰으로 열고 설치한다. 서비스 워커는 배포 빌드에서만 등록되고, 서버 API(`/api`) 응답은 저장하지 않는다
+- 안드로이드 Chrome: 메뉴(⋮) → '홈 화면에 추가' 또는 '앱 설치'
+- 아이폰 Safari: 공유 버튼 → '홈 화면에 추가'
 
 **내 PC에서 화면 실행**: `.env`에 `VITE_KAKAO_JS_KEY`(서버를 쓰면 `VITE_API_URL`도)를 넣고 `npm install` → `npm run dev` → `http://localhost:5173`
 
