@@ -1,0 +1,70 @@
+{
+  "version": "1981590121482d48",
+  "builtAt": "2026-11-30T09:46:46Z",
+  "refreshed": {
+    "crime": false,
+    "geocode": false
+  },
+  "sources": [
+    {
+      "file": "CCTV정보_대구광역시.csv",
+      "sha256": "9697599ac00b",
+      "bytes": 4245345
+    },
+    {
+      "file": "안전비상벨위치정보_대구광역시.csv",
+      "sha256": "c95cd1d95a9a",
+      "bytes": 163689
+    },
+    {
+      "file": "소방청 119안전센터 주소 및 전화번호20260701.csv",
+      "sha256": "f1a4f604ddff",
+      "bytes": 119087
+    },
+    {
+      "file": "대구_편의점_정리.csv",
+      "sha256": "11ad41c97ebe",
+      "bytes": 479891
+    },
+    {
+      "file": "서비스인구 통계_202512.xlsx",
+      "sha256": "52932a36b804",
+      "bytes": 46394
+    },
+    {
+      "file": "대구_행정동_경계_ver20251231.geojson",
+      "sha256": "c9ca837c27b6",
+      "bytes": 653688
+    },
+    {
+      "file": "대구_지구대파출소_좌표.csv",
+      "sha256": "941b615db737",
+      "bytes": 6017
+    },
+    {
+      "file": "대구_119안전센터_좌표.csv",
+      "sha256": "a9de8665d2c1",
+      "bytes": 5929
+    },
+    {
+      "file": "대구광역시_보안등_최종.csv",
+      "sha256": "d3e79eb0bfe2",
+      "bytes": 1872060
+    },
+    {
+      "file": "대구_유흥주점.csv",
+      "sha256": "fc6b5db35b7b",
+      "bytes": 186607
+    },
+    {
+      "file": "대구_범죄주의등급_격자.csv",
+      "sha256": "12a70facb554",
+      "bytes": 2953969
+    },
+    {
+      "file": "OpenStreetMap 도보 도로망",
+      "sha256": "1808be4c6e01",
+      "bytes": 71914556
+    }
+  ]
+}
