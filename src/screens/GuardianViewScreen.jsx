@@ -35,12 +35,12 @@ export default function GuardianViewScreen() {
   );
 
   if (!active) {
-    const why = !s ? '유효하지 않은 링크. 주소 다시 확인 필요'
-      : s.status === 'expired' ? '공유 시간 만료 · 위치 조회 불가'
-      : s.reason === 'arrived' ? name + '님 목적지 도착 · 공유 종료'
-      : s.reason === 'sos' ? '긴급 상황 종료 · 공유 종료'
-      : s.reason === 'consent' ? name + '님 위치 동의 철회 · 공유 종료'
-      : name + '님 위치공유 종료';
+    // 서버 410 응답의 상태·종료 사유와 같은 문구 (구현설계서 7.5.12)
+    const why = !s ? '잘못된 링크. 링크 주소 확인 필요'
+      : s.status === 'expired' ? '공유 시간(60분)이 지나 링크 만료'
+      : s.reason === 'arrived' ? '사용자가 목적지에 도착해 공유 종료'
+      : s.reason === 'sos' ? (s.type === 'sos' ? '긴급 상황 종료 · 공유 종료' : '긴급(SOS) 공유로 바뀌어 이 링크는 종료됨')
+      : '사용자가 공유를 종료함';
     return (
       <div className="screen">
         {banner}

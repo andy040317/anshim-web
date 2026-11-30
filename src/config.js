@@ -6,8 +6,12 @@ export const KAKAO_KEY = import.meta.env.VITE_KAKAO_JS_KEY;
 
 // 백엔드(FastAPI) 서버 주소 (.env 파일의 VITE_API_URL, 예: http://localhost:8000)
 // 비워 두면 지금처럼 브라우저 안의 가짜 API로 동작 → 서버 없이도 시연 가능
-export const API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
-export const USE_SERVER = API_URL !== '';
+export const USE_SERVER = (import.meta.env.VITE_API_URL || '').trim() !== '';
+// 앱은 서버를 화면과 같은 주소의 /api 로 부름 → 로그인 쿠키가 '같은 사이트 쿠키'가 되어 브라우저가 막지 않음 (구현설계서 2.5.3)
+//   배포(Vercel): vercel.json 의 rewrites 가 /api/* 를 Render 서버로 넘김
+//   개발 PC: vite.config.js 의 proxy 가 /api/* 를 VITE_API_URL 로 넘김
+//   안드로이드 앱처럼 서버를 직접 불러야 하면 VITE_API_BASE 에 서버 주소를 넣음
+export const API_URL = USE_SERVER ? (import.meta.env.VITE_API_BASE || '/api').trim().replace(/\/+$/, '') : '';
 export const API_TIMEOUT_MS = 90000; // 서버 응답 최대 대기 90초 (무료 서버가 잠들었다 깨는 시간 포함, 구현설계서 2.5.3)
 // 진짜 서버 모드에서 안전시설을 지도 범위만큼 서버(GET /facilities)에서 받을 때 쓰는 칸 크기(도). 받은 칸은 다시 받지 않음
 export const FAC_CHUNK = 0.05;

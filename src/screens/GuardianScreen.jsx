@@ -1,16 +1,9 @@
 // 보호자 관리 (UC-05 / FR-09): 등록·수정·삭제, 연락처 형식 검사, 이용 목적 동의
 import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
+import { formatPhone } from '../lib/phone'; // 숫자만 입력해도 010-1234-5678 모양으로 바꿔줌
 import { Field, TopBar, TabBar } from '../components/ui';
 import Icon from '../components/Icon';
-
-// 숫자만 입력해도 010-1234-5678 모양으로 바꿔줌
-const formatPhone = v => {
-  const d = v.replace(/\D/g, '').slice(0, 11);
-  if (d.length < 4) return d;
-  if (d.length < 8) return d.slice(0, 3) + '-' + d.slice(3);
-  return d.slice(0, 3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4);
-};
 
 export default function GuardianScreen() {
   const app = useApp();
@@ -24,12 +17,12 @@ export default function GuardianScreen() {
   useEffect(() => { app.loadGuardians().catch(() => setLoadErr(true)); }, []);
 
   const openNew = () => { setForm({ name: '', phone: '', agree: false }); setErrs({}); };
-  const openEdit = g => { setForm({ ...g, agree: true }); setErrs({}); };
+  const openEdit = g => { setForm({ ...g, phone: formatPhone(g.phone), agree: true }); setErrs({}); };
   const save = e => {
     e.preventDefault();
     const er = {};
     if (!form.name.trim()) er.name = '이름 입력 필요';
-    if (!/^01[016789]-\d{3,4}-\d{4}$/.test(form.phone)) er.phone = '휴대폰 번호 형식 오류 (예: 010-1234-5678)';
+    if (!/^01[016789]\d{7,8}$/.test(form.phone.replace(/\D/g, ''))) er.phone = '휴대전화 번호 형식이 아님 (예: 010-1234-5678)';
     if (!form.agree) er.agree = '이용 목적 확인 후 동의 필요';
     setErrs(er);
     if (Object.keys(er).length) return;
@@ -37,7 +30,7 @@ export default function GuardianScreen() {
     const data = { id: form.id, name: form.name.trim(), phone: form.phone };
     (form.id ? app.updateGuardian(data) : app.addGuardian(data))
       .then(() => { app.showToast(form.id ? '보호자 정보 수정 완료' : '보호자 등록 완료'); setForm(null); })
-      .catch(x => setErrs({ form: x.message }))
+      .catch(x => setErrs(x.code === 'GUARDIAN_DUPLICATED' ? { phone: x.message } : { form: x.message }))
       .finally(() => setBusy(false));
   };
   const del = g => app.removeGuardian(g.id)
@@ -82,7 +75,7 @@ export default function GuardianScreen() {
                 {app.guardians.map(g => (
                   <li key={g.id} className="g-item">
                     <span className="g-avatar" aria-hidden="true">{g.name.slice(0, 1)}</span>
-                    <div className="grow"><b>{g.name}</b><small className="mono">{g.phone}</small></div>
+                    <div className="grow"><b>{g.name}</b><small className="mono">{formatPhone(g.phone)}</small></div>
                     {confirmDel === g.id ? (
                       <>
                         <button className="btn btn-danger btn-sm" onClick={() => del(g)}>삭제</button>

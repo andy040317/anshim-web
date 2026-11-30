@@ -8,7 +8,6 @@ import tempfile
 os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or "sqlite:///" + os.path.join(tempfile.gettempdir(), "anshim-test.db")
 # backend/.env 에 실제 Neon 주소가 있어도 테스트가 절대 건드리지 않게, 직접 연결 주소도 테스트 DB로 고정
 os.environ["DATABASE_URL_UNPOOLED"] = os.environ["DATABASE_URL"]
-os.environ["JWT_SECRET"] = "test-secret-for-pytest-only-0123456789abcdef"
 os.environ["FACILITY_SEED"] = "0"  # 테스트마다 시설 8만 곳을 넣지 않게 (시설 테스트가 필요한 만큼 직접 넣음)
 
 import pytest  # noqa: E402
@@ -23,15 +22,25 @@ def client():
     # 테스트마다 빈 테이블로 시작
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
-    with TestClient(app) as c:
+    # 세션 쿠키는 Secure 라서 https 주소일 때만 오감 → 테스트도 https 로
+    with TestClient(app, base_url="https://testserver") as c:
         yield c
 
 
-def join(client, login_id="demo", pw="safe1234", name="김안심", consent=True):
-    """가입 → 로그인 → (위치 동의) 후, 로그인 토큰이 든 요청 머리말을 돌려줌"""
-    assert client.post("/auth/signup", json={"id": login_id, "pw": pw, "name": name}).status_code == 201
-    token = client.post("/auth/login", json={"id": login_id, "pw": pw}).json()["token"]
-    headers = {"Authorization": "Bearer " + token}
+def login_cookie(client, login_id="demo", pw="safe1234"):
+    """로그인 → 세션 쿠키 값. 테스트에서 여러 사용자를 오가려고 클라이언트 쿠키 보관함은 비우고 값만 돌려줌"""
+    r = client.post("/auth/login", json={"id": login_id, "pw": pw})
+    assert r.status_code == 200, r.text
+    token = r.cookies.get("session")
+    client.cookies.clear()
+    return token
+
+
+def join(client, login_id="demo", pw="safe1234", name="김안심", consent=True, email=None):
+    """가입 → 로그인 → (위치 동의) 후, 세션 쿠키가 든 요청 머리말을 돌려줌 (사용자마다 headers 로 구분)"""
+    r = client.post("/auth/signup", json={"id": login_id, "pw": pw, "name": name, "email": email or login_id + "@example.com"})
+    assert r.status_code == 201, r.text
+    headers = {"Cookie": "session=" + login_cookie(client, login_id, pw)}
     if consent is not None:
         client.put("/users/me/consents", json={"location": consent}, headers=headers)
     return headers

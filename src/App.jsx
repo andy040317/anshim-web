@@ -125,15 +125,22 @@ export default function App({ onReset }) {
 
   // 진짜 백엔드 서버 호출 (config.js 의 USE_SERVER 가 true 일 때만 사용)
   // 가짜 API 와 똑같이 API 기록을 남기고, 시연 도구의 "통신 오류"도 그대로 적용됨
-  const tokenRef = useRef(null); // 로그인 토큰 (새로고침하면 사라짐 → 다시 로그인)
+  // 로그인은 서버가 준 HttpOnly 쿠키로 확인 (앱 코드는 쿠키 값을 볼 수 없음, api.js 가 credentials: 'include' 로 보냄)
+  const loggedInRef = useRef(false); // 로그인 상태 (지도 시설 요청 등 로그인이 필요한 호출을 미리 거르는 용도)
+  const onUnauthorizedRef = useRef(() => {});
   const srv = useCallback((method, path, body, opts = {}) => {
     if (demoRef.current.commError) {
       pushLog(method, path, '연결 실패', opts.note);
       return Promise.reject({ code: 'NETWORK', message: '서버 연결 실패. 인터넷 연결 확인 후 다시 시도' });
     }
-    return request(method, path, { body, token: tokenRef.current })
+    return request(method, path, { body })
       .then(r => { pushLog(method, path, opts.status || 200, opts.note); return r; })
-      .catch(e => { pushLog(method, path, e.status || 'ERR', e.message); throw e; });
+      .catch(e => {
+        pushLog(method, path, e.status || 'ERR', e.message);
+        // 로그인이 풀림(세션 만료·로그아웃된 쿠키) → 로그인 화면으로 (로그인 요청 자체·앱 시작 때 확인은 제외)
+        if (e.status === 401 && !opts.allow401) onUnauthorizedRef.current();
+        throw e;
+      });
   }, [pushLog]);
 
   // ── 시작할 때: 시설 데이터 + 카카오맵 불러오기 ──
@@ -160,7 +167,7 @@ export default function App({ onReset }) {
   // 진짜 서버 모드: 범위 sw~ne 의 안전시설을 아직 안 받았으면 GET /facilities 로 받아 둠 (지도 이동·안내 시작 때)
   //   새로 받은 게 있으면 facVersion +1 → 지도 시설 표시·안내 중 도움 장소가 다시 계산됨
   const ensureFacilities = useCallback((sw, ne) => {
-    if (!USE_SERVER || !tokenRef.current) return Promise.resolve(false);
+    if (!USE_SERVER || !loggedInRef.current) return Promise.resolve(false);
     const get = (path, n) => srv('GET', path, undefined, { note: '지도 범위 안전시설 (' + n + '칸)' });
     return ensureArea(get, sw, ne)
       .then(changed => { if (changed) setFacVersion(v => v + 1); return changed; })
@@ -205,32 +212,62 @@ export default function App({ onReset }) {
   });
 
   /* ── 인증 ── */
+  // 서버에 로그인된 사용자 정보로 앱 상태 채우기 (로그인 직후, 앱을 다시 열었을 때 공통)
+  const enterAs = async (u, toast) => {
+    loggedInRef.current = true;
+    await loadGuardians();
+    setConsent(u.locationConsent); // 서버에 저장된 위치 동의 (처음이면 null → 동의 화면)
+    setMe(u);
+    setScreen(u.locationConsent === null ? 'consent' : 'main');
+    if (toast) showToast(u.name + '님 로그인 완료');
+  };
   const login = (id, pw) => {
-    const done = (u, savedConsent) => { setMe(u); setScreen(savedConsent === null ? 'consent' : 'main'); showToast(u.name + '님 로그인 완료'); };
-    if (USE_SERVER) {
-      return srv('POST', '/auth/login', { id, pw }).then(async r => {
-        tokenRef.current = r.token;
-        await loadGuardians();
-        setConsent(r.user.locationConsent); // 서버에 저장된 위치 동의 (처음이면 null → 동의 화면)
-        done(r.user, r.user.locationConsent);
-      });
-    }
+    if (USE_SERVER) return srv('POST', '/auth/login', { id, pw }, { allow401: true }).then(r => enterAs(r.user, true));
     return call('POST', '/auth/login', () => {
       const u = users.find(x => x.id === id && x.pw === pw);
-      if (!u) fail(401, 'AUTH_FAILED', '아이디 또는 비밀번호 불일치');
+      if (!u) fail(401, 'UNAUTHORIZED', '아이디 또는 비밀번호가 맞지 않음');
       return u;
-    }).then(u => done(u, consent));
+    }).then(u => { setMe(u); setScreen(consent === null ? 'consent' : 'main'); showToast(u.name + '님 로그인 완료'); });
   };
+  // 앱을 열면 쿠키로 로그인 상태 확인 (구현설계서 7.3): 세션이 살아 있으면 바로 메인(또는 위치 동의), 401 이면 로그인 화면
+  useEffect(() => {
+    if (!USE_SERVER) return;
+    srv('GET', '/users/me', undefined, { allow401: true, note: '로그인 상태 확인' })
+      .then(u => enterAs(u, false))
+      .catch(() => {}); // 로그인 안 된 상태 → 로그인 화면 그대로
+  }, []);
+  // 로그인이 풀린 채로 서버를 부르면(401) 로그인 화면으로. SOS 화면은 신고 문안을 계속 보여야 해서 이동하지 않음 (구현설계서 7.3)
+  onUnauthorizedRef.current = () => {
+    if (!loggedInRef.current || sos) return;
+    loggedInRef.current = false;
+    setGuardians([]); setShare(null); setMe(null); setGuide(null); setTrip(null); setSheet(null);
+    setScreen('login');
+    showToast('로그인 시간이 지남. 다시 로그인 필요');
+  };
+  // 아이디 중복 확인: 쓸 수 있으면 { available: true }, 이미 있으면 서버가 409 ID_DUPLICATED → { available: false }
   const checkId = id => (USE_SERVER
-    ? srv('GET', '/auth/check-id?id=' + encodeURIComponent(id))
+    ? srv('GET', '/auth/check-id?id=' + encodeURIComponent(id)).catch(e => {
+      if (e.code === 'ID_DUPLICATED') return { available: false };
+      throw e;
+    })
     : call('GET', '/auth/check-id?id=' + id, () => ({ available: !users.some(u => u.id === id) && id !== 'admin' })));
   const signup = data => (USE_SERVER
     ? srv('POST', '/auth/signup', data, { status: 201 })
     : call('POST', '/auth/signup', () => {
-      if (users.some(u => u.id === data.id)) fail(409, 'DUPLICATE_ID', '이미 사용 중인 아이디');
+      if (users.some(u => u.id === data.id)) fail(409, 'ID_DUPLICATED', '이미 사용 중인 아이디. 다른 아이디로 중복 확인 필요');
+      if (users.some(u => u.email === data.email)) fail(409, 'EMAIL_DUPLICATED', '이미 가입된 이메일. 아이디 찾기 이용');
       setUsers(us => [...us, data]);
       return true;
     }, { status: 201 })).then(() => { setPrefillId(data.id); setScreen('login'); showToast('가입 완료. 로그인 필요'); });
+  // 아이디·비밀번호 찾기 (구현설계서 4.4.4): 계정이 있든 없든 같은 안내 문구 (계정이 있는지 드러나지 않게)
+  //   가짜 API 는 메일을 보낼 수 없어서 같은 문구만 돌려줌
+  const FIND_MSG = '입력한 정보와 맞는 계정이 있으면 가입한 이메일로 안내를 보냄';
+  const findId = email => (USE_SERVER
+    ? srv('POST', '/auth/find-id', { email }, { status: 202, note: '아이디 찾기' })
+    : call('POST', '/auth/find-id', () => ({ message: FIND_MSG }), { status: 202, note: '아이디 찾기' }));
+  const resetPassword = (id, email) => (USE_SERVER
+    ? srv('POST', '/auth/reset-password', { id, email }, { status: 202, note: '비밀번호 재설정' })
+    : call('POST', '/auth/reset-password', () => ({ message: FIND_MSG }), { status: 202, note: '비밀번호 재설정' }));
   // 위치 동의 바꾸기: 동의 화면·내 정보·경로 비교의 '권한 허용'·시연 도구가 모두 이 함수 하나를 씀
   // 진짜 서버면 서버에 저장 (저장 안 된 동의로는 서버가 위치공유를 막음)
   // 동의를 거두면 안내와 위치공유를 멈춤 (FR-07, SR-01)
@@ -241,7 +278,7 @@ export default function App({ onReset }) {
         setConsent(ok);
         if (ok) return;
         // 서버는 동의를 거두면 진행 중인 공유를 스스로 끝냄 → 화면에서도 끝난 상태로만 바꿈 (종료 요청을 또 보내지 않음)
-        setShare(s => (s && s.status === 'active' ? { ...s, status: 'ended', reason: 'consent' } : s));
+        setShare(s => (s && s.status === 'active' ? { ...s, status: 'ended', reason: 'user' } : s));
         if (guide) { setGuide(null); setSheet(null); if (screen === 'guide') setScreen('main'); }
       });
   };
@@ -251,8 +288,9 @@ export default function App({ onReset }) {
     .catch(e => { showToast(e.message); throw e; });
   const logout = () => {
     if (share && share.status === 'active') endShare('user'); // 로그아웃하면 진행 중인 공유도 끝냄
-    (USE_SERVER ? srv('POST', '/auth/logout') : call('POST', '/auth/logout', () => true)).catch(() => {});
-    tokenRef.current = null;
+    // 서버가 세션을 지우고 쿠키도 삭제 → 그 쿠키는 바로 무효
+    (USE_SERVER ? srv('POST', '/auth/logout', undefined, { status: 204, allow401: true }) : call('POST', '/auth/logout', () => true)).catch(() => {});
+    loggedInRef.current = false;
     if (USE_SERVER) setGuardians([]);
     setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null); setScreen('login');
   };
@@ -265,13 +303,13 @@ export default function App({ onReset }) {
     : call('DELETE', '/users/me', () => {
       // 가짜 API 도 서버와 같은 규칙
       const u = users.find(x => x.id === me.id);
-      if (!u || u.pw !== pw) fail(403, 'WRONG_PASSWORD', '비밀번호 불일치');
-      if (sos && sos.id) fail(409, 'SOS_ACTIVE', 'SOS 진행 중이라 탈퇴 불가. 상황 종료 후 다시 시도');
+      if (!u || u.pw !== pw) fail(403, 'FORBIDDEN', '비밀번호가 맞지 않음');
+      if (sos && sos.id) fail(409, 'SOS_ACTIVE', 'SOS 진행 중에는 탈퇴 불가. SOS 종료 후 다시 시도');
       setUsers(list => list.filter(x => x.id !== me.id));
     }, { status: 204, note: '회원 탈퇴' }))
     .then(() => {
       // 서버에서 공유·보호자가 이미 지워졌으니 종료 요청 없이 화면 상태만 비움
-      tokenRef.current = null;
+      loggedInRef.current = false;
       setGuardians([]); setShare(null); setConsent(null);
       setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null);
       setStartPick(null); setDestPick(null);
@@ -284,7 +322,7 @@ export default function App({ onReset }) {
     return srv('POST', '/sos/' + sosId + '/end', undefined, { status: 204, note: '상황 종료 (탈퇴 전)' });
   };
 
-  // 아이디·비밀번호 찾기 화면 열기 (뼈대만 있음)
+  // 아이디·비밀번호 찾기 화면 열기
   const openFind = tab => { setFindTab(tab); setScreen('findAccount'); };
 
   /* ── 지도에서 고른 지점 ── */
@@ -471,10 +509,19 @@ export default function App({ onReset }) {
     : call('GET', '/guardians', () => guardians, { note: '내 보호자 목록' }));
   const addGuardian = g => (USE_SERVER
     ? srv('POST', '/guardians', { name: g.name, phone: g.phone }, { status: 201 }).then(n => { setGuardians(l => [...l, n]); return n; })
-    : call('POST', '/guardians', () => { const n = { ...g, id: Date.now() }; setGuardians(l => [...l, n]); return n; }, { status: 201 }));
+    : call('POST', '/guardians', () => {
+      // 진짜 서버와 같게: 숫자만 저장, 같은 번호는 409
+      const phone = g.phone.replace(/\D/g, '');
+      if (guardians.some(x => x.phone === phone)) fail(409, 'GUARDIAN_DUPLICATED', '이미 등록된 연락처');
+      const n = { ...g, phone, id: Date.now() }; setGuardians(l => [...l, n]); return n;
+    }, { status: 201 }));
   const updateGuardian = g => (USE_SERVER
     ? srv('PUT', '/guardians/' + g.id, { name: g.name, phone: g.phone }).then(n => { setGuardians(l => l.map(x => (x.id === n.id ? n : x))); return n; })
-    : call('PUT', '/guardians/' + g.id, () => { setGuardians(l => l.map(x => (x.id === g.id ? g : x))); return g; }));
+    : call('PUT', '/guardians/' + g.id, () => {
+      const phone = g.phone.replace(/\D/g, '');
+      if (guardians.some(x => x.id !== g.id && x.phone === phone)) fail(409, 'GUARDIAN_DUPLICATED', '이미 등록된 연락처');
+      const n = { ...g, phone }; setGuardians(l => l.map(x => (x.id === g.id ? n : x))); return n;
+    }));
   const removeGuardian = id => (USE_SERVER
     ? srv('DELETE', '/guardians/' + id).then(() => { setGuardians(l => l.filter(x => x.id !== id)); return true; })
     : call('DELETE', '/guardians/' + id, () => { setGuardians(l => l.filter(x => x.id !== id)); return true; }));
@@ -551,7 +598,9 @@ export default function App({ onReset }) {
     const pos = posRef.current;
     setSos(s => ({ ...s, phase: 'active', id: makeToken(6), pos, at, stale, alarm: true, shareFailed: false }));
     if (USE_SERVER) {
-      // 서버가 SOS 기록 저장 + 보호자 긴급 공유까지 한 번에 처리 (일반 공유 중이면 그 링크를 긴급 공유로 바꿈)
+      // 서버가 SOS 기록 저장 + 보호자 긴급 공유까지 한 번에 처리
+      //   일반 공유 중이었으면 서버가 그 공유를 끝내고(reason=sos) 새 긴급 공유를 만듦 (구현설계서 6.7)
+      //   이미 진행 중인 SOS 가 있으면 서버가 그것을 돌려줌 (토큰 없음 → 지금 공유 정보를 그대로 씀)
       const body = { pos: pos ? { lat: pos.lat, lng: pos.lng } : null, locatedAt: pos ? Math.round(toRealTime(at)) : null, stale };
       srv('POST', '/sos', body, { status: 201, note: 'SOS 시작 · 보호자 긴급 공유' })
         .then(r => {
@@ -564,10 +613,9 @@ export default function App({ onReset }) {
       return;
     }
     call('POST', '/sos', () => true, { status: 201, note: 'SOS 시작' }).catch(() => {});
-    if (guardians.length) {
-      if (share && share.status === 'active') setShare(s => ({ ...s, type: 'sos' }));
-      else createShare(guardians.map(g => g.id), 'sos').catch(() => setSos(s => s && ({ ...s, shareFailed: true })));
-    }
+    // 가짜 API 도 서버와 같게: 일반 공유는 끝내고(sos) 등록된 보호자 모두에게 새 긴급 공유
+    if (guardians.length) createShare(guardians.map(g => g.id), 'sos').catch(() => setSos(s => s && ({ ...s, shareFailed: true })));
+    else if (share && share.status === 'active') setShare(s => ({ ...s, status: 'ended', reason: 'sos' }));
   };
   useEffect(() => {
     if (!sos || sos.phase !== 'countdown') return;
@@ -633,6 +681,7 @@ export default function App({ onReset }) {
     myPos, locate, startPick, setStartPick, destPick, setDestPick, pickPoint, openPick, choosePlace, searchMode, setSearchMode, recent,
     trip, setTrip, guide, share, sos, setSos, sheet, setSheet, toast, showToast, logs, setLogs, viewAs, setViewAs, layers, setLayers, mapType, setMapType,
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion, ensureFacilities, findShelters, routeToShelter,
+    findId, resetPassword,
     clock, clockText: fmtClock(clock()), call, pushLog,
     login, checkId, signup, decideConsent, logout, deleteAccount, endSosForWithdraw, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
     addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos,

@@ -8,9 +8,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 
-ID_RE = re.compile(r"^[a-z0-9]{4,12}$")
-PW_RE = re.compile(r"^(?=.*[A-Za-z])(?=.*\d).{8,}$")
-PHONE_RE = re.compile(r"^01[016789]-\d{3,4}-\d{4}$")
+ID_RE = re.compile(r"^[a-z0-9]{4,20}$")                         # 아이디: 영문 소문자·숫자 4~20자 (구현설계서 4.2)
+PW_RE = re.compile(r"^(?=.*[A-Za-z])(?=.*\d).{8,200}$")         # 비밀번호: 8~200자, 영문·숫자 각 1자 이상
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PHONE_RE = re.compile(r"^01[016789]\d{7,8}$")                   # 숫자만 남긴 휴대폰 번호 (10~11자리)
 
 
 class Camel(BaseModel):
@@ -21,14 +22,22 @@ class Camel(BaseModel):
 def check_login_id(v: str) -> str:
     v = v.strip()
     if not ID_RE.match(v):
-        raise ValueError("아이디는 영문 소문자·숫자 4~12자")
+        raise ValueError("아이디는 영문 소문자·숫자 4~20자")
     return v
+
+
+def check_email(v: str) -> str:
+    v = v.strip()
+    if len(v) > 100 or not EMAIL_RE.match(v):
+        raise ValueError("이메일 형식이 아님")
+    return v.lower()  # 대소문자만 다른 같은 주소로 두 번 가입하지 못하게
 
 
 class SignupIn(Camel):
     id: str
     pw: str
     name: str
+    email: str
 
     @field_validator("id")
     @classmethod
@@ -39,9 +48,7 @@ class SignupIn(Camel):
     @classmethod
     def _pw(cls, v):
         if not PW_RE.match(v):
-            raise ValueError("8자 이상, 영문과 숫자 함께 입력")
-        if len(v.encode("utf-8")) > 72:  # bcrypt 는 72바이트까지만 처리함
-            raise ValueError("비밀번호가 너무 김. 더 짧게 입력")
+            raise ValueError("비밀번호는 8자 이상, 영문과 숫자 포함")
         return v
 
     @field_validator("name")
@@ -49,8 +56,22 @@ class SignupIn(Camel):
     def _name(cls, v):
         v = v.strip()
         if not 1 <= len(v) <= 20:
-            raise ValueError("이름은 1~20자")
+            raise ValueError("이름 입력 필요 (20자 이내)")
         return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        return check_email(v)
+
+
+class FindIdIn(Camel):
+    email: str = Field(max_length=100)
+
+
+class ResetPasswordIn(Camel):
+    id: str = Field(max_length=50)
+    email: str = Field(max_length=100)
 
 
 class LoginIn(Camel):
@@ -65,8 +86,7 @@ class UserOut(Camel):
 
 
 class LoginOut(Camel):
-    token: str
-    user: UserOut
+    user: UserOut        # 로그인 세션은 응답 머리말 Set-Cookie 로 전달 (HttpOnly 쿠키)
 
 
 class ConsentIn(Camel):
@@ -93,16 +113,16 @@ class GuardianIn(Camel):
     @field_validator("phone")
     @classmethod
     def _phone(cls, v):
-        v = v.strip()
+        v = re.sub(r"\D", "", v)  # 010-1234-5678 처럼 보내도 숫자만 남겨서 저장 (구현설계서 7.5.10)
         if not PHONE_RE.match(v):
-            raise ValueError("휴대폰 번호 형식 오류 (예: 010-1234-5678)")
+            raise ValueError("휴대전화 번호 형식이 아님 (예: 010-1234-5678)")
         return v
 
 
 class GuardianOut(Camel):
     id: int
     name: str
-    phone: str
+    phone: str           # 숫자만 10~11자리
 
 
 # ── 위치·공유 ──
@@ -124,13 +144,13 @@ class ShareIn(Camel):
 
 
 class LocationIn(LatLng):
-    accuracy: int | None = Field(default=None, ge=0, le=100000)  # GPS 오차(m)
+    accuracy: float | None = Field(default=None, ge=0, le=100000)  # GPS 오차(m)
 
 
 class LastPos(Camel):
     lat: float
     lng: float
-    accuracy: int | None = None
+    accuracy: float | None = None
     at: int              # 위치를 받은 시각 (밀리초)
 
 

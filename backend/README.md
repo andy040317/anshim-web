@@ -42,9 +42,9 @@ uvicorn app.main:app --reload     # 서버 켜기. --reload = 코드를 고치�
 |---|---|---|
 | `DATABASE_URL` | DB 주소. PostgreSQL 예: `postgresql://사용자:비밀번호@호스트:5432/DB이름` | 개발용 SQLite 파일 |
 | `DATABASE_URL_UNPOOLED` | (Neon) 직접 연결 주소. 있으면 테이블 만들기에 이 주소를 씀 | `DATABASE_URL` 과 같음 |
-| `JWT_SECRET` | 로그인 토큰 서명용 비밀키 (배포 때 꼭 설정) | 켤 때마다 임시로 만듦 |
-| `CORS_ORIGINS` | 이 서버를 불러도 되는 프론트 주소 (쉼표로 여러 개) | `http://localhost:5173` |
-| `TOKEN_EXPIRE_HOURS` | 로그인 유지 시간(시간) | 12 |
+| `ALLOWED_ORIGINS` (또는 예전 이름 `CORS_ORIGINS`) | 이 서버를 직접 불러도 되는 화면 주소 (쉼표로 여러 개). 웹은 Vercel 의 `/api` 를 거쳐서 해당 없음, 안드로이드 앱(`https://localhost`)용 | `http://localhost:5173` |
+| `SESSION_DAYS` | 로그인 유지 기간(일) | 7 |
+| `BREVO_API_KEY`, `MAIL_FROM` | 아이디·비밀번호 찾기 메일 (Brevo 메일 API 키, Brevo 에서 인증한 보내는 사람 주소). 없으면 메일을 보내지 않고, 비밀번호도 바꾸지 않음 | 없음 |
 | `SHARE_EXPIRE_MIN` | 일반 위치공유 링크 유효시간(분). 규격서 "설계 단계 확정" 항목이라 임시값 | 60 |
 | `DATA_DIR` | 경로 계산 데이터 폴더 (위험도 칸 `risk/`, 도로망 칸 `graph/`, 안전시설 `*.json`) | 저장소의 `public/data` |
 | `RISK_TILE_CACHE` | 메모리에 남겨 둘 위험도 칸 최대 개수 (1칸 ≈ 1km) | 400 |
@@ -92,27 +92,43 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 
 | 방식 | 주소 | 로그인 | 하는 일 | 요구사항 |
 |---|---|---|---|---|
-| GET | `/auth/check-id?id=` | | 아이디 중복 확인 | FR-01 |
-| POST | `/auth/signup` | | 회원가입 (비밀번호는 bcrypt 해시로 저장) | FR-01, SR-02 |
-| POST | `/auth/login` | | 로그인 → 로그인 토큰(JWT) | FR-01 |
-| POST | `/auth/logout` | | 로그아웃 (앱이 토큰을 버림) | |
+| GET | `/auth/check-id?id=` | | 아이디 중복 확인 (쓸 수 있으면 200, 이미 있으면 409 `ID_DUPLICATED`) | FR-01 |
+| POST | `/auth/signup` | | 회원가입 (아이디·비밀번호·이름·이메일. 비밀번호는 bcrypt 해시로 저장). 중복이면 409 `ID_DUPLICATED`·`EMAIL_DUPLICATED` | FR-01, SR-02 |
+| POST | `/auth/login` | | 로그인 → 세션 쿠키 `session` (HttpOnly; Secure; SameSite=None, 7일) | FR-01 |
+| POST | `/auth/logout` | | 로그아웃 → 세션 삭제(바로 무효) + 쿠키 삭제 | |
+| POST | `/auth/find-id` | | 가입한 이메일로 아이디 안내. 계정 유무와 관계없이 202 + 같은 문구 | FR-01 |
+| POST | `/auth/reset-password` | | 아이디·이메일이 맞으면 임시 비밀번호를 메일로. 같은 응답 | FR-01 |
 | GET | `/users/me` | 필요 | 내 정보 | |
 | PUT | `/users/me/consents` | 필요 | 위치 동의 저장. 동의를 거두면 진행 중인 공유도 종료 | FR-02, SR-01 |
 | DELETE | `/users/me` | 필요 | 회원 탈퇴 (본문에 비밀번호). 계정·보호자·공유·SOS 기록을 한 번에 삭제. SOS 진행 중이면 409 + `sosId` | SR-02 |
-| GET·POST | `/guardians` | 필요 | 내 보호자 목록·등록 (번호 형식 검사) | FR-09 |
+| GET·POST | `/guardians` | 필요 | 내 보호자 목록·등록 (번호는 숫자만 10~11자리로 저장, 같은 번호는 409 `GUARDIAN_DUPLICATED`) | FR-09 |
 | PUT·DELETE | `/guardians/{id}` | 필요 | 보호자 수정·삭제 (내 보호자만) | FR-09, SR-02 |
 | POST | `/shares` | 필요 | 공유 시작 → 링크 토큰 (만들 때 한 번만 알려줌) | FR-10, SR-03 |
 | DELETE | `/shares/{id}?reason=` | 필요 | 공유 종료 → 링크 즉시 차단, 위치 삭제 | FR-10 |
 | POST | `/shares/{id}/locations` | 필요 | 공유 중 위치 보내기 (5초마다) | FR-11 |
 | GET | `/shares/{token}` | **없음** | 보호자가 링크로 위치 보기. 끝난 링크는 410 + 이유 | FR-11, SIR-03 |
-| POST | `/sos` | 필요 | SOS 기록 + 보호자 긴급 공유 (일반 공유 중이면 그 링크를 긴급으로 전환) | FR-12 |
+| POST | `/sos` | 필요 | SOS 기록 + 보호자 긴급 공유. 일반 공유 중이면 그 공유는 끝내고(`reason=sos`) 새 긴급 공유를 만듦. 진행 중인 SOS 가 있으면 그것을 돌려줌(200) | FR-12 |
 | POST | `/sos/{id}/end` | 필요 | 상황 종료 → 긴급 공유 종료 | FR-12 |
 | GET | `/facilities?minLat=&maxLat=&minLng=&maxLng=&types=` | 필요 | 지도 화면 범위 안의 안전시설 (CCTV·비상벨·보안등·지구대/파출소·119안전센터·편의점). `types` 는 쉼표로 구분, 없으면 6종 | OR-02 |
 | GET | `/facilities/shelters?lat=&lng=` | 필요 | SOS 대피 후보: 3km 안 편의점·지구대/파출소·119안전센터·비상벨을 종류별 2곳까지 모아 가까운 순 3곳 | FR-12 |
 | POST | `/routes` | 필요 | 출발·도착·출발 시각 → 최단 경로·안전 경로, 고르지 못한 사유 (3초 목표). 경로 서버가 실패하면 직선 1개 + `fallback: true`. 서비스 지역(대구) 밖이면 422 `OUT_OF_AREA` | FR-03~06 |
-| GET | `/health` | | 서버·DB 상태 확인 | |
+| GET | `/health` | | 서버·DB 상태 확인 (`{"ok": true}`, DB 가 응답하지 않으면 503 `DB_DOWN`) | |
 
-오류는 모두 `{"code": "...", "message": "화면에 보여줄 문구"}` 모양이에요 (프론트 가짜 API와 같은 모양).
+로그인이 필요한 API 는 쿠키로 확인해요. 앱은 요청마다 `credentials: 'include'` 로 쿠키를 함께 보내요.
+
+오류는 모두 `{"code": "...", "message": "화면에 보여줄 문구"}` 모양이에요 (프론트 가짜 API와 같은 모양). 코드는 구현설계서 3.8.3 과 같아요.
+
+| 코드 | 상태 | 언제 |
+|---|---|---|
+| `UNAUTHORIZED` | 401 | 로그인 정보 불일치, 쿠키 없음·만료 |
+| `FORBIDDEN` | 403 | 남의 보호자·공유·SOS 에 접근, 탈퇴 비밀번호 불일치 |
+| `CONSENT_REQUIRED` | 403 | 위치 동의 없이 일반 공유 시작 |
+| `NOT_FOUND` | 404 | 없는 자원, 없는 공유 링크 |
+| `ID_DUPLICATED` / `EMAIL_DUPLICATED` / `GUARDIAN_DUPLICATED` | 409 | 아이디·이메일·보호자 번호 중복 |
+| `SOS_ACTIVE` | 409 | SOS 진행 중 탈퇴 (응답에 `sosId`) |
+| `SHARE_GONE` | 410 | 끝난·만료된 공유에 위치 전송 또는 링크 조회 (응답에 `status`, `reason` 만) |
+| `INVALID_INPUT` / `OUT_OF_AREA` | 422 | 입력값 오류(응답 `detail` 에 칸 이름) / 서비스 지역 밖 |
+| `DB_DOWN` | 503 | `/health` 에서 DB 가 응답하지 않음 |
 
 ## 5. DB 테이블
 
@@ -120,11 +136,12 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 
 | 테이블 | 내용 | 요구사항 |
 |---|---|---|
-| `users` | 아이디, 이름, 비밀번호 해시, 위치 동의 | SR-02 |
-| `guardians` | 사용자별 보호자 이름·번호 | IDR-05 |
-| `shares` | 공유 종류(일반/긴급), 토큰 해시, 시작·만료·종료 시각, 최근 위치 1개, 목적지·경로 | IDR-03, IDR-07 |
+| `users` | 아이디(기본키), 비밀번호 해시, 이름, 이메일, 위치 동의 | SR-02 |
+| `sessions` | 로그인 세션 (쿠키 값의 해시, 만료 시각). 로그아웃하면 행 삭제 | SR-02 |
+| `guardians` | 사용자별 보호자 이름·번호(숫자만) | IDR-05 |
+| `shares` | 공유 종류(일반/긴급)·상태(active/ended/expired)·종료 사유, 토큰 해시, 시작·만료·종료 시각, 최근 위치 1개, 목적지·경로. 끝나면 위치·목적지·경로를 비우고 7일 뒤 삭제 | IDR-03, IDR-07 |
 | `share_guardians` | 공유 ↔ 받는 보호자 | |
-| `sos_events` | SOS 시각, 사용한 위치와 확인 시각, 공유 처리 상태, 신고 문안 생성 여부 | IDR-06 |
+| `sos` | SOS 시각, 사용한 위치와 확인 시각, GPS 끊김 여부, 공유 처리 상태. 종료 30일 뒤 삭제 | IDR-06 |
 | `routes` | 경로 추천 요청(출발·도착·시간대)과 결과(최단·안전 경로 좌표·길이·위험도, 사유). 요청 30일 뒤 삭제 | IDR-02 |
 | `facilities` | 안전시설 6종 위치·이름·대수·브랜드 (약 8만 곳) | FR-13 |
 | `batch_runs` | 데이터 적재 기록 (작업 종류, 시각, 상태, 데이터 버전) | FR-13 |
@@ -134,15 +151,19 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 - **공유 링크 토큰**: 32글자 임의 문자열. DB에는 원문 대신 SHA-256 해시만 저장해서 DB가 새도 링크를 만들 수 없어요.
 - **매 요청 만료 확인**: 공유 관련 요청이 올 때마다 만료 시각을 먼저 확인해요 (SR-03).
 - **위치정보 최소 보관**: 공유 중에는 최근 위치 1개만 두고, 공유가 끝나면(도착·종료·만료·동의 철회) 위치·경로를 바로 지워요 (규격서 5장).
-- **한 사람당 진행 중인 공유는 1개**: 새 공유를 시작하면 이전 링크는 끝나요.
-- **SOS**: 보호자가 없어도 기록과 신고 문안은 진행해요. 긴급 공유는 시간 만료 없이 상황 종료 때까지 가요.
+- **한 사람당 진행 중인 공유는 1개**: 새 공유를 시작하면 이전 링크는 끝나요(`reason=user`).
+- **SOS**: 보호자가 없어도 기록과 신고 문안은 진행해요. 긴급 공유는 시간 만료 없이 상황 종료 때까지 가요. 일반 공유 중이었으면 그 링크는 끝나고(`reason=sos`) 새 긴급 링크가 생겨요 (구현설계서 6.7).
 - **배포**: 서버는 Render(무료, 싱가포르), DB는 Neon(PostgreSQL, 싱가포르)으로 정함 (7장)
 - **경로 계산**: `app/modules/` 가 브라우저(`src/lib/`)와 같은 계산을 해요. 위험도·도로망·시설 데이터는 저장소의 `public/data` 파일을 그대로 읽어요 (`DATA_DIR`).
 - **경로 응답 3초**: 공개 OSRM 은 1초에 1번만 부를 수 있어 후보 4개를 다 못 받을 수 있어요. 그래서 위험도 반영 탐색은 OSRM 을 기다리는 동안 미리 계산하고, 바로 가는 길 → 위험도 반영 → CCTV 경유 순으로 시간 안에 받을 수 있는 만큼만 받아요. 못 만든 후보는 응답의 `skipped` 에 남아요.
-- **경로 기록 삭제**: 따로 도는 정리 작업이 없어서, 새 기록을 저장할 때 30일 지난 기록을 함께 지워요.
+- **로그인 세션**: 로그인하면 추측할 수 없는 난수를 HttpOnly 쿠키로 내려 주고, DB `sessions` 에는 그 해시만 저장해요. 요청마다 쿠키 값을 해시해서 찾으므로 로그아웃·탈퇴하면 바로 무효가 돼요. 스크립트는 HttpOnly 쿠키를 읽을 수 없어요.
+- **비밀번호 해시**: bcrypt 는 72바이트가 넘는 입력에서 오류가 나서, SHA-256 으로 줄인 뒤 bcrypt 로 해시해요.
+- **DB 구조 버전**: 3단계에서 테이블 구조를 구현설계서 5.2 대로 바꿨어요. 서버가 켜질 때 예전 구조(users 에 `password_hash` 칸)가 남아 있으면 계정·보호자·공유·SOS·경로 테이블을 지우고 새로 만들어요 (`app/db_schema.py`). 안전시설 테이블은 그대로예요.
+- **오래된 기록 정리**: `jobs/purge_old.py` 를 GitHub Actions 가 하루 1번(한국 시간 03:00) 실행해요 (`.github/workflows/purge-old.yml`). 종료 공유 7일 · 종료 SOS 30일 · 경로 기록 30일 · 만료 세션을 지우고, 만료 시각이 지났는데 남아 있는 공유는 만료 처리해요. 저장소 Settings → Secrets and variables → Actions 에 `DATABASE_URL` 을 넣어야 실행돼요. 직접 실행: `python -m jobs.purge_old`
+- **경로 기록 삭제**: 새 기록을 저장할 때도 30일 지난 기록을 함께 지워요.
 - **안전시설 데이터 넣기**: 서버가 켜질 때 `public/data` 의 시설 파일 6개 내용 요약값(버전)을 `batch_runs` 의 마지막 성공 기록과 비교해서, 다를 때만 `facilities` 를 통째로 바꿔요. 다른 스레드에서 하고 한 트랜잭션이라, 넣는 동안에도 조회는 이전 데이터로 돼요.
 - **응답 압축**: 1KB 넘는 응답은 gzip 으로 보내요 (FastAPI 기본 기능).
-- **아직 정할 것**: 링크 유효시간·긴급 기록 보존 기간 (설계 단계 확정 사항), 테이블 구조를 바꿀 때 쓸 마이그레이션 도구(Alembic) 도입 여부
+- **아직 정할 것**: 테이블 구조를 다음에 바꿀 때 쓸 마이그레이션 도구(Alembic) 도입 여부
 
 ## 7. 클라우드(Render)에 올리기
 
@@ -153,8 +174,8 @@ PostgreSQL 로 테스트하려면 빈 테스트용 DB를 하나 만들고 `TEST_
 3. 값을 묻는 칸 두 개에 `backend/.env` 의 값을 그대로 붙여넣기: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`
 4. **Apply**(또는 Deploy Blueprint) → 빌드가 끝나면 `https://(서비스 주소).onrender.com/health` 에서 `{"ok":true}` 확인
 5. Vercel → 프로젝트 Settings → Environment Variables → `VITE_API_URL` = 4번 주소 (끝에 `/` 없이) → Deployments 에서 **Redeploy**
-6. 팀 사이트에서 회원가입 → 새로고침 → 같은 아이디로 다시 로그인되면 끝
+6. 팀 사이트에서 회원가입 → 로그인 → 새로고침해도 로그인이 유지되면 끝 (쿠키 세션)
 
 - 무료 서버는 15분 동안 요청이 없으면 잠들고, 다음 요청 때 깨어나는 데 1분쯤 걸려요. 발표 전에 `/health` 를 한 번 열어 깨워 두세요.
 - `main` 에 서버 코드가 합쳐지면 Render가 자동으로 다시 배포해요.
-- 프론트 주소가 바뀌면 Render 의 `CORS_ORIGINS` 값을 고쳐야 해요 (쉼표로 여러 개).
+- 웹 화면은 Vercel 의 `/api` 를 거쳐 이 서버를 불러요 (`vercel.json` rewrites). 서버 주소가 바뀌면 `vercel.json` 도 고쳐요.

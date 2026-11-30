@@ -1,10 +1,8 @@
 """서버 설정값
 환경변수에서 읽고, backend/.env 파일이 있으면 그 내용도 환경변수로 씀.
-DB 비밀번호·토큰 비밀키는 코드에 넣지 않음 (SR-04)
+DB 비밀번호·메일 API 키는 코드에 넣지 않음 (SR-04)
 """
 import os
-import secrets
-import warnings
 from pathlib import Path
 
 
@@ -42,15 +40,13 @@ DATABASE_URL = _db_url(os.getenv("DATABASE_URL", "").strip())
 _unpooled = os.getenv("DATABASE_URL_UNPOOLED", "").strip()
 DATABASE_URL_UNPOOLED = _db_url(_unpooled) if _unpooled else DATABASE_URL
 
-JWT_SECRET = os.getenv("JWT_SECRET", "").strip()
-if not JWT_SECRET:
-    JWT_SECRET = secrets.token_urlsafe(32)
-    warnings.warn("JWT_SECRET 없음 → 임시 키 생성. 서버를 다시 켜면 모두 다시 로그인 필요. "
-                  "배포 시 JWT_SECRET 설정 필수")
+# 웹(Vercel)은 /api 로 같은 주소처럼 부르므로(rewrites) CORS 가 필요 없음. 안드로이드 앱(https://localhost)·개발 PC 주소만 허용
+# 설계서 이름 ALLOWED_ORIGINS, 예전 이름 CORS_ORIGINS 둘 다 읽음
+CORS_ORIGINS = [o.strip() for o in (os.getenv("ALLOWED_ORIGINS") or os.getenv("CORS_ORIGINS") or "http://localhost:5173").split(",")
+                if o.strip()]
 
-CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
-
-TOKEN_EXPIRE_HOURS = int(os.getenv("TOKEN_EXPIRE_HOURS") or 12)  # 로그인 유지 시간
+SESSION_DAYS = int(os.getenv("SESSION_DAYS") or 7)                # 로그인 유지 기간(일) (구현설계서 9장)
+SESSION_COOKIE = "session"                                        # 로그인 쿠키 이름
 SHARE_EXPIRE_MIN = int(os.getenv("SHARE_EXPIRE_MIN") or 60)       # 일반 위치공유 링크 유효시간 (프론트 config.js 와 같은 값)
 
 # 경로 계산 데이터 폴더 (위험도 칸 risk/, 도로망 칸 graph/, 안전시설 *.json)
@@ -67,3 +63,7 @@ ROUTE_DEADLINE_S = float(os.getenv("ROUTE_DEADLINE_S") or 3)  # POST /routes 응
 
 # 서버가 켜질 때 안전시설 파일(DATA_DIR/*.json)을 DB facilities 테이블에 넣을지 (내용이 같으면 건너뜀). 0 이면 안 넣음
 FACILITY_SEED = (os.getenv("FACILITY_SEED") or "1").strip() != "0"
+
+# 아이디·비밀번호 찾기 메일 (Brevo 메일 API, 구현설계서 2.5.3). 둘 다 있어야 보냄. 없으면 보내지 않고 기록만 남김
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+MAIL_FROM = os.getenv("MAIL_FROM", "").strip()                    # Brevo 에서 인증한 보내는 사람 주소

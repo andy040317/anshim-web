@@ -4,7 +4,7 @@
 from sqlalchemy import func, select
 
 from app.db import SessionLocal
-from app.models import Guardian, Share, SosEvent, User, share_guardians
+from app.models import AuthSession, Guardian, Share, Sos, User, share_guardians
 
 from .conftest import add_guardian, join
 
@@ -28,14 +28,14 @@ def count(model_or_table, **where):
 
 def user_pk(login_id):
     with SessionLocal() as db:
-        return db.scalar(select(User.id).where(User.login_id == login_id))
+        return db.scalar(select(User.login_id).where(User.login_id == login_id))
 
 
 def test_비밀번호가_틀리면_아무것도_지우지_않음(client):
     h = join(client, "aaaa1", "night2026")
     add_guardian(client, h)
     r = withdraw(client, h, "wrong-pass1")
-    assert r.status_code == 403 and r.json()["code"] == "WRONG_PASSWORD"
+    assert r.status_code == 403 and r.json()["code"] == "FORBIDDEN"
     assert client.get("/users/me", headers=h).status_code == 200  # 계정 그대로
     assert count(Guardian) == 1
 
@@ -43,19 +43,20 @@ def test_비밀번호가_틀리면_아무것도_지우지_않음(client):
 def test_탈퇴하면_계정_보호자_공유_SOS기록이_모두_지워짐(client):
     h = join(client, "aaaa1", "night2026")
     gid = add_guardian(client, h)
-    uid = user_pk("aaaa1")
+    uid = "aaaa1"
     share = client.post("/shares", json={"type": "normal", "guardianIds": [gid], "pos": POS}, headers=h).json()
     sos = client.post("/sos", json={"pos": POS}, headers=h).json()
     assert client.post(f"/sos/{sos['id']}/end", headers=h).status_code == 204  # 끝난 SOS 기록 1건 남김
 
     r = withdraw(client, h, "night2026")
-    assert r.status_code == 204
+    assert r.status_code == 204 and "session=" in r.headers["set-cookie"]  # 쿠키도 지움
     assert user_pk("aaaa1") is None
+    assert count(AuthSession, user_id=uid) == 0
     assert count(Guardian, user_id=uid) == 0
     assert count(Share, user_id=uid) == 0
-    assert count(SosEvent, user_id=uid) == 0
+    assert count(Sos, user_id=uid) == 0
     assert count(share_guardians) == 0
-    # 보호자 링크는 더 이상 열리지 않고, 쓰던 로그인 토큰도 못 씀
+    # 보호자 링크는 더 이상 열리지 않고, 쓰던 로그인 쿠키도 못 씀
     assert client.get(f"/shares/{share['token']}").status_code in (404, 410)
     assert client.get("/users/me", headers=h).status_code == 401
     # 같은 아이디로 다시 가입할 수 있음

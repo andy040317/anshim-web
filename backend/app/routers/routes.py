@@ -79,5 +79,5 @@ def post_routes(body: RouteIn, background: BackgroundTasks, user: User = Depends
                         "verdict": c["verdict"]} for c in res["candidates"]],
         "skipped": res["skipped"],
     }
-    background.add_task(save_route, user.id, body, hour, out)
+    background.add_task(save_route, user.login_id, body, hour, out)
     return out
