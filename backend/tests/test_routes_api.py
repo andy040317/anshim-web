@@ -69,7 +69,7 @@ def test_recommend_shape_and_record(client, fake_osrm):
     for item in (safe, short):
         assert set(item) >= {"source", "points", "lengthM", "etaSec", "risk", "riskLevel", "stats", "facilities",
                              "darkMaxM", "steps", "darkSegments"}
-        assert item["etaSec"] == round(item["lengthM"] / 1.25)
+        assert abs(item["etaSec"] - item["lengthM"] / 1.25) < 1  # 둘 다 반올림 값이라 1초 미만 차이는 허용
         assert set(item["stats"]) == {"matchedPct", "lampPct", "alleyPct", "crimeHighM", "barZoneM", "motor"}
     assert safe["why"] and safe["basis"] in ("risk", "crime")
     assert {s["type"] for s in short["steps"]} >= {"depart", "arrive"}
