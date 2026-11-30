@@ -51,6 +51,8 @@
 | `public/data/risk/` | 도로 구간 × 24시간 위험도 (1km 칸 파일) |
 | `public/data/graph/` | 위험도 반영 길 찾기용 도로망 (칸 파일) |
 | `scripts/` | 데이터 준비 스크립트 (데이터 담당, 3장·5장) |
+| `data_sources/` | 위험도·도로망 계산에 쓰는 원천 파일 (공공데이터 등). 파일 설명·바꾸는 방법은 `data_sources/README.md` |
+| `.github/workflows/` | 자동 작업: `data-update.yml` 위험도·도로망 월 1회 갱신, `purge-old.yml` 오래된 기록 하루 1회 정리 |
 
 **화면 파일 (`src/screens/`)**
 
@@ -160,6 +162,14 @@ py scripts/step6_export_graph.py     # 위험도 반영 길 찾기용 도로망 
 - 100m 넘게 움직이면 후보를 다시 찾는다
 
 ## 5. 데이터 다시 만들기
+
+**월 1회 자동 갱신**: GitHub Actions `data-update` 가 매월 2일 03:00(한국 시간)에 `scripts/batch_update.py` 를 실행한다.
+`data_sources/` 의 원천 파일과 OpenStreetMap 도로망으로 `public/data/` 전체(위험도 칸·도로망 칸·시설 파일)를 다시 만들고,
+지난번과 데이터가 같으면 건너뛴다. 달라졌으면 경로 비교 테스트 파일을 다시 만들어 서버 테스트를 통과한 뒤 Pull Request 를 만든다.
+- 내 PC 에서 같은 일: `pip install -r scripts/requirements.txt` → `python scripts/batch_update.py` (`--check` 준비물 확인만, `--force` 같아도 다시 만들기)
+- 원천 파일 바꾸는 방법, 비밀값(`SAFEMAP_KEY`·`KAKAO_REST_KEY`·`DATABASE_URL`)은 `data_sources/README.md` 와 `.github/workflows/data-update.yml` 맨 위 설명
+
+아래는 단계별로 직접 만드는 방법이다.
 
 새 CSV를 받으면 프로젝트 최상위 폴더에서:
 ```

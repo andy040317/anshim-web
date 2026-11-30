@@ -1,0 +1,12 @@
+# 데이터 준비 스크립트(scripts/)가 쓰는 라이브러리 — 월 1회 갱신 배치(GitHub Actions)가 이 목록으로 설치함
+# 내 PC: pip install -r scripts/requirements.txt
+# 버전을 고정해서 달마다 같은 계산 결과가 나오게 함 (Python 3.13 에서 확인한 버전)
+pandas==3.0.5
+numpy==2.5.3
+openpyxl==3.1.5        # 서비스인구 엑셀(xlsx) 읽기
+geopandas==1.2.0       # 구간·시설 위치 계산
+shapely==2.2.0
+pyogrio==0.13.0        # gpkg·geojson 파일 읽고 쓰기
+pyproj==3.8.0          # 좌표계 변환 (위경도 ↔ 미터)
+osmnx==2.2.0           # OpenStreetMap 도보 도로망 받기
+networkx==3.7

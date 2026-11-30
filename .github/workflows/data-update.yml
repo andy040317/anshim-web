@@ -1,0 +1,104 @@
+# 위험도·도로망 데이터 월 1회 갱신 (구현설계서 3.9 D1·D2, 2.5.4): 매월 2일 한국 시간 03:00 (UTC 1일 18:00)
+# 하는 일: scripts/batch_update.py 실행 → 데이터가 달라졌으면 경로 비교 테스트 파일을 다시 만들고 서버 테스트
+#          → 통과하면 결과를 새 브랜치에 올리고 Pull Request 를 만듦 (main 에 합치면 Vercel·Render 가 새 데이터로 배포)
+# 비밀값 (Settings → Secrets and variables → Actions). 셋 다 없어도 돌아감
+#   SAFEMAP_KEY     있으면 범죄주의 등급을 생활안전지도에서 새로 받음 (없으면 data_sources 의 지난 파일)
+#   KAKAO_REST_KEY  있으면 119·지구대·보안등 주소를 좌표로 다시 바꿈 (없으면 data_sources 의 지난 파일)
+#   DATABASE_URL    있으면 batch_runs 테이블에 실행 기록 (오래된 기록 정리 작업과 같은 값)
+# Pull Request 를 만들려면 Settings → Actions → General → Workflow permissions 의
+#   'Allow GitHub Actions to create and approve pull requests' 가 켜져 있어야 함
+name: data-update
+
+on:
+  schedule:
+    - cron: "0 18 1 * *"
+  workflow_dispatch:          # Actions 화면에서 직접 실행 (Run workflow)
+    inputs:
+      force:
+        description: "데이터가 지난번과 같아도 다시 만들기"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write             # 결과 브랜치 올리기
+  pull-requests: write        # Pull Request 만들기
+
+concurrency:
+  group: data-update          # 두 번 겹쳐 실행되지 않게
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240      # 범죄주의 등급 받기 30분+ · 도로망 받기 10~30분
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 라이브러리 설치
+        run: pip install -r scripts/requirements.txt -r backend/requirements.txt
+
+      - name: 위험도·도로망 다시 만들기
+        id: batch
+        env:
+          SAFEMAP_KEY: ${{ secrets.SAFEMAP_KEY }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: python scripts/batch_update.py $FORCE
+
+      - name: 경로 비교 테스트 파일 다시 만들기
+        if: steps.batch.outputs.changed == 'true'
+        run: |
+          npm ci
+          node backend/tools/make_route_fixtures.mjs
+
+      - name: 서버 테스트
+        if: steps.batch.outputs.changed == 'true'
+        working-directory: backend
+        run: python -m pytest -q
+
+      - name: Pull Request 만들기
+        if: steps.batch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.batch.outputs.version }}
+        run: |
+          month=$(TZ=Asia/Seoul date +%Y-%m)
+          branch="data-update/${month}-${VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add public/data backend/data_version.json backend/tests/fixtures data_sources
+          git commit -q -m "위험도·도로망 데이터 ${month} 갱신 (버전 ${VERSION})"
+          git push -q origin "$branch"
+
+          # Pull Request 설명: 이번에 쓴 원천 파일 목록 (backend/data_version.json)
+          python - > "$RUNNER_TEMP/pr_body.md" <<'EOF'
+          import json
+          d = json.load(open("backend/data_version.json", encoding="utf-8"))
+          got = [n for k, n in (("crime", "범죄주의 등급"), ("geocode", "시설 좌표")) if d["refreshed"].get(k)]
+          print("매월 자동 실행되는 위험도·도로망 갱신 배치(scripts/batch_update.py) 결과입니다.\n")
+          print(f"- 버전: `{d['version']}` · 만든 시각(UTC): {d['builtAt']}")
+          print(f"- 새로 받은 원천: {', '.join(['OpenStreetMap 도로망'] + got)}")
+          print("- 경로 비교 테스트 파일을 다시 만들고 서버 테스트를 통과했습니다.\n")
+          print("| 원천 파일 | 요약값 | 크기(byte) |\n| --- | --- | --- |")
+          for s in d["sources"]:
+              print(f"| {s['file']} | `{s['sha256']}` | {s['bytes']:,} |")
+          print("\n합치면(Merge) Vercel·Render 가 새 데이터로 다시 배포합니다.")
+          EOF
+
+          if ! gh pr create --base main --head "$branch" --title "위험도·도로망 데이터 ${month} 갱신" --body-file "$RUNNER_TEMP/pr_body.md"; then
+            {
+              echo "### Pull Request 를 만들지 못함"
+              echo "결과 브랜치는 올림: https://github.com/${GITHUB_REPOSITORY}/compare/main...${branch}"
+              echo "Settings → Actions → General → Workflow permissions 에서"
+              echo "'Allow GitHub Actions to create and approve pull requests' 를 켜면 다음부터 자동으로 만들어짐"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

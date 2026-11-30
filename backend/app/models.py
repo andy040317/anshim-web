@@ -202,7 +202,7 @@ class BatchRun(Base):
     __table_args__ = (Index("idx_batch_runs_job_started", "job", "started_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    job: Mapped[str] = mapped_column(String(8))                    # facility (risk·graph 는 파일로 배포)
+    job: Mapped[str] = mapped_column(String(8))                    # facility(서버 시작 때 시설 적재) · risk·graph(월 1회 배치 scripts/batch_update.py)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(10))                # running / ok / failed
