@@ -9,10 +9,11 @@ import { useApp } from '../AppContext';
 import { Field, CopyButton } from '../components/ui';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
+import SendLinkButtons from '../components/SendLinkButtons';
 import { fmtClock, fmtDist, fmtMin, distM, pathLength, projectOnPath } from '../lib/geo';
 import { FAC_NAME } from '../lib/facilities';
 import { SOS_CANCEL_SEC, SOS_SMS_TO, COLORS, ARRIVE_M, OFF_ROUTE_M, USE_SERVER } from '../config';
-import { isPhone, smsHref, canWebShare, webShare, shareMessage } from '../lib/shareSend';
+import { isPhone, smsHref, shareMessage } from '../lib/shareSend';
 
 const REFRESH_M = 100; // 처음 찾은 곳에서 100m 넘게 움직이면 대피 후보를 다시 찾음
 
@@ -167,12 +168,13 @@ export default function SosFlow() {
   else shareState = ['muted', '보호자 공유 시작 중…'];
   // 보호자 링크 보내기 (구현설계서 1.5: 서버는 링크만 만들고 사용자가 문자 앱·공유 창·복사로 보냄)
   const send = sh && sh.token ? shareMessage(sh, name) : null;
-  const openGuardianSms = () => {
-    if (!isPhone()) { app.showToast('PC에서는 문자 앱을 열 수 없음 · 내용 복사 후 보내기'); return; }
-    window.location.href = smsHref(targets.map(g => g.phone), send.msg);
-  };
-  const shareLink = () => webShare({ title: '안심귀갓길 긴급 위치공유', text: send.intro, url: send.link })
-    .then(ok => { if (!ok) app.showToast('공유 창을 열 수 없음 · 링크 복사 후 보내기'); });
+  // 일반 위치공유 중에 SOS 를 눌렀으면 같은 링크가 긴급 공유로 바뀜 → 그 링크를 받은 보호자는 다시 보낼 필요 없음
+  //   normalGuardianIds: 일반 공유 때 링크를 받은 보호자 (App.jsx postSos·activateSos)
+  const switched = !!(sh && sh.normalGuardianIds);
+  const hadLink = switched ? targets.filter(g => sh.normalGuardianIds.includes(g.id)) : [];
+  const noLink = targets.filter(g => !hadLink.includes(g));
+  // 문자 앱에는 아직 링크가 없는 보호자 번호를 채움 (모두 받았으면 전체)
+  const smsPhones = (noLink.length ? noLink : targets).map(g => g.phone);
   // 112 신고 문안 → 문자 앱 (시험·시연 빌드는 112 대신 시험용 번호, config.js SOS_SMS_TO)
   const smsOk = isPhone();
   const testBuild = SOS_SMS_TO !== '112';
@@ -269,12 +271,11 @@ export default function SosFlow() {
           )}
           {send && (
             <>
-              <p className="small">보호자에게 링크를 보내야 위치를 볼 수 있음</p>
-              <div className="btn-row">
-                <button className="btn btn-secondary btn-sm" onClick={openGuardianSms}><Icon name="message" size={16} />문자 앱 열기</button>
-                <CopyButton text={send.link} label="링크 복사" doneMsg="링크 복사됨" failMsg="복사 실패. 링크를 길게 눌러 직접 복사" />
-                {canWebShare() && <button className="btn btn-secondary btn-sm" onClick={shareLink}><Icon name="users" size={16} />공유하기</button>}
-              </div>
+              {switched
+                ? <p className="small st-ok">{hadLink.length ? hadLink.map(g => g.name).join(', ') + '에게 ' : '이미 '}보낸 위치공유 링크도 긴급 화면으로 바뀜 · 링크가 없는 보호자에게만 보내기</p>
+                : <p className="small">보호자에게 링크를 보내야 위치를 볼 수 있음</p>}
+              {/* 문자로 보내기(큰 버튼) · 카카오톡 등 다른 앱 · 복사 (위치공유 시트와 같은 버튼 묶음) */}
+              <SendLinkButtons send={send} phones={smsPhones} title="안심귀갓길 긴급 위치공유" sos />
             </>
           )}
         </section>

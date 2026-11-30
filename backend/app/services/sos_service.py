@@ -1,5 +1,6 @@
 """S5 긴급 규칙 (구현설계서 3.8.9)
 보호자가 없으면 no_guardian 으로 기록만, 있으면 SOS 공유를 만듦 (위치 동의 확인 없이, 만료 없음)
+일반 공유 중이면 새로 만들지 않고 그 공유를 SOS 공유로 바꿈 (같은 링크 → 보호자 화면이 바로 긴급 화면으로)
 진행 중인 SOS 가 있으면 새로 만들지 않고 그것을 돌려줌 (응답 유실 뒤 다시 보내도 중복 없음)
 purge_old: 오래된 기록 정리 (jobs/purge_old.py 가 하루 한 번 부름)
 """
@@ -35,11 +36,19 @@ def start_sos(db: Session, user: User, data: SosIn) -> tuple[SosOut, bool]:
     guardians = guardian_repo.list_by_user(db, user.login_id)
     share, token = None, None
     if guardians:
-        # 일반 공유 중이었으면 그 공유는 reason=sos 로 끝내고(보호자 화면: "긴급(SOS) 공유로 바뀌어 이 링크는 종료됨"),
-        # 등록된 보호자 모두에게 새 긴급 공유를 만듦
-        share, token = share_service.open_share(db, user, "sos", guardians, data.pos)
-        if data.pos is not None:
-            share.last_at = located_at
+        active = share_service.active_shares(db, user.login_id)
+        if active:
+            # 일반 공유 중이었으면 새 링크를 만들지 않고 그 공유를 긴급 공유로 바꿈
+            # → 보호자가 이미 받은 링크가 그대로 긴급 화면이 됨. 토큰 원문은 서버에 없어서 응답의 token 은 비어 있음
+            #   (앱은 일반 공유를 만들 때 받은 토큰을 계속 씀)
+            share = share_service.switch_to_sos(db, active[0], guardians, data.pos, located_at)
+            for extra in active[1:]:  # 한 사람당 공유는 하나뿐이지만, 혹시 남은 것이 있으면 끝냄
+                share_service.close(db, extra, "sos")
+        else:
+            # 공유 중이 아니면 등록된 보호자 모두에게 새 긴급 공유를 만듦
+            share, token = share_service.open_share(db, user, "sos", guardians, data.pos)
+            if data.pos is not None:
+                share.last_at = located_at
         status = "shared"
     else:
         for s in share_service.active_shares(db, user.login_id):  # 보호자가 없어도 진행 중인 일반 공유는 SOS 로 끝냄

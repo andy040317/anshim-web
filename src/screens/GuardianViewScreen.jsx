@@ -1,10 +1,11 @@
 // 보호자 조회 화면 시연용 (UIR-GR-01 / FR-11): 앱 안에서 보호자 시점을 미리 보는 화면 (서버 없는 시연·구조 패널)
 // 진짜 보호자 링크(/s/{token})는 GuardianLinkPage 가 서버에서 받아 그림
 // 정상 / 수신 지연 / 만료·종료(차단) 상태를 구분해서 보여줌
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../AppContext';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
+import { SosAlert } from '../components/ui';
 import { pointAlong, fmtClock, fmtDist } from '../lib/geo';
 import { COLORS, WALK_MPS, SHARE_DELAY_SEC } from '../config';
 
@@ -15,6 +16,10 @@ export default function GuardianViewScreen() {
   const name = app.me ? app.me.name : '사용자';
   const g = app.guide;
   const pos = active ? s.last.pos : null;
+  // 진짜 보호자 링크(GuardianLinkPage)와 같게: 공유가 SOS 로 바뀌면 화면 전체 경고 창을 한 번 띄움
+  const sosNow = active && s.type === 'sos';
+  const [sosAlert, setSosAlert] = useState(false);
+  useEffect(() => { if (sosNow) setSosAlert(true); }, [sosNow]);
   const view = useMemo(() => {
     const pts = [pos, g && !g.arrived ? g.dest : null].filter(Boolean);
     return pts.length ? { type: pts.length > 1 ? 'fit' : 'center', pts, p: pts[0], level: 4, pad: { top: 40, bottom: 260, left: 40, right: 40 }, key: 'gv' } : null;
@@ -100,10 +105,11 @@ export default function GuardianViewScreen() {
                 <small>{remain !== null ? '남은 거리 ' + fmtDist(remain) : '그 전에 끝날 수 있음'}</small>
               </div>
             </div>
-            <p className="small muted">로그인 없이 링크로 여는 화면 · {name}님이 도착하거나 공유를 끝내면 바로 닫힘 (만료 {fmtClock(s.expiresAt)})</p>
+            <p className="small muted">로그인 없이 링크로 여는 화면 · {name}님이 도착하거나 공유를 끝내면 바로 닫힘{s.expiresAt ? ' (만료 ' + fmtClock(s.expiresAt) + ')' : ''}</p>
           </section>
         </div>
       </div>
+      {sosNow && sosAlert && <SosAlert name={name} onClose={() => setSosAlert(false)} />}
     </div>
   );
 }

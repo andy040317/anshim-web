@@ -368,6 +368,11 @@ button.next-fac{height:36px;font:inherit;font-size:12px;cursor:pointer}
 .pick b{display:block;font-size:14px}
 .pick small{font-size:12px;color:var(--text-2)}
 textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 */
+/* 보호자 링크 보내기 버튼 묶음 (SendLinkButtons): 큰 버튼 1개 + 작은 버튼 + 보낼 내용 미리보기 */
+.send-link{display:flex;flex-direction:column;gap:8px}
+.send-preview{display:flex;flex-direction:column;gap:4px}
+.send-preview p{padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:13px;color:var(--text-2);white-space:pre-wrap;word-break:break-all;user-select:text;-webkit-user-select:text}
+.send-preview p.sos{background:var(--sos-bg);border-color:var(--sos-line)}
 .gv-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;flex-shrink:0;padding:4px var(--gr) 4px var(--gl);background:var(--amber-soft);color:var(--amber-text);font-size:12px;font-weight:600}
 .gv-banner button{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--amber);background:transparent;color:var(--amber-text);font-size:12px;font-weight:600;flex-shrink:0}
 .gv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px var(--gr) 12px var(--gl);border-bottom:1px solid var(--line);flex-shrink:0;background:var(--bg)}
@@ -379,6 +384,12 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 .gv-card{background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:14px var(--gr) calc(16px + var(--sb)) var(--gl);display:flex;flex-direction:column;gap:12px}
 .banner-danger{background:var(--danger-soft);border:1px solid var(--danger);color:var(--text)}
 .banner.banner-danger small{color:var(--danger-text)}
+/* 보호자 화면: SOS 로 바뀐 순간 화면 전체를 덮는 경고 창 (SosAlert, 한 번만 뜸) */
+.sos-alert{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px var(--gr) 24px var(--gl);background:var(--danger);color:#fff;text-align:center}
+.sos-alert .big-ic{width:72px;height:72px;border-radius:36px;background:#fff;color:var(--danger)}
+.sos-alert h2{font-size:24px;font-weight:700}
+.sos-alert p{font-size:15px;line-height:1.5}
+.sos-alert .btn{max-width:320px;margin-top:8px}
 
 /* ── SOS ── */
 :root{--sos-bg:#1A0B0E;--sos-surface:#2A1216;--sos-line:#4A2026}

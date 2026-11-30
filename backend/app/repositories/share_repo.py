@@ -42,6 +42,11 @@ def update_last_location(db: Session, share: Share, lat: float, lng: float, accu
     share.last_lat, share.last_lng, share.last_accuracy, share.last_at = lat, lng, accuracy, at
 
 
+def set_sos(db: Session, share: Share):
+    """진행 중인 공유를 긴급(SOS) 공유로 바꿈: 종류 sos, 만료 시각 없음(상황 종료 때까지). 토큰·위치·목적지·경로는 그대로"""
+    share.type, share.expires_at = "sos", None
+
+
 def mark_ended(db: Session, share: Share, status: str, reason: str | None, ended_at: datetime):
     """status(ended·expired)·reason·ended_at 을 기록하고 last_*, dest_*, route 를 비움"""
     share.status, share.reason, share.ended_at = status, reason, ended_at

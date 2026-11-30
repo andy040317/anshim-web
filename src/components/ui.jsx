@@ -252,6 +252,20 @@ export function CopyButton({ text, label = '복사', doneMsg = '복사 완료', 
   return <button type="button" className="btn btn-secondary btn-sm" onClick={copy}><Icon name="copy" size={16} />{label}</button>;
 }
 
+// 보호자 화면: 사용자가 SOS 를 누른 것을 놓치지 않게 화면 전체를 덮는 경고 창 (구현설계서 7.5.12)
+//   처음 SOS 상태를 받았을 때 한 번만 띄우고, '위치 보기'를 누르면 닫혀서 지도(빨간 띠)로 돌아감
+//   GuardianLinkPage(진짜 링크)와 GuardianViewScreen(앱 안 시연 화면)이 함께 씀
+export function SosAlert({ name, onClose }) {
+  return (
+    <div className="sos-alert" role="alertdialog" aria-modal="true" aria-labelledby="sos-alert-title" aria-describedby="sos-alert-desc">
+      <span className="big-ic"><Icon name="alert" size={34} /></span>
+      <h2 id="sos-alert-title">{name}님이 SOS를 누름</h2>
+      <p id="sos-alert-desc">지도에서 지금 위치 확인<br />연락이 닿지 않으면 112 신고</p>
+      <button type="button" className="btn btn-light" autoFocus onClick={onClose}>위치 보기</button>
+    </div>
+  );
+}
+
 // 심야/주간 표시
 export function TimePill({ night, text }) {
   return (
