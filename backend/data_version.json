@@ -1,6 +1,6 @@
 {
-  "version": "daaa3ebcdc718f88",
-  "builtAt": "2026-11-30T11:04:45Z",
+  "version": "f2131401417dffee",
+  "builtAt": "2026-12-02T15:06:12Z",
   "refreshed": {
     "crime": false,
     "geocode": false
@@ -63,8 +63,8 @@
     },
     {
       "file": "OpenStreetMap 도보 도로망",
-      "sha256": "38e5b791b793",
-      "bytes": 71914556
+      "sha256": "61ce493f9296",
+      "bytes": 71914554
     }
   ]
 }
