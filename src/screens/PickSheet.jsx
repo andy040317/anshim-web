@@ -57,14 +57,14 @@ export default function PickSheet() {
   const save = (kind, name) => {
     setBusy(true); setErr('');
     app.savePlace({ kind, name, addr: place.addr, lat: p.lat, lng: p.lng })
-      .then(() => { setMode(null); app.showToast(kind === 'home' ? '집으로 저장 완료' : '즐겨찾기에 저장 완료'); })
+      .then(() => { setMode(null); app.showToast(kind === 'home' ? '집으로 저장했어요' : '즐겨찾기에 저장했어요'); })
       .catch(e => setErr(e.message))
       .finally(() => setBusy(false));
   };
   const rename = () => {
     setBusy(true); setErr('');
     app.renamePlace(saved.id, nameIn.trim())
-      .then(() => { setMode(null); app.showToast('이름 변경 완료'); })
+      .then(() => { setMode(null); app.showToast('이름을 바꿨어요'); })
       .catch(e => setErr(e.message))
       .finally(() => setBusy(false));
   };
@@ -106,7 +106,7 @@ export default function PickSheet() {
       )}
       {mode === 'menu' && app.favs.length >= 30 && <p className="small muted">즐겨찾기는 30곳까지 저장할 수 있어요</p>}
       {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
-      {!inside && <p className="form-error" role="alert"><Icon name="alert" size={16} />서비스 지역(대구) 밖. 대구 안에서 선택 필요</p>}
+      {!inside && <p className="form-error" role="alert"><Icon name="alert" size={16} />서비스 지역(대구) 밖이에요. 대구 안에서 골라 주세요</p>}
       <div className="btn-row">
         <button className="btn btn-secondary" disabled={!inside} onClick={() => app.choosePlace('start', place)}>출발지로</button>
         <button className="btn btn-primary" disabled={!inside} onClick={() => app.choosePlace('dest', place)}>도착지로</button>

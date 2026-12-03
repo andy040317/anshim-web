@@ -17,7 +17,7 @@ class GuardianIn(Camel):
     def _name(cls, v):
         v = v.strip()
         if not 1 <= len(v) <= 20:
-            raise ValueError("보호자 이름은 1~20자")
+            raise ValueError("보호자 이름은 1~20자로 입력해 주세요")
         return v
 
     @field_validator("phone")
@@ -25,7 +25,7 @@ class GuardianIn(Camel):
     def _phone(cls, v):
         v = re.sub(r"\D", "", v)  # 010-1234-5678 처럼 보내도 숫자만 남겨서 저장 (구현설계서 7.5.10)
         if not PHONE_RE.match(v):
-            raise ValueError("휴대전화 번호 형식이 아님 (예: 010-1234-5678)")
+            raise ValueError("휴대전화 번호 형식이 아니에요 (예: 010-1234-5678)")
         return v
 
 

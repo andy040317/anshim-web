@@ -14,7 +14,7 @@ export default function WithdrawSheet({ onClose }) {
 
   const submit = e => {
     e.preventDefault();
-    if (!pw) { setErr({ message: '비밀번호 입력 필요' }); return; }
+    if (!pw) { setErr({ message: '비밀번호를 입력해 주세요' }); return; }
     setBusy(true); setErr(null);
     // 성공하면 App 이 로그인 화면으로 보내고 이 창도 함께 사라짐
     app.deleteAccount(pw).catch(x => {
@@ -27,7 +27,7 @@ export default function WithdrawSheet({ onClose }) {
   const endSos = () => {
     setBusy(true);
     app.endSosForWithdraw(err.sosId)
-      .then(() => setErr({ message: '상황 종료 완료 · 다시 탈퇴하기 선택' }))
+      .then(() => setErr({ message: '상황을 끝냈어요 · 다시 탈퇴하기를 눌러 주세요' }))
       .catch(x => setErr({ message: x.message, sosId: err.sosId }))
       .finally(() => setBusy(false));
   };
@@ -35,11 +35,11 @@ export default function WithdrawSheet({ onClose }) {
   return (
     <Sheet label="회원 탈퇴" onClose={busy ? undefined : onClose}>
       <h2>회원 탈퇴</h2>
-      <p className="muted small">보호자·위치공유·SOS 기록과 계정이 모두 삭제되고 되돌릴 수 없음</p>
+      <p className="muted small">보호자·위치공유·SOS 기록과 계정이 모두 지워지고 되돌릴 수 없어요</p>
       <ul className="withdraw-list">
         <li>계정 (아이디·이름·비밀번호)</li>
         <li>등록한 보호자 목록</li>
-        <li>진행 중인 위치공유 · 보호자에게 보낸 링크도 바로 끊김</li>
+        <li>진행 중인 위치공유 · 보호자에게 보낸 링크도 바로 끊겨요</li>
         <li>SOS 기록</li>
       </ul>
       <form className="stack" onSubmit={submit} noValidate>

@@ -394,7 +394,7 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
       {!ready && !error && <div className="map-fallback"><span className="spinner" aria-hidden="true" />지도를 불러오는 중…</div>}
       {error && (
         <div className="map-fallback err" role="alert">
-          <b>지도를 불러오지 못함</b>
+          <b>지도를 불러오지 못했어요</b>
           <span>{error}</span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setError(''); setAttempt(n => n + 1); }}>다시 시도</button>
         </div>

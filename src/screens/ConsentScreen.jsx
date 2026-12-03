@@ -20,7 +20,7 @@ export default function ConsentScreen() {
           <div className="brand-mark"><Icon name="pin" size={26} /></div>
           <div className="stack" style={{ gap: 8 }}>
             <h1 style={{ fontSize: 24, fontWeight: 700 }}>위치 정보 사용 동의</h1>
-            <p className="muted">{app.me ? app.me.name + '님의 ' : ''}현재 위치는 아래 목적에만 사용</p>
+            <p className="muted">{app.me ? app.me.name + '님의 ' : ''}현재 위치는 아래 목적에만 써요</p>
           </div>
           <ul className="consent-list">
             {PURPOSES.map(([ic, t]) => (
@@ -28,8 +28,8 @@ export default function ConsentScreen() {
             ))}
           </ul>
           <ul className="dot-list small muted">
-            <li>공유가 끝나면 위치 삭제</li>
-            <li>거부해도 출발지를 직접 입력해 경로 조회 가능</li>
+            <li>공유가 끝나면 위치를 지워요</li>
+            <li>거부해도 출발지를 직접 입력해 경로를 볼 수 있어요</li>
           </ul>
           <div className="stack" style={{ gap: 10 }}>
             <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}>동의</button>

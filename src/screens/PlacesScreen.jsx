@@ -18,12 +18,12 @@ export default function PlacesScreen() {
     if (!name) return;
     setBusy(true);
     app.renamePlace(edit.id, name)
-      .then(() => { setEdit(null); app.showToast('이름 변경 완료'); })
+      .then(() => { setEdit(null); app.showToast('이름을 바꿨어요'); })
       .catch(x => app.showToast(x.message))
       .finally(() => setBusy(false));
   };
   const remove = p => app.removePlace(p.id)
-    .then(() => { setDel(null); app.showToast(p.name + ' 삭제 완료'); })
+    .then(() => { setDel(null); app.showToast(p.name + '을(를) 삭제했어요'); })
     .catch(x => app.showToast(x.message));
   // 즐겨찾기 한 칸 위·아래로 (집은 늘 맨 위)
   const move = (i, d) => {
@@ -61,7 +61,7 @@ export default function PlacesScreen() {
                     </form>
                   ) : del === p.id ? (
                     <>
-                      <div className="grow"><b>{p.name} 삭제?</b></div>
+                      <div className="grow"><b>{p.name}을(를) 삭제할까요?</b></div>
                       <button className="btn btn-danger btn-sm" onClick={() => remove(p)}>삭제</button>
                       <button className="btn btn-ghost btn-sm" onClick={() => setDel(null)}>취소</button>
                     </>

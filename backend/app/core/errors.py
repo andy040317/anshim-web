@@ -20,13 +20,13 @@ ApiError = AppError  # 예전 이름
 
 # 입력값 검사에서 걸렸을 때, 칸 이름별 안내 문구 (schemas 의 검사기가 직접 문구를 줄 때는 그 문구를 씀)
 FIELD_MSG = {
-    "id": "아이디 확인 필요",
-    "pw": "비밀번호 확인 필요",
-    "name": "이름 확인 필요",
-    "phone": "휴대폰 번호 확인 필요",
-    "email": "이메일 형식이 아님",
-    "lat": "위치 좌표 오류",
-    "lng": "위치 좌표 오류",
+    "id": "아이디를 확인해 주세요",
+    "pw": "비밀번호를 확인해 주세요",
+    "name": "이름을 확인해 주세요",
+    "phone": "휴대폰 번호를 확인해 주세요",
+    "email": "이메일 형식이 아니에요",
+    "lat": "위치 좌표가 올바르지 않아요",
+    "lng": "위치 좌표가 올바르지 않아요",
 }
 
 
@@ -43,7 +43,7 @@ def install(app: FastAPI):
             msg = msg.split(", ", 1)[-1]
         else:
             field = next((str(x) for x in reversed(err.get("loc", ())) if isinstance(x, str)), "")
-            msg = FIELD_MSG.get(field, "입력값 확인 필요")
+            msg = FIELD_MSG.get(field, "입력값을 확인해 주세요")
         # detail = FastAPI 기본 형식 (칸 이름 loc 으로 앱이 해당 입력란 아래에 문구를 띄움, 구현설계서 7.4)
         return JSONResponse({"code": "INVALID_INPUT", "message": msg,
                              "detail": jsonable_encoder(e.errors(), exclude={"ctx", "input", "url"})}, status_code=422)

@@ -56,7 +56,7 @@ class OsrmClient:
             raise OsrmError(f"경로 서버 응답 오류 ({e.code})") from None
         except (TimeoutError, urllib.error.URLError, OSError) as e:
             if isinstance(e, TimeoutError) or "timed out" in str(e):
-                raise OsrmError(f"경로 서버 응답 {timeout:g}초 넘게 없음") from None
+                raise OsrmError(f"경로 서버가 {timeout:g}초 넘게 응답하지 않아요") from None
             raise OsrmError("경로 서버 연결 실패") from None
         except ValueError:
             raise OsrmError("경로 서버 응답 형식 오류") from None

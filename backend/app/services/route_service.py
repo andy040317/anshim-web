@@ -30,7 +30,7 @@ def hour_of(depart_at):
 def check_service_area(point):
     """대구 밖이면 422 OUT_OF_AREA (SR-05)"""
     if not in_daegu(point, C.DAEGU_BOUNDS):
-        raise AppError(422, "OUT_OF_AREA", "서비스 지역(대구) 밖 경로는 조회 불가")
+        raise AppError(422, "OUT_OF_AREA", "서비스 지역(대구) 밖 경로는 찾을 수 없어요")
 
 
 def recommend(user: User, data: RouteIn, osrm, background) -> dict:
@@ -43,7 +43,7 @@ def recommend(user: User, data: RouteIn, osrm, background) -> dict:
     try:
         res = recommend_routes(origin, dest, hour, osrm, deadline_s=config.ROUTE_DEADLINE_S)
     except RiskDataMissing:
-        raise AppError(503, "RISK_DATA_MISSING", "위험도 데이터 없음") from None
+        raise AppError(503, "RISK_DATA_MISSING", "위험도 데이터가 없어요") from None
     out = {
         "hour": hour,
         "shortest": route_item(res["shortest"]),

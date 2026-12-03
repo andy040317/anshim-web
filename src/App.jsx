@@ -44,7 +44,7 @@ const SHEETS = { pick: PickSheet, share: ShareSheet, arrived: ArrivedSheet };
 
 // 시연용 목적지 (패널에서 화면으로 바로 이동할 때 사용)
 // 일반 공유 60분 만료 안내 (구현설계서 7.5.9)
-const SHARE_EXPIRED_MSG = '공유 시간(' + SHARE_EXPIRE_MIN + '분)이 지나 위치공유 종료';
+const SHARE_EXPIRED_MSG = '공유 시간(' + SHARE_EXPIRE_MIN + '분)이 지나 위치공유가 끝났어요';
 const DEMO_DEST = { lat: 35.8662, lng: 128.6052, name: '시연 목적지 (중구 삼덕동)', addr: '대구 중구 삼덕동' };
 
 // 오늘 h시 정각의 시각(ms) — 시연 도구에서 시간대를 고를 때 사용
@@ -131,7 +131,7 @@ export default function App({ onReset }) {
     setTimeout(async () => {
       if (demoRef.current.commError) {
         pushLog(method, path, '연결 실패', opts.note, local);
-        reject({ code: 'NETWORK', message: '서버 연결 실패. 인터넷 연결 확인 후 다시 시도' });
+        reject({ code: 'NETWORK', message: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요' });
         return;
       }
       try {
@@ -154,7 +154,7 @@ export default function App({ onReset }) {
   const srv = useCallback((method, path, body, opts = {}) => {
     if (demoRef.current.commError) {
       pushLog(method, path, '연결 실패', opts.note);
-      return Promise.reject({ code: 'NETWORK', message: '서버 연결 실패. 인터넷 연결 확인 후 다시 시도' });
+      return Promise.reject({ code: 'NETWORK', message: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요' });
     }
     return request(method, path, { body })
       .then(r => { pushLog(method, path, opts.status || 200, opts.note); return r; })
@@ -200,18 +200,18 @@ export default function App({ onReset }) {
   // ── 내 위치 (브라우저 Geolocation) ──
   const fallbackToDemo = reason => {
     setMyPos({ lat: DEMO_LOCATION.lat, lng: DEMO_LOCATION.lng, source: 'demo' });
-    if (reason) showToast(reason + ' · 시연 위치(대구 중구) 사용');
+    if (reason) showToast(reason + ' · 시연 위치(대구 중구)를 사용해요');
   };
   const locate = () => {
-    if (!('geolocation' in navigator)) { fallbackToDemo('위치 기능 미지원 브라우저'); return; }
+    if (!('geolocation' in navigator)) { fallbackToDemo('이 브라우저는 위치 기능을 지원하지 않아요'); return; }
     navigator.geolocation.getCurrentPosition(
       p => {
         const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
-        if (!inDaegu(pos)) { fallbackToDemo('현재 위치가 서비스 지역(대구) 밖'); return; }
+        if (!inDaegu(pos)) { fallbackToDemo('현재 위치가 서비스 지역(대구) 밖이에요'); return; }
         setMyPos({ ...pos, source: 'gps' });
         pushLog('EXT', 'Geolocation API', 200, '현재 위치 받음');
       },
-      err => fallbackToDemo(err.code === 1 ? '위치 권한 꺼짐. 브라우저 설정에서 이 사이트의 위치 권한 허용 필요' : '위치 확인 실패'),
+      err => fallbackToDemo(err.code === 1 ? '위치 권한이 꺼져 있어요. 브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요' : '위치를 확인하지 못했어요'),
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
     );
   };
@@ -243,15 +243,15 @@ export default function App({ onReset }) {
     setConsent(u.locationConsent); // 서버에 저장된 위치 동의 (처음이면 null → 동의 화면)
     setMe(u);
     setScreen(u.locationConsent === null ? 'consent' : 'main');
-    if (toast) showToast((u.nickname || u.name) + '님 로그인 완료');
+    if (toast) showToast((u.nickname || u.name) + '님, 반가워요');
   };
   const login = (id, pw) => {
     if (USE_SERVER) return srv('POST', '/auth/login', { id, pw }, { allow401: true }).then(r => enterAs(r.user, true));
     return call('POST', '/auth/login', () => {
       const u = users.find(x => x.id === id && x.pw === pw);
-      if (!u) fail(401, 'UNAUTHORIZED', '아이디 또는 비밀번호가 맞지 않음');
+      if (!u) fail(401, 'UNAUTHORIZED', '아이디 또는 비밀번호가 맞지 않아요');
       return u;
-    }).then(u => { setMe(u); setScreen(consent === null ? 'consent' : 'main'); showToast((u.nickname || u.name) + '님 로그인 완료'); });
+    }).then(u => { setMe(u); setScreen(consent === null ? 'consent' : 'main'); showToast((u.nickname || u.name) + '님, 반가워요'); });
   };
   // 앱을 열면 쿠키로 로그인 상태 확인 (구현설계서 7.3): 세션이 살아 있으면 바로 메인(또는 위치 동의), 401 이면 로그인 화면
   useEffect(() => {
@@ -266,7 +266,7 @@ export default function App({ onReset }) {
     loggedInRef.current = false;
     setGuardians([]); setPlaces([]); setShare(null); setMe(null); setGuide(null); setTrip(null); setSheet(null);
     setScreen('login');
-    showToast('로그인 시간이 지남. 다시 로그인 필요');
+    showToast('로그인 시간이 지났어요. 다시 로그인해 주세요');
   };
   // 아이디 중복 확인: 쓸 수 있으면 { available: true }, 이미 있으면 서버가 409 ID_DUPLICATED → { available: false }
   const checkId = id => (USE_SERVER
@@ -280,20 +280,20 @@ export default function App({ onReset }) {
   const sendEmailCode = email => (USE_SERVER
     ? srv('POST', '/auth/email-code', { email }, { status: 202, note: '이메일 인증번호 받기' })
     : call('POST', '/auth/email-code', () => {
-      if (users.some(u => u.email === email)) fail(409, 'EMAIL_DUPLICATED', '이미 가입된 이메일. 아이디 찾기 이용');
+      if (users.some(u => u.email === email)) fail(409, 'EMAIL_DUPLICATED', '이미 가입된 이메일이에요. 아이디 찾기를 이용해 주세요');
       const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
       fakeCodes.current[email] = { code, until: Date.now() + 600000, tries: 0, verified: false };
-      return { message: '인증번호를 보냄. 메일함(스팸함 포함) 확인', expiresIn: 600, resendIn: 60, devCode: code };
+      return { message: '인증번호를 보냈어요. 메일함(스팸함 포함)을 확인해 주세요', expiresIn: 600, resendIn: 60, devCode: code };
     }, { status: 202, note: '이메일 인증번호 받기' }));
   const verifyEmailCode = (email, code) => (USE_SERVER
     ? srv('POST', '/auth/email-verify', { email, code }, { note: '이메일 인증번호 확인' })
     : call('POST', '/auth/email-verify', () => {
       const c = fakeCodes.current[email];
-      if (!c || c.until <= Date.now()) fail(422, 'CODE_EXPIRED', '인증번호가 만료됨. 다시 받기 필요');
+      if (!c || c.until <= Date.now()) fail(422, 'CODE_EXPIRED', '인증번호가 만료됐어요. 다시 받아 주세요');
       if (c.code !== code) {
         c.tries += 1;
-        if (c.tries >= 5) { delete fakeCodes.current[email]; fail(422, 'CODE_EXPIRED', '5번 틀려 인증번호가 취소됨. 다시 받기 필요'); }
-        fail(422, 'CODE_MISMATCH', '인증번호가 맞지 않음 (남은 횟수 ' + (5 - c.tries) + '번)');
+        if (c.tries >= 5) { delete fakeCodes.current[email]; fail(422, 'CODE_EXPIRED', '5번 틀려 인증번호가 취소됐어요. 다시 받아 주세요'); }
+        fail(422, 'CODE_MISMATCH', '인증번호가 맞지 않아요 (남은 횟수 ' + (5 - c.tries) + '번)');
       }
       c.verified = true;
       return { verified: true };
@@ -301,15 +301,15 @@ export default function App({ onReset }) {
   const signup = data => (USE_SERVER
     ? srv('POST', '/auth/signup', data, { status: 201 })
     : call('POST', '/auth/signup', () => {
-      if (users.some(u => u.id === data.id)) fail(409, 'ID_DUPLICATED', '이미 사용 중인 아이디. 다른 아이디로 중복 확인 필요');
-      if (users.some(u => u.email === data.email)) fail(409, 'EMAIL_DUPLICATED', '이미 가입된 이메일. 아이디 찾기 이용');
-      if (!(fakeCodes.current[data.email] && fakeCodes.current[data.email].verified)) fail(403, 'EMAIL_NOT_VERIFIED', '이메일 인증 필요');
+      if (users.some(u => u.id === data.id)) fail(409, 'ID_DUPLICATED', '이미 사용 중인 아이디예요. 다른 아이디로 중복 확인해 주세요');
+      if (users.some(u => u.email === data.email)) fail(409, 'EMAIL_DUPLICATED', '이미 가입된 이메일이에요. 아이디 찾기를 이용해 주세요');
+      if (!(fakeCodes.current[data.email] && fakeCodes.current[data.email].verified)) fail(403, 'EMAIL_NOT_VERIFIED', '이메일 인증이 필요해요');
       setUsers(us => [...us, data]);
       return true;
-    }, { status: 201 })).then(() => { setPrefillId(data.id); setScreen('login'); showToast('가입 완료. 로그인 필요'); });
+    }, { status: 201 })).then(() => { setPrefillId(data.id); setScreen('login'); showToast('가입했어요. 로그인해 주세요'); });
   // 아이디·비밀번호 찾기 (구현설계서 4.4.4): 계정이 있든 없든 같은 안내 문구 (계정이 있는지 드러나지 않게)
   //   가짜 API 는 메일을 보낼 수 없어서 같은 문구만 돌려줌
-  const FIND_MSG = '입력한 정보와 맞는 계정이 있으면 가입한 이메일로 안내를 보냄';
+  const FIND_MSG = '입력한 정보와 맞는 계정이 있으면 가입한 이메일로 안내를 보냈어요';
   const findId = email => (USE_SERVER
     ? srv('POST', '/auth/find-id', { email }, { status: 202, note: '아이디 찾기' })
     : call('POST', '/auth/find-id', () => ({ message: FIND_MSG }), { status: 202, note: '아이디 찾기' }));
@@ -332,7 +332,7 @@ export default function App({ onReset }) {
   };
   // 로그인 직후 동의 화면에서 고를 때
   const decideConsent = ok => changeConsent(ok)
-    .then(() => { setScreen('main'); if (!ok) showToast('출발지를 검색하거나 지도에서 선택'); })
+    .then(() => { setScreen('main'); if (!ok) showToast('출발지를 검색하거나 지도에서 골라 주세요'); })
     .catch(e => { showToast(e.message); throw e; });
   const logout = () => {
     if (share && share.status === 'active') endShare('user'); // 로그아웃하면 진행 중인 공유도 끝냄
@@ -351,8 +351,8 @@ export default function App({ onReset }) {
     : call('DELETE', '/users/me', () => {
       // 가짜 API 도 서버와 같은 규칙
       const u = users.find(x => x.id === me.id);
-      if (!u || u.pw !== pw) fail(403, 'FORBIDDEN', '비밀번호가 맞지 않음');
-      if (sos && sos.id) fail(409, 'SOS_ACTIVE', 'SOS 진행 중에는 탈퇴 불가. SOS 종료 후 다시 시도');
+      if (!u || u.pw !== pw) fail(403, 'FORBIDDEN', '비밀번호가 맞지 않아요');
+      if (sos && sos.id) fail(409, 'SOS_ACTIVE', 'SOS 진행 중에는 탈퇴할 수 없어요. SOS를 끝낸 뒤 다시 시도해 주세요');
       setUsers(list => list.filter(x => x.id !== me.id));
     }, { status: 204, note: '회원 탈퇴' }))
     .then(() => {
@@ -362,7 +362,7 @@ export default function App({ onReset }) {
       setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null);
       setStartPick(null); setDestPick(null); setGuardianPick(null);
       setScreen('login');
-      showToast('탈퇴 완료');
+      showToast('탈퇴했어요');
     });
   // 비밀번호 바꾸기 (내 정보 → 비밀번호 변경). 서버가 다른 기기의 로그인은 끊고 지금 기기는 유지
   const changePassword = (currentPw, newPw) => (USE_SERVER
@@ -370,8 +370,8 @@ export default function App({ onReset }) {
     : call('PUT', '/users/me/password', () => {
       // 가짜 API 도 서버와 같은 규칙
       const u = users.find(x => x.id === me.id);
-      if (!u || u.pw !== currentPw) fail(403, 'FORBIDDEN', '현재 비밀번호가 맞지 않음');
-      if (currentPw === newPw) fail(422, 'INVALID_INPUT', '현재 비밀번호와 다른 비밀번호 입력 필요');
+      if (!u || u.pw !== currentPw) fail(403, 'FORBIDDEN', '현재 비밀번호가 맞지 않아요');
+      if (currentPw === newPw) fail(422, 'INVALID_INPUT', '현재 비밀번호와 다른 비밀번호를 입력해 주세요');
       setUsers(list => list.map(x => (x.id === me.id ? { ...x, pw: newPw } : x)));
     }, { status: 204, note: '비밀번호 변경' }));
   // 탈퇴를 막고 있는 SOS 끝내기 (앱이 SOS 화면을 이미 닫아 버린 경우에도 서버의 SOS 를 종료)
@@ -392,8 +392,8 @@ export default function App({ onReset }) {
     ? srv('PATCH', '/users/me', data, { note: '내 정보 수정' })
     : call('PATCH', '/users/me', () => {
       if (data.email && data.email !== me.email) {
-        if (users.some(u => u.email === data.email)) fail(409, 'EMAIL_DUPLICATED', '이미 다른 계정이 쓰는 이메일');
-        if (!(fakeCodes.current[data.email] && fakeCodes.current[data.email].verified)) fail(403, 'EMAIL_NOT_VERIFIED', '새 이메일 인증 필요');
+        if (users.some(u => u.email === data.email)) fail(409, 'EMAIL_DUPLICATED', '이미 다른 계정이 쓰는 이메일이에요');
+        if (!(fakeCodes.current[data.email] && fakeCodes.current[data.email].verified)) fail(403, 'EMAIL_NOT_VERIFIED', '새 이메일 인증이 필요해요');
       }
       const n = { ...me };
       if (data.name !== undefined) n.name = data.name.trim();
@@ -425,7 +425,7 @@ export default function App({ onReset }) {
     const keep = n => setPlaces(l => (body.kind === 'home' ? [n, ...l.filter(x => x.kind !== 'home')] : [...l, n]));
     if (USE_SERVER) return srv('POST', '/favorites', body, { status: 201, note: body.kind === 'home' ? '집으로 저장' : '즐겨찾기에 저장' }).then(n => { keep(n); return n; });
     return call('POST', '/favorites', () => {
-      if (body.kind === 'fav' && favs.length >= 30) fail(422, 'INVALID_INPUT', '즐겨찾기는 30곳까지 저장 가능');
+      if (body.kind === 'fav' && favs.length >= 30) fail(422, 'INVALID_INPUT', '즐겨찾기는 30곳까지 저장할 수 있어요');
       const n = { ...body, id: body.kind === 'home' && home ? home.id : Date.now() };
       keep(n); return n;
     }, { status: 201, note: body.kind === 'home' ? '집으로 저장' : '즐겨찾기에 저장' });
@@ -458,16 +458,16 @@ export default function App({ onReset }) {
   /* ── 지도에서 고른 지점 ── */
   const openPick = p => { setPickPoint(p); setSheet('pick'); };
   const choosePlace = (role, place) => {
-    if (role === 'start') { setStartPick(place); showToast('출발지 설정 완료'); }
-    else { setDestPick(place); showToast('목적지 설정 완료'); }
+    if (role === 'start') { setStartPick(place); showToast('출발지를 정했어요'); }
+    else { setDestPick(place); showToast('목적지를 정했어요'); }
     setSheet(null);
   };
 
   /* ── 경로 ── */
   const requestRoutes = (dest, opts = {}) => {
     const start = opts.start || routeStart();
-    if (!start) { showToast('출발지 먼저 선택 필요'); return Promise.resolve(); }
-    if (distM(start, dest) <= ARRIVE_M) { showToast('출발지와 도착지가 너무 가까움 (30m 이내)'); return Promise.resolve(); }
+    if (!start) { showToast('출발지를 먼저 골라 주세요'); return Promise.resolve(); }
+    if (distM(start, dest) <= ARRIVE_M) { showToast('출발지와 도착지가 너무 가까워요 (30m 이내)'); return Promise.resolve(); }
     // 출발 시각(0~23시): 앱 시계의 지금 시각 (7시 30분이면 7시). '다시 시도'는 처음 계산한 시각(opts.hour)을 그대로 씀
     const hour = opts.hour ?? new Date(clock()).getHours();
     const night = NIGHT_HOURS.includes(hour);
@@ -486,7 +486,7 @@ export default function App({ onReset }) {
   //   서버 주소가 없을 때: 같은 계산을 브라우저에서 (router.js findRoutes)
   const searchRoutes = (start, dest, hour, departAt, note) => {
     if (USE_SERVER) {
-      if (demoRef.current.routeFail) return Promise.reject({ code: 'NO_ROUTE', message: '이 목적지까지 도보 경로 생성 실패' });
+      if (demoRef.current.routeFail) return Promise.reject({ code: 'NO_ROUTE', message: '이 목적지까지 걷는 길을 찾지 못했어요' });
       const body = { origin: { lat: start.lat, lng: start.lng }, dest: { lat: dest.lat, lng: dest.lng, name: (dest.name || '목적지').slice(0, 100) }, departAt: toRealTime(departAt) };
       return srv('POST', '/routes', body, { note }).then(out => {
         // 서버가 비교한 후보·판정을 API 기록에 남김 (기록은 최신이 위 → 거꾸로 넣어야 ①②③ 순서)
@@ -496,8 +496,8 @@ export default function App({ onReset }) {
       });
     }
     return call('POST', '/routes', async () => {
-      if (demoRef.current.routeFail) fail(422, 'NO_ROUTE', '이 목적지까지 도보 경로 생성 실패');
-      if (!inDaegu(start) || !inDaegu(dest)) fail(422, 'OUT_OF_AREA', '서비스 지역(대구) 밖 경로는 조회 불가');
+      if (demoRef.current.routeFail) fail(422, 'NO_ROUTE', '이 목적지까지 걷는 길을 찾지 못했어요');
+      if (!inDaegu(start) || !inDaegu(dest)) fail(422, 'OUT_OF_AREA', '서비스 지역(대구) 밖 경로는 찾을 수 없어요');
       await loadFacilities();
       return findRoutes(start, dest, hour, pushLog);
     }, { delay: 50, note });
@@ -517,7 +517,7 @@ export default function App({ onReset }) {
     setScreen('guide');
     // 공유가 실패해도 안내는 계속하되, 실패했다는 건 알려 줌 (예: 서버에 위치 동의가 저장되지 않은 경우)
     // 받는 사람: 보호자 화면에서 위치 받기를 체크한 보호자
-    if (withShare && receivers.length) createShare(receivers.map(g => g.id), 'normal').catch(e => showToast('위치공유 시작 실패. ' + e.message));
+    if (withShare && receivers.length) createShare(receivers.map(g => g.id), 'normal').catch(e => showToast('위치공유를 시작하지 못했어요. ' + e.message));
   };
   const endGuide = () => {
     if (share && share.status === 'active' && share.type === 'normal') endShare('user');
@@ -553,7 +553,7 @@ export default function App({ onReset }) {
         setGuide(x => (x && x.key === g.key
           ? { ...x, key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine, darkRuns: r.darkRuns }, total: pathLength(r.pts), d: 0, offCount: 0, deviated: false, devPos: null, routeName: r.name, rerouting: false, rerouteFailed: false }
           : x));
-        showToast(r.engine === 'osrm' ? '새 경로로 안내' : '새 경로를 찾지 못함 · 목적지 방향(직선)으로 안내');
+        showToast(r.engine === 'osrm' ? '새 경로로 안내해요' : '새 경로를 찾지 못해 목적지 방향(직선)으로 안내해요');
       })
       .catch(e => {
         setGuide(x => (x && x.key === g.key ? { ...x, rerouting: false, rerouteFailed: true } : x));
@@ -565,7 +565,7 @@ export default function App({ onReset }) {
   const deviatedKey = guide && guide.deviated && !guide.arrived ? guide.key : null;
   useEffect(() => {
     if (deviatedKey === null) return;
-    showNotify('안심귀갓길', '경로 이탈 · 새 경로 찾는 중', 'guide'); // 알림 권한이 있으면 휴대폰 알림도 (SIR-02). 화면에는 이탈 배너
+    showNotify('안심귀갓길', '경로를 벗어나 새 경로를 찾고 있어요', 'guide'); // 알림 권한이 있으면 휴대폰 알림도 (SIR-02). 화면에는 이탈 배너
     reroute().catch(e => showToast(e.message));
   }, [deviatedKey]);
   const skipToArrival = () => setGuide(g => g && ({ ...g, deviated: false, devPos: null, d: g.total, arrived: true }));
@@ -606,8 +606,8 @@ export default function App({ onReset }) {
         });
       },
       err => {
-        const msg = err.code === 1 ? '위치 권한 꺼짐. 안내를 멈춤. 위치 권한 허용 후 다시 시작'
-          : '위치 수신 안 됨. 실외로 이동하거나 잠시 대기';
+        const msg = err.code === 1 ? '위치 권한이 꺼져 안내를 멈췄어요. 위치 권한을 허용하고 다시 시작해 주세요'
+          : '위치를 받지 못하고 있어요. 실외로 나가거나 잠시 기다려 주세요';
         setGpsInfo(s => ({ ...s, error: msg }));
       },
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
@@ -636,7 +636,7 @@ export default function App({ onReset }) {
     if (sharing) endShare('arrived');
     setSheet('arrived');
     // 알림 권한이 있으면 휴대폰 알림도 (SIR-02). 화면에는 도착 안내 시트 (구현설계서 7.5.9 문구)
-    showNotify('안심귀갓길', '목적지 도착 · 안내 종료' + (sharing ? ' · 보호자 위치공유도 종료됨' : ''), 'guide');
+    showNotify('안심귀갓길', '목적지에 도착해 안내를 끝냈어요' + (sharing ? ' · 보호자 위치공유도 끝났어요' : ''), 'guide');
   }, [arrived]);
 
   /* ── 보호자·위치공유 ── */
@@ -650,7 +650,7 @@ export default function App({ onReset }) {
     : call('POST', '/guardians', () => {
       // 진짜 서버와 같게: 숫자만 저장, 같은 번호는 409
       const phone = g.phone.replace(/\D/g, '');
-      if (guardians.some(x => x.phone === phone)) fail(409, 'GUARDIAN_DUPLICATED', '이미 등록된 연락처');
+      if (guardians.some(x => x.phone === phone)) fail(409, 'GUARDIAN_DUPLICATED', '이미 등록된 연락처예요');
       const n = { name: g.name, phone, receive: g.receive !== false, id: Date.now() }; setGuardians(l => [...l, n]); return n;
     }, { status: 201 }));
   // 이름·번호·위치 받기 체크 수정 (receive 를 빼면 체크는 그대로)
@@ -658,7 +658,7 @@ export default function App({ onReset }) {
     ? srv('PUT', '/guardians/' + g.id, { name: g.name, phone: g.phone, receive: g.receive }).then(n => { setGuardians(l => l.map(x => (x.id === n.id ? n : x))); return n; })
     : call('PUT', '/guardians/' + g.id, () => {
       const phone = g.phone.replace(/\D/g, '');
-      if (guardians.some(x => x.id !== g.id && x.phone === phone)) fail(409, 'GUARDIAN_DUPLICATED', '이미 등록된 연락처');
+      if (guardians.some(x => x.id !== g.id && x.phone === phone)) fail(409, 'GUARDIAN_DUPLICATED', '이미 등록된 연락처예요');
       const old = guardians.find(x => x.id === g.id) || {};
       const n = { id: g.id, name: g.name, phone, receive: g.receive === undefined ? old.receive !== false : g.receive };
       setGuardians(l => l.map(x => (x.id === g.id ? n : x))); return n;
@@ -706,7 +706,7 @@ export default function App({ onReset }) {
       ? srv('POST', '/shares', shareBody(ids, type), { status: 201, note }).then(fromServerShare)
       : call('POST', '/shares', () => {
         // 진짜 서버와 똑같이: 위치 동의를 안 했으면 일반 공유는 거절 (SOS 긴급 공유는 동의와 상관없이 진행)
-        if (type === 'normal' && consent !== true) fail(403, 'CONSENT_REQUIRED', '위치 수집 동의 필요. 내 정보에서 변경 가능');
+        if (type === 'normal' && consent !== true) fail(403, 'CONSENT_REQUIRED', '위치 수집 동의가 필요해요. 내 정보에서 바꿀 수 있어요');
         const t = clock();
         return { id: makeToken(6), token: makeToken(22), type, guardianIds: ids, startedAt: t, expiresAt: t + SHARE_EXPIRE_MIN * 60000, status: 'active', last: { pos: posRef.current, at: t } };
       }, { status: 201, note });
@@ -804,7 +804,7 @@ export default function App({ onReset }) {
   const sendSosShare = ids => {
     const markReceive = () => setGuardians(l => l.map(g => (ids.includes(g.id) ? { ...g, receive: true } : g)));
     if (USE_SERVER) {
-      if (!sos || !sos.serverId) return Promise.reject({ message: '서버 연결 실패. 다시 시도해 주세요' });
+      if (!sos || !sos.serverId) return Promise.reject({ message: '서버 연결 실패. 다시 시도' });
       return srv('POST', '/sos/' + sos.serverId + '/share', { guardianIds: ids }, { status: 201, note: 'SOS 화면에서 고른 보호자에게 긴급 공유' })
         .then(r => { setShare(fromServerShare(r)); markReceive(); setSos(x => x && ({ ...x, shareFailed: false })); });
     }

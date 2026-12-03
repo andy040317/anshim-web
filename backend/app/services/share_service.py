@@ -14,8 +14,8 @@ from ..repositories import share_repo
 from ..schemas import LastPos, LocationIn, PublicDest, PublicShareOut, ShareIn, ShareOut
 from . import guardian_service
 
-GONE_MSG = {"arrived": "사용자가 목적지에 도착해 공유 종료", "user": "사용자가 공유를 종료함",
-            "sos": "긴급(SOS) 공유로 바뀌어 이 링크는 종료됨"}
+GONE_MSG = {"arrived": "목적지에 도착해 공유가 끝났어요", "user": "사용자가 공유를 끝냈어요",
+            "sos": "긴급(SOS) 공유로 바뀌어 이 링크는 닫혔어요"}
 
 
 # ── 응답 모양 ──
@@ -34,9 +34,9 @@ def share_out(s: Share, token: str | None = None) -> ShareOut:
 def gone(s: Share) -> AppError:
     """끝난 공유 → 410 SHARE_GONE. 위치는 주지 않고 상태·종료 사유·종류만 (만료는 status=expired, reason 없음)
     긴급 공유(일반 공유가 SOS 로 바뀐 것 포함)가 상황 종료로 닫혔으면 'SOS 로 바뀜'이 아니라 '긴급 상황 종료' 문구"""
-    msg = GONE_MSG.get(s.reason, "공유 시간(60분)이 지나 링크 만료")
+    msg = GONE_MSG.get(s.reason, "공유 시간(60분)이 지나 링크가 만료됐어요")
     if s.reason == "sos" and s.type == "sos":
-        msg = "긴급 상황 종료 · 공유 종료"
+        msg = "긴급 상황이 끝나 공유도 끝났어요"
     return AppError(410, "SHARE_GONE", msg, status=s.status, reason=s.reason, type=s.type)
 
 
@@ -97,9 +97,9 @@ def my_share(db: Session, user: User, share_id: int) -> Share:
     """내 공유 하나 (없음 → 404, 남의 것 → 403)"""
     s = share_repo.get(db, share_id)
     if s is None:
-        raise AppError(404, "NOT_FOUND", "공유 없음")
+        raise AppError(404, "NOT_FOUND", "공유가 없어요")
     if s.user_id != user.login_id:
-        raise AppError(403, "FORBIDDEN", "다른 사용자의 공유")
+        raise AppError(403, "FORBIDDEN", "다른 사용자의 공유예요")
     return s
 
 
@@ -107,10 +107,10 @@ def my_share(db: Session, user: User, share_id: int) -> Share:
 def create_share(db: Session, user: User, data: ShareIn) -> ShareOut:
     """동의 확인(일반) → 보호자 소유 확인 → 토큰 생성·해시 저장 → 만료 시각 → 저장"""
     if data.type == "normal" and user.location_consent is not True:
-        raise AppError(403, "CONSENT_REQUIRED", "위치 수집 동의 필요. 내 정보에서 변경 가능")
+        raise AppError(403, "CONSENT_REQUIRED", "위치 수집 동의가 필요해요. 내 정보에서 바꿀 수 있어요")
     ids = sorted(set(data.guardian_ids))
     if not ids:
-        raise AppError(422, "INVALID_INPUT", "공유할 보호자 1명 이상 선택 필요")
+        raise AppError(422, "INVALID_INPUT", "공유할 보호자를 1명 이상 골라 주세요")
     guardians = [guardian_service.get_owned(db, user.login_id, gid) for gid in ids]  # 없는 번호 404, 남의 보호자 403
     s, token = open_share(db, user, data.type, guardians, data.pos, data.dest, data.route)
     db.commit()
@@ -137,7 +137,7 @@ def get_public_share(db: Session, token: str) -> PublicShareOut:
     """보호자 조회: 링크 토큰만으로 (로그인 없음). 보호자 연락처는 넣지 않음 (SR-02)"""
     s = share_repo.get_by_token_hash(db, hash_token(token))
     if s is None:
-        raise AppError(404, "NOT_FOUND", "잘못된 링크. 링크 주소 확인 필요")
+        raise AppError(404, "NOT_FOUND", "잘못된 링크예요. 링크 주소를 확인해 주세요")
     if expire_if_due(db, s):
         db.commit()
     if not s.is_active():

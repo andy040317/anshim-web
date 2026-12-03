@@ -38,7 +38,7 @@ export default function SignupScreen() {
   // 인증번호 받기 (다시 받기도 같음)
   const sendCode = () => {
     const email = f.email.trim();
-    if (!emailOk(email)) { setErrs(p => ({ ...p, email: '이메일 형식이 아님' })); return; }
+    if (!emailOk(email)) { setErrs(p => ({ ...p, email: '이메일 형식이 아니에요' })); return; }
     setErrs(p => ({ ...p, email: undefined }));
     setMail(m => ({ ...m, step: 'sending', msg: '' }));
     app.sendEmailCode(email)
@@ -58,7 +58,7 @@ export default function SignupScreen() {
 
   // 받은 번호 확인
   const verifyCode = () => {
-    if (!/^\d{6}$/.test(code)) { setMail(m => ({ ...m, msg: '인증번호 6자리 입력 필요', kind: 'err' })); return; }
+    if (!/^\d{6}$/.test(code)) { setMail(m => ({ ...m, msg: '인증번호 6자리를 입력해 주세요', kind: 'err' })); return; }
     setMail(m => ({ ...m, step: 'verifying', msg: '' }));
     app.verifyEmailCode(f.email.trim(), code)
       .then(() => setMail(m => ({ ...m, step: 'verified', msg: '', kind: '' })))
@@ -78,13 +78,13 @@ export default function SignupScreen() {
     e.preventDefault();
     const er = {};
     const email = f.email.trim();
-    if (!f.name.trim() || f.name.trim().length > 20) er.name = '이름 입력 필요 (20자 이내)';
-    if (idState !== 'ok') er.id = idState === 'taken' ? '이미 사용 중인 아이디' : '아이디 중복 확인 필요';
-    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,200}$/.test(f.pw)) er.pw = '비밀번호는 8자 이상, 영문과 숫자 포함';
-    if (!f.pw2 || f.pw2 !== f.pw) er.pw2 = '비밀번호가 서로 다름';
-    if (!emailOk(email)) er.email = '이메일 형식이 아님';
-    else if (mail.step !== 'verified') er.email = '이메일 인증 필요';
-    if (!f.agree) er.agree = '필수 약관 동의 필요';
+    if (!f.name.trim() || f.name.trim().length > 20) er.name = '이름을 입력해 주세요 (20자 이내)';
+    if (idState !== 'ok') er.id = idState === 'taken' ? '이미 사용 중인 아이디예요' : '아이디 중복 확인이 필요해요';
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,200}$/.test(f.pw)) er.pw = '비밀번호는 8자 이상, 영문과 숫자를 넣어 주세요';
+    if (!f.pw2 || f.pw2 !== f.pw) er.pw2 = '비밀번호가 서로 달라요';
+    if (!emailOk(email)) er.email = '이메일 형식이 아니에요';
+    else if (mail.step !== 'verified') er.email = '이메일 인증이 필요해요';
+    if (!f.agree) er.agree = '필수 약관에 동의해 주세요';
     setErrs(er);
     setFormErr('');
     if (Object.keys(er).length) return;
@@ -100,8 +100,8 @@ export default function SignupScreen() {
     });
   };
 
-  const idMsg = errs.id || (idState === 'checking' ? '확인하는 중…' : idState === 'ok' ? '사용 가능한 아이디'
-    : idState === 'taken' ? '이미 사용 중인 아이디' : '영문 소문자·숫자 4~20자');
+  const idMsg = errs.id || (idState === 'checking' ? '확인하는 중…' : idState === 'ok' ? '쓸 수 있는 아이디예요'
+    : idState === 'taken' ? '이미 사용 중인 아이디예요' : '영문 소문자·숫자 4~20자로 입력해 주세요');
   const idKind = errs.id || idState === 'taken' ? 'err' : idState === 'ok' ? 'ok' : '';
 
   // 이메일 칸 문구·버튼
@@ -109,11 +109,11 @@ export default function SignupScreen() {
   const left = Math.max(0, Math.ceil((mail.until - now) / 1000));     // 번호 남은 시간(초)
   const resendLeft = Math.max(0, Math.ceil((mail.resendAt - now) / 1000));
   const expired = waiting && left === 0;
-  const emailMsg = errs.email || (verified ? '이메일 인증 완료' : '아이디·비밀번호 찾기에 사용 · 인증번호를 받아 확인');
+  const emailMsg = errs.email || (verified ? '이메일 인증을 마쳤어요' : '아이디·비밀번호 찾기에 써요 · 인증번호를 받아 확인해 주세요');
   const emailKind = errs.email ? 'err' : verified ? 'ok' : '';
   const sendLabel = mail.step === 'sending' ? '보내는 중…' : verified ? '인증 완료' : mail.step ? (resendLeft > 0 ? '다시 받기 ' + resendLeft + '초' : '다시 받기') : '인증번호 받기';
-  const codeMsg = mail.msg || (expired ? '인증번호가 만료됨. 다시 받기 필요'
-    : '남은 시간 ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' · 메일함(스팸함 포함) 확인');
+  const codeMsg = mail.msg || (expired ? '인증번호가 만료됐어요. 다시 받아 주세요'
+    : '남은 시간 ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' · 메일함(스팸함 포함)을 확인해 주세요');
   const codeKind = mail.msg ? mail.kind : expired ? 'err' : '';
 
   return (
@@ -125,7 +125,7 @@ export default function SignupScreen() {
           <Field id="su-id" label="아이디" value={f.id} onChange={v => set('id', v.toLowerCase())} autoComplete="username" msg={idMsg} msgKind={idKind}
             right={<button type="button" className="btn btn-secondary btn-sm" onClick={checkId} disabled={!f.id || idState === 'checking'}>중복 확인</button>} />
           <PasswordField id="su-pw" label="비밀번호" value={f.pw} onChange={v => set('pw', v)} autoComplete="new-password"
-            msg={errs.pw || '8자 이상, 영문과 숫자 포함'} msgKind={errs.pw ? 'err' : ''} />
+            msg={errs.pw || '8자 이상, 영문과 숫자를 넣어 주세요'} msgKind={errs.pw ? 'err' : ''} />
           <PasswordField id="su-pw2" label="비밀번호 확인" value={f.pw2} onChange={v => set('pw2', v)} autoComplete="new-password" msg={errs.pw2} msgKind="err" />
           <Field id="su-email" label="이메일" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com"
             value={f.email} onChange={v => set('email', v)} msg={emailMsg} msgKind={emailKind}

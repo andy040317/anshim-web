@@ -26,16 +26,16 @@ def test_지금_기기는_유지하고_다른_기기는_로그아웃(client):
 def test_지금_비밀번호가_틀리면_403(client):
     h = join(client, "pwuser3", "night2026")
     r = change(client, h, "wrong-pass1", "morning2027")
-    assert r.status_code == 403 and r.json()["message"] == "현재 비밀번호가 맞지 않음"
+    assert r.status_code == 403 and r.json()["message"] == "현재 비밀번호가 맞지 않아요"
     assert client.post("/auth/login", json={"id": "pwuser3", "pw": "night2026"}).status_code == 200
 
 
 def test_새_비밀번호_규칙과_같은_비밀번호(client):
     h = join(client, "pwuser4", "night2026")
     r = change(client, h, "night2026", "short1")
-    assert r.status_code == 422 and r.json()["message"] == "비밀번호는 8자 이상, 영문과 숫자 포함"
+    assert r.status_code == 422 and r.json()["message"] == "비밀번호는 8자 이상, 영문과 숫자를 넣어 주세요"
     r = change(client, h, "night2026", "night2026")
-    assert r.status_code == 422 and r.json()["message"] == "현재 비밀번호와 다른 비밀번호 입력 필요"
+    assert r.status_code == 422 and r.json()["message"] == "현재 비밀번호와 다른 비밀번호를 입력해 주세요"
 
 
 def test_로그인_안_하면_401(client):

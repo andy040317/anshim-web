@@ -15,8 +15,8 @@ export default function LoginScreen() {
   const submit = e => {
     e.preventDefault();
     const er = {};
-    if (!id.trim()) er.id = '아이디 입력 필요';
-    if (!pw) er.pw = '비밀번호 입력 필요';
+    if (!id.trim()) er.id = '아이디를 입력해 주세요';
+    if (!pw) er.pw = '비밀번호를 입력해 주세요';
     setErrs(er);
     if (Object.keys(er).length) return;
     setBusy(true);

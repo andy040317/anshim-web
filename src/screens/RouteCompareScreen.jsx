@@ -235,7 +235,7 @@ export default function RouteCompareScreen() {
     app.startGuide(withShare);
   };
   const allowPerm = () => app.changeConsent(true) // 서버에도 동의 저장 (App.jsx)
-    .then(() => { setNeedPerm(false); app.showToast('위치 권한 허용 완료 · 안내 시작 가능'); })
+    .then(() => { setNeedPerm(false); app.showToast('위치 권한을 허용했어요 · 안내를 시작할 수 있어요'); })
     .catch(e => app.showToast(e.message));
   const errTitle = { NETWORK: '서버 연결 실패', OUT_OF_AREA: '서비스 지역 밖', TOO_CLOSE: '이미 목적지 근처' }[t.error && t.error.code] || '경로를 만들지 못했어요';
   const ti = timeInfo(t.hour);
@@ -298,8 +298,8 @@ export default function RouteCompareScreen() {
                 <div className="banner banner-amber" role="alert">
                   <Icon name="lock" size={22} />
                   {withShare
-                    ? <div className="grow"><b>위치 수집 동의 필요. 내 정보에서 변경 가능</b></div>
-                    : <div className="grow"><b>안내에는 위치 권한 필요</b><small>권한 없이는 경로 확인만 가능</small></div>}
+                    ? <div className="grow"><b>위치 수집 동의가 필요해요. 내 정보에서 바꿀 수 있어요</b></div>
+                    : <div className="grow"><b>안내하려면 위치 권한이 필요해요</b><small>권한 없이는 경로만 볼 수 있어요</small></div>}
                   {withShare && <button className="btn btn-ghost btn-sm" onClick={() => app.go('myinfo')}>내 정보로</button>}
                   <button className="btn btn-amber btn-sm" onClick={allowPerm}>권한 허용</button>
                 </div>

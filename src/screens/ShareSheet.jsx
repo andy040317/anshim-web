@@ -34,8 +34,8 @@ export default function ShareSheet() {
   );
 
   const create = () => {
-    if (!picked.length) { setErr({ message: '공유할 보호자 1명 이상 선택 필요' }); return; }
-    if (!agree) { setErr({ message: '위치공유 동의 후 링크 생성 가능' }); return; }
+    if (!picked.length) { setErr({ message: '공유할 보호자를 1명 이상 골라 주세요' }); return; }
+    if (!agree) { setErr({ message: '위치공유에 동의해야 링크를 만들 수 있어요' }); return; }
     setBusy(true);
     setErr(null);
     app.createShare(picked, 'normal').then(s => setMade(s)).catch(e => setErr({ message: e.message, code: e.code })).finally(() => setBusy(false));
@@ -50,14 +50,14 @@ export default function ShareSheet() {
     const names = targets.map(g => g.name).join(', ');
     return (
       <Sheet label="위치공유 링크" onClose={close}>
-        <div className="sheet-hero"><span className="big-ic good"><Icon name="link" size={26} /></span><h2>{made ? '공유 링크 생성 완료' : '공유 중인 링크'}</h2><p className="muted">보호자에게 링크 보내기{names ? ' · ' + names : ''}</p></div>
+        <div className="sheet-hero"><span className="big-ic good"><Icon name="link" size={26} /></span><h2>{made ? '공유 링크를 만들었어요' : '공유 중인 링크'}</h2><p className="muted">보호자에게 링크를 보내 주세요{names ? ' · ' + names : ''}</p></div>
         {/* 위치를 아직 못 받았어도 공유는 시작함. 보호자 화면은 위치를 받을 때까지 '아직 위치를 받지 못함' (구현설계서 7.5.11) */}
-        {!app.currentPos && <p className="note-box">위치를 받으면 보호자 화면에 표시</p>}
+        {!app.currentPos && <p className="note-box">위치를 받으면 보호자 화면에 보여줘요</p>}
         {/* 문자로 보내기(큰 버튼) · 카카오톡 등 다른 앱 · 복사 + 보낼 내용 미리보기 (components/SendLinkButtons.jsx) */}
         <SendLinkButtons send={send} phones={targets.map(g => g.phone)} title="안심귀갓길 위치공유" />
         <ul className="dot-list small muted">
-          <li>보낸 뒤 이 앱으로 돌아와야 위치가 계속 전송됨 (앱이 화면에 떠 있을 때만 5초마다 전송)</li>
-          <li>문자 실제 발송 여부는 앱이 알 수 없어 ‘보냄’으로 표시하지 않음</li>
+          <li>보낸 뒤 이 앱으로 돌아와야 위치가 계속 전송돼요 (앱이 화면에 떠 있을 때만 5초마다 보내요)</li>
+          <li>문자를 실제로 보냈는지는 앱이 알 수 없어 ‘보냄’으로 표시하지 않아요</li>
         </ul>
         <div className="btn-row">
           {/* 서버 모드: 진짜 보호자 링크를 새 탭으로 엶. 서버 없는 시연: 앱 안의 보호자 시점 화면 */}
@@ -74,7 +74,7 @@ export default function ShareSheet() {
   return (
     <Sheet label="위치공유 시작" onClose={close}>
       <h2>보호자에게 위치 공유</h2>
-      <p className="muted small">고른 보호자는 로그인 없이 링크로 내 위치와 이동 경로 조회 가능</p>
+      <p className="muted small">받는 사람은 로그인 없이 링크로 내 위치와 이동 경로를 볼 수 있어요</p>
       {/* 받는 사람: 보호자 화면에서 체크한 보호자. 여기서는 고르지 않고 보여주기만 함 */}
       <div className="recv-row">
         <span className="share-ic"><Icon name="users" size={18} /></span>
@@ -83,11 +83,11 @@ export default function ShareSheet() {
         <button type="button" className="link-btn small" onClick={pickFrom}>보호자 화면에서 변경</button>
       </div>
       <ul className="dot-list small muted">
-        <li>보호자에게 보이는 정보: 현재 위치·목적지·경로·수신 시각</li>
-        <li>도착하거나 직접 종료하면 링크 바로 닫힘</li>
-        <li>{SHARE_EXPIRE_MIN}분이 지나면 자동 만료</li>
-        <li>공유가 끝난 위치 정보는 삭제</li>
-        <li>링크를 받은 사람은 누구나 위치를 볼 수 있으니 보호자에게만 전달</li>
+        <li>보호자에게 보이는 정보: 현재 위치·목적지·경로·수신 시각이에요</li>
+        <li>도착하거나 직접 끝내면 링크가 바로 닫혀요</li>
+        <li>{SHARE_EXPIRE_MIN}분이 지나면 자동으로 만료돼요</li>
+        <li>공유가 끝난 위치 정보는 지워요</li>
+        <li>링크를 받은 사람은 누구나 위치를 볼 수 있으니 보호자에게만 보내 주세요</li>
       </ul>
       <label className="check" htmlFor="share-agree">
         <input id="share-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />

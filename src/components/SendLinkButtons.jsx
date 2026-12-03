@@ -19,11 +19,11 @@ export default function SendLinkButtons({ send, phones, title, sos = false }) {
   const openSms = () => { window.location.href = smsHref(phones, send.msg); };
   // 카카오톡 등 다른 앱: 폰의 공유 창. 사용자가 창을 닫은 건 실패로 보지 않음
   const openShare = () => webShare({ title, text: send.intro, url: send.link })
-    .then(ok => { if (!ok) app.showToast('공유 창을 열 수 없음 · 복사해서 보내기'); });
+    .then(ok => { if (!ok) app.showToast('공유 창을 열 수 없어요. 복사해서 보내 주세요'); });
   // 복사: 안내 문구 + 링크. 클립보드가 막혀 있으면 아래 미리보기를 길게 눌러 복사하도록 안내
   const copy = () => {
-    const fail = () => app.showToast('복사 실패. 아래 내용을 길게 눌러 직접 복사');
-    try { navigator.clipboard.writeText(send.msg).then(() => app.showToast('링크와 안내 문구 복사됨'), fail); } catch (e) { fail(); }
+    const fail = () => app.showToast('복사하지 못했어요. 아래 내용을 길게 눌러 직접 복사해 주세요');
+    try { navigator.clipboard.writeText(send.msg).then(() => app.showToast('링크와 안내 문구를 복사했어요'), fail); } catch (e) { fail(); }
   };
 
   // 큰 버튼 1개 + 작은 버튼 (SOS 화면은 SOS 전용 색)

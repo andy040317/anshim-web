@@ -34,7 +34,7 @@ async function osrmRoute(coords, alternatives, log, note) {
     log && log('EXT', 'OSRM 도보 경로', 200, note + ' · 후보 ' + data.routes.length + '개');
     return data.routes;
   } catch (e) {
-    const msg = e.name === 'AbortError' ? '경로 서버 응답 8초 넘게 없음' : e.message;
+    const msg = e.name === 'AbortError' ? '경로 서버가 8초 넘게 응답하지 않아요' : e.message;
     log && log('EXT', 'OSRM 도보 경로', 'ERR', note + ' · ' + msg);
     throw new Error(msg);
   } finally {

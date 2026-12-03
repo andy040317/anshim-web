@@ -21,7 +21,7 @@ export default function MyInfoScreen() {
     const next = denied; // 지금 거부 상태면 동의로, 아니면 철회로
     setConfirm(null);
     app.changeConsent(next)
-      .then(() => app.showToast(next ? '위치 사용 동의 완료' : '위치 동의 철회 · 위치 추적과 공유 중단'))
+      .then(() => app.showToast(next ? '위치 사용에 동의했어요' : '위치 동의를 철회했어요 · 위치 추적과 공유를 멈췄어요'))
       .catch(e => app.showToast(e.message));
   };
 
@@ -32,15 +32,15 @@ export default function MyInfoScreen() {
     if (!next) { setNotifyPref(false); setPref(false); return; }
     const p = perm === 'granted' ? 'granted' : await askNotify();
     setPerm(p);
-    if (p !== 'granted') { app.showToast('알림 꺼짐 · 이탈·도착 안내는 화면 배너로 표시'); return; }
+    if (p !== 'granted') { app.showToast('알림이 꺼져 있어요 · 이탈·도착 안내는 화면 배너로 보여줘요'); return; }
     setNotifyPref(true); setPref(true);
-    showNotify('안심귀갓길', '이탈·도착 알림 켜짐', 'test'); // 알림이 실제로 뜨는지 바로 확인
+    showNotify('안심귀갓길', '이탈·도착 알림을 켰어요', 'test'); // 알림이 실제로 뜨는지 바로 확인
   };
   const notifHint = {
-    unsupported: '알림 꺼짐 · 이탈·도착 안내는 화면 배너로 표시 (이 브라우저는 알림 미지원. 아이폰은 홈 화면에 추가하면 사용 가능)',
-    denied: '알림 꺼짐 · 이탈·도착 안내는 화면 배너로 표시 (브라우저의 사이트 설정에서 허용 가능)',
-    default: '켜면 브라우저가 알림 허용 여부를 물어봄',
-    granted: notifOn ? '경로 이탈·목적지 도착 때 휴대폰 알림' : '알림 꺼짐 · 이탈·도착 안내는 화면 배너로 표시',
+    unsupported: '알림이 꺼져 있어요 · 이탈·도착 안내는 화면 배너로 보여줘요 (이 브라우저는 알림을 지원하지 않아요. 아이폰은 홈 화면에 추가하면 쓸 수 있어요)',
+    denied: '알림이 꺼져 있어요 · 이탈·도착 안내는 화면 배너로 보여줘요 (브라우저의 사이트 설정에서 허용할 수 있어요)',
+    default: '켜면 브라우저가 알림 허용 여부를 물어봐요',
+    granted: notifOn ? '경로를 벗어나거나 목적지에 도착하면 휴대폰으로 알려줘요' : '알림이 꺼져 있어요 · 이탈·도착 안내는 화면 배너로 보여줘요',
   }[perm];
 
   return (
@@ -71,13 +71,13 @@ export default function MyInfoScreen() {
           <section className="set-group" aria-label="권한과 알림">
             <h2 className="sec-label">권한과 알림</h2>
             <div className="set-row">
-              <div className="grow"><b>위치 정보 사용</b><small>{denied ? '동의 안 함 · 출발지 직접 선택' : '동의함 · 안내·공유 종료 시 삭제'}</small></div>
+              <div className="grow"><b>위치 정보 사용</b><small>{denied ? '동의하지 않았어요 · 출발지를 직접 골라요' : '동의했어요 · 안내·공유가 끝나면 위치를 지워요'}</small></div>
               <button className="btn btn-ghost btn-sm" onClick={denied ? toggleConsent : () => setConfirm('consent')}>{denied ? '동의하기' : '동의 철회'}</button>
             </div>
             {/* 동의를 끄기 전 확인 (구현설계서 7.5.14) */}
             {confirm === 'consent' && (
               <div className="set-row" role="alertdialog" aria-label="위치 동의 끄기 확인">
-                <div className="grow"><b>동의를 끄면 진행 중인 위치공유가 종료됨</b></div>
+                <div className="grow"><b>동의를 끄면 진행 중인 위치공유가 끝나요</b></div>
                 <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
                 <button className="btn btn-danger btn-sm" onClick={toggleConsent}>끄기</button>
               </div>
@@ -88,7 +88,7 @@ export default function MyInfoScreen() {
           <section className="set-group" aria-label="화면 모드">
             <h2 className="sec-label">화면 모드</h2>
             <div role="radiogroup" aria-label="화면 모드">
-              {[['system', '시스템 설정 따르기', '폰 설정에 맞춰 바뀜'], ['light', '밝은 화면', ''], ['dark', '어두운 화면', '']].map(([k, label, hint]) => (
+              {[['system', '시스템 설정 따르기', '폰 설정에 맞춰 바뀌어요'], ['light', '밝은 화면', ''], ['dark', '어두운 화면', '']].map(([k, label, hint]) => (
                 <button key={k} className="set-row set-link theme-opt" role="radio" aria-checked={app.themePref === k ? 'true' : 'false'} onClick={() => app.chooseTheme(k)}>
                   <span className="grow"><b>{label}</b>{hint && <small>{hint}</small>}</span>
                   {app.themePref === k && <Icon name="check" size={20} />}
@@ -99,20 +99,20 @@ export default function MyInfoScreen() {
           <section className="set-group" aria-label="계정">
             <h2 className="sec-label">계정</h2>
             <div className="set-row">
-              <div className="grow"><b>비밀번호</b><small>바꾸면 다른 기기는 로그아웃됨</small></div>
+              <div className="grow"><b>비밀번호</b><small>바꾸면 다른 기기는 로그아웃돼요</small></div>
               <button className="btn btn-ghost btn-sm" onClick={() => setPwOpen(true)}>비밀번호 변경</button>
             </div>
           </section>
           <section className="set-group" aria-label="서비스 정보">
             <h2 className="sec-label">서비스 정보</h2>
             <div className="set-row"><div className="grow"><b>서비스 지역</b><small>대구광역시 전체 (군위군 포함)</small></div></div>
-            <div className="set-row"><div className="grow"><b>위험도 안내</b><small>경로끼리 비교하기 위한 상대 지표 · 실제 안전을 보장하지 않음</small></div></div>
+            <div className="set-row"><div className="grow"><b>위험도 안내</b><small>경로끼리 비교하기 위한 상대 지표예요 · 실제 안전을 보장하지 않아요</small></div></div>
             {/* 지금 반영된 데이터: public/data/risk/ (구간 위험도) + public/data/*.json (안전시설 위치) 기준 */}
             <div className="set-row"><div className="grow"><b>지금 반영된 데이터</b><small>위험도: 범죄주의구간·시간대별 유동인구·CCTV·안전비상벨·보안등·유흥주점·길 종류 · 안전시설: 지구대·파출소·119안전센터·편의점 (대구 기준)</small></div></div>
           </section>
           {confirm === 'logout' ? (
             <div className="set-row" role="alertdialog" aria-label="로그아웃 확인">
-              <div className="grow"><b>로그아웃?</b></div>
+              <div className="grow"><b>로그아웃할까요?</b></div>
               <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
               <button className="btn btn-primary btn-sm" onClick={app.logout}>로그아웃</button>
             </div>

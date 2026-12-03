@@ -66,9 +66,9 @@ def _my_sos(db: Session, user: User, sos_id: int):
     """내 SOS 기록 하나 (없음 → 404, 남의 것 → 403)"""
     ev = sos_repo.get(db, sos_id)
     if ev is None:
-        raise AppError(404, "NOT_FOUND", "SOS 기록 없음")
+        raise AppError(404, "NOT_FOUND", "SOS 기록이 없어요")
     if ev.user_id != user.login_id:
-        raise AppError(403, "FORBIDDEN", "다른 사용자의 SOS")
+        raise AppError(403, "FORBIDDEN", "다른 사용자의 SOS예요")
     return ev
 
 
@@ -78,12 +78,12 @@ def share_sos(db: Session, user: User, sos_id: int, guardian_ids: list[int]) -> 
     고른 보호자는 위치 받기도 체크함 (다음 SOS 부터는 바로 공유). 이미 긴급 공유 중이면 409"""
     ev = _my_sos(db, user, sos_id)
     if ev.ended_at is not None:
-        raise AppError(409, "SOS_ENDED", "이미 종료된 SOS")
+        raise AppError(409, "SOS_ENDED", "이미 종료된 SOS예요")
     if ev.share is not None and ev.share.status == "active":
-        raise AppError(409, "SHARE_ACTIVE", "이미 긴급 공유 중")
+        raise AppError(409, "SHARE_ACTIVE", "이미 긴급 공유 중이에요")
     ids = sorted(set(guardian_ids))
     if not ids:
-        raise AppError(422, "INVALID_INPUT", "공유할 보호자 1명 이상 선택 필요")
+        raise AppError(422, "INVALID_INPUT", "공유할 보호자를 1명 이상 골라 주세요")
     guardians = [guardian_service.get_owned(db, user.login_id, gid) for gid in ids]  # 없는 번호 404, 남의 보호자 403
     guardian_repo.set_receive(db, guardians)
     pos = LatLng(lat=ev.lat, lng=ev.lng) if ev.lat is not None else None

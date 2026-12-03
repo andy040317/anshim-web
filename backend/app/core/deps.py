@@ -16,15 +16,15 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     """쿠키 없음, 세션 없음, 만료 → 401 UNAUTHORIZED (만료된 행은 이 자리에서 지움)"""
     token = request.cookies.get(SESSION_COOKIE)
     if not token or len(token) > 100:
-        raise AppError(401, "UNAUTHORIZED", "로그인 필요")
+        raise AppError(401, "UNAUTHORIZED", "로그인해 주세요")
     sess = session_repo.get(db, hash_token(token))
     if sess is None:
-        raise AppError(401, "UNAUTHORIZED", "로그인 필요")
+        raise AppError(401, "UNAUTHORIZED", "로그인해 주세요")
     if as_utc(sess.expires_at) <= now_utc():
         session_repo.delete(db, sess.id)
         db.commit()
-        raise AppError(401, "UNAUTHORIZED", "로그인 시간이 지남. 다시 로그인 필요")
+        raise AppError(401, "UNAUTHORIZED", "로그인 시간이 지났어요. 다시 로그인해 주세요")
     user = user_repo.get_by_id(db, sess.user_id)
     if user is None:
-        raise AppError(401, "UNAUTHORIZED", "로그인 필요")
+        raise AppError(401, "UNAUTHORIZED", "로그인해 주세요")
     return user

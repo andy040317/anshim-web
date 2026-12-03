@@ -219,11 +219,11 @@ py scripts/prepare_map_layers.py
 
 | 증상 | 확인할 것 |
 |---|---|
-| "카카오 키 없음" | `.env` 파일 이름(앞에 점), 키 값, 서버 재실행. 배포 사이트면 Vercel Environment Variables + Redeploy |
-| "지도 준비 실패" | 지금 주소(`http://localhost:5173` 또는 `https://○○.vercel.app`)가 카카오에 등록됐는지, 카카오맵 사용 설정 ON |
+| "카카오 키가 없어요" | `.env` 파일 이름(앞에 점), 키 값, 서버 재실행. 배포 사이트면 Vercel Environment Variables + Redeploy |
+| "지도를 준비하지 못했어요" | 지금 주소(`http://localhost:5173` 또는 `https://○○.vercel.app`)가 카카오에 등록됐는지, 카카오맵 사용 설정 ON |
 | 경로가 직선으로만 나옴 | 공개 경로 서버 연결 실패 (잠시 뒤 다시 시도). `API 기록` 탭에서 사유 확인 |
 | 지도가 회색 | 브라우저 창 크기를 한 번 바꿔 본다. F12 → Console 에러 확인 |
 | 안내 중 "실제 위치 수신 안 됨" | 브라우저 위치 권한 허용, 폰은 HTTPS 주소인지 확인, 안 되면 배너의 "시연 이동" |
 | 지구대·편의점·보안등이 안 보임 | `public/data/`에 police·stores·lamps.json이 있는지 (`py scripts/prepare_map_layers.py`) |
-| "서버 연결 실패" | Render 무료 서버는 잠들어 있으면 깨는 데 1분쯤 걸린다. 발표 전에 `https://○○.onrender.com/health`를 한 번 열어 둔다. 계속 안 되면 Vercel의 `VITE_API_URL` 값 확인 |
+| "서버에 연결하지 못했어요" | Render 무료 서버는 잠들어 있으면 깨는 데 1분쯤 걸린다. 발표 전에 `https://○○.onrender.com/health`를 한 번 열어 둔다. 계속 안 되면 Vercel의 `VITE_API_URL` 값 확인 |
 | 새로고침하면 가입한 아이디로 로그인이 안 됨 | `VITE_API_URL`이 비어 있어서 가짜 API로 동작 중이다 (가짜 API는 새로고침하면 지워진다) |
