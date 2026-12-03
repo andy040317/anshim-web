@@ -1,5 +1,6 @@
 // 내 정보 (FR-02, SIR-02): 프로필(사진·닉네임), 개인정보 관리·저장한 장소로 가기, 위치 동의 변경, 이탈·도착 알림 켜기, 비밀번호 변경, 로그아웃
 // 회원 탈퇴는 개인정보 관리 화면(PrivacyScreen)으로 옮김
+// 화면 모드: 오른쪽 위 해·달 버튼으로 밝은/어두운 화면 전환 (누르면 그 선택을 기억). '화면 모드' 목록에 '시스템 설정 따르기'
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { TopBar, TabBar, Switch, Avatar } from '../components/ui';
@@ -44,7 +45,13 @@ export default function MyInfoScreen() {
 
   return (
     <div className="screen">
-      <TopBar title="내 정보" />
+      {/* 해·달 버튼: 지금이 어두운 화면이면 해(밝은 화면으로), 밝은 화면이면 달(어두운 화면으로) */}
+      <TopBar title="내 정보" right={
+        <button className="icon-btn" aria-label={app.theme === 'dark' ? '밝은 화면으로' : '어두운 화면으로'}
+          onClick={() => app.chooseTheme(app.theme === 'dark' ? 'light' : 'dark')}>
+          <Icon name={app.theme === 'dark' ? 'sun' : 'moon'} size={22} />
+        </button>
+      } />
       <div className="scroll pad">
         <div className="stack">
           {/* 프로필: 사진(없으면 이름 첫 글자) + 앱 안 이름(닉네임, 없으면 실명). 누르면 개인정보 관리 */}
@@ -77,6 +84,17 @@ export default function MyInfoScreen() {
             )}
             <Switch checked={notifOn} onChange={toggleNotif} label="이탈·도착 알림" hint={notifHint}
               disabled={perm === 'unsupported' || perm === 'denied'} />
+          </section>
+          <section className="set-group" aria-label="화면 모드">
+            <h2 className="sec-label">화면 모드</h2>
+            <div role="radiogroup" aria-label="화면 모드">
+              {[['system', '시스템 설정 따르기', '폰 설정에 맞춰 바뀜'], ['light', '밝은 화면', ''], ['dark', '어두운 화면', '']].map(([k, label, hint]) => (
+                <button key={k} className="set-row set-link theme-opt" role="radio" aria-checked={app.themePref === k ? 'true' : 'false'} onClick={() => app.chooseTheme(k)}>
+                  <span className="grow"><b>{label}</b>{hint && <small>{hint}</small>}</span>
+                  {app.themePref === k && <Icon name="check" size={20} />}
+                </button>
+              ))}
+            </div>
           </section>
           <section className="set-group" aria-label="계정">
             <h2 className="sec-label">계정</h2>
