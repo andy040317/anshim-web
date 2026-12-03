@@ -16,8 +16,8 @@ from .core.config import CORS_ORIGINS, DATA_DIR, FACILITY_SEED
 from .core.db import Base, engine, schema_engine
 from .core.db_schema import add_missing_columns, drop_old_schema
 from .modules.facility_seed import seed_in_background
-from .routers import (auth_router, facilities_router, guardians_router, health_router, routes_router, shares_router,
-                      sos_router, users_router)
+from .routers import (auth_router, facilities_router, favorites_router, guardians_router, health_router, routes_router,
+                      shares_router, sos_router, users_router)
 
 
 @asynccontextmanager
@@ -44,7 +44,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
@@ -62,5 +62,5 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 errors.install(app)
 
 for r in (auth_router, users_router, guardians_router, shares_router, sos_router, health_router, routes_router,
-          facilities_router):
+          facilities_router, favorites_router):
     app.include_router(r.router)

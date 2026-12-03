@@ -33,6 +33,10 @@ export const ICONS = {
   clock: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z', 'M12 7v5l3 2'],
   signal: ['M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 4v16'],
   swap: ['M7 4v16M7 4 3 8M7 4l4 4', 'M17 20V4M17 20l-4-4M17 20l4-4'],
+  // 즐겨찾기 별 (채운 별은 style={{ fill: 'currentColor' }})
+  star: ['M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z'],
+  camera: ['M4 8h3l2-3h6l2 3h3v11H4z', 'M15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z'],
+  'chevron-right': ['M9 6l6 6-6 6'],
 };
 
 export default function Icon({ name, size = 20, style }) {

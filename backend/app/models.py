@@ -9,6 +9,7 @@
   facilities     안전시설 6종 위치 (지도 표시·SOS 대피 후보)
   batch_runs     데이터 적재 기록 (어떤 버전의 시설 데이터가 들어 있는지)
   email_codes    회원가입 이메일 인증번호 (설계 결정, 10분 유효, 가입하면 삭제)
+  favorites      저장한 장소: 집 1곳 + 즐겨찾기 최대 30곳 (설계 결정)
 시각은 모두 UTC(세계 표준시)로 저장하고, API 응답에서는 밀리초 숫자로 바꿔서 줌
 """
 from datetime import datetime, timezone
@@ -48,6 +49,10 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(100), unique=True)                 # 아이디·비밀번호 찾기 메일 주소
     location_consent: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 위치 동의: True / False / None(아직 응답 안 함)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    # 앱 안에 보이는 이름 (없으면 실명). 보호자 문자·112 신고 문안에는 실명(name)을 씀 (설계 결정)
+    nickname: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # 프로필 사진: 512×512 JPEG 를 data URL(data:image/jpeg;base64,...) 글자로 저장. 없으면 이름 첫 글자 (설계 결정)
+    avatar: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class AuthSession(Base):
@@ -224,3 +229,19 @@ class EmailCode(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))                   # 보낸 시각 + 10분
     attempts: Mapped[int] = mapped_column(SmallInteger, default=0)                          # 틀린 횟수
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # 인증한 시각 (없음 = 아직)
+
+
+class Favorite(Base):
+    """저장한 장소 (설계 결정): kind = home(집, 1곳) / fav(즐겨찾기, 최대 30곳). 탈퇴하면 함께 삭제"""
+    __tablename__ = "favorites"
+    __table_args__ = (Index("idx_favorites_user", "user_id", "sort"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.login_id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(4))                 # home / fav
+    name: Mapped[str] = mapped_column(String(30))                # 사용자가 붙인 이름 (예: 집, 회사, 학교)
+    addr: Mapped[str] = mapped_column(String(200), default="")  # 주소 (지도에서 고른 곳·검색 결과의 주소)
+    lat: Mapped[float] = mapped_column(Float)
+    lng: Mapped[float] = mapped_column(Float)
+    sort: Mapped[int] = mapped_column(SmallInteger, default=0)   # 즐겨찾기 순서 (작을수록 위)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)

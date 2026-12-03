@@ -41,3 +41,17 @@ def update_location_consent(db: Session, user_id: str, value: bool):
 def delete(db: Session, user_id: str):
     """users 행 하나만 지움. 세션·보호자·공유·SOS·경로는 DB 의 ON DELETE CASCADE 로 함께 지워짐 (구현설계서 5.2)"""
     db.execute(sql_delete(User).where(User.login_id == user_id))
+
+
+def update_profile(db: Session, u: User, name: str | None, nickname: str | None, email: str | None):
+    """보낸 칸만 바꿈 (None = 그대로). nickname 이 빈 글자면 닉네임을 지움(NULL)"""
+    if name is not None:
+        u.name = name
+    if nickname is not None:
+        u.nickname = nickname or None
+    if email is not None:
+        u.email = email
+
+
+def set_avatar(db: Session, u: User, image: str | None):
+    u.avatar = image

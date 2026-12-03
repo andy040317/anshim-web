@@ -21,7 +21,8 @@ def test_가입과_로그인_쿠키(client):
 
     r = client.post("/auth/login", json={"id": "demo", "pw": "safe1234"})
     assert r.status_code == 200
-    assert r.json() == {"user": {"id": "demo", "name": "김안심", "locationConsent": None}}  # 토큰은 본문에 없음
+    assert r.json() == {"user": {"id": "demo", "name": "김안심", "locationConsent": None, "email": "demo@example.com",
+                                 "nickname": None, "avatar": None}}  # 토큰은 본문에 없음
     cookie = r.headers["set-cookie"].lower()
     for attr in ("session=", "httponly", "secure", "samesite=none", "path=/", "max-age=604800"):
         assert attr in cookie  # HttpOnly; Secure; SameSite=None; 7일

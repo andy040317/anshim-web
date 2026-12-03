@@ -73,6 +73,18 @@ export default function SearchScreen() {
 
         {!word && (
           <>
+            {/* 저장한 장소 (집·즐겨찾기): 고르면 경로 비교로 가지 않고 지도에서 위치를 보여줌 (깃발 + 위치 시트) */}
+            {app.places.length > 0 && (
+              <>
+                <p className="list-head">저장한 장소</p>
+                {[app.home, ...app.favs].filter(Boolean).map(p => (
+                  <button key={'saved' + p.id} className="place" onClick={() => app.showPlace(p)}>
+                    <span className={'pic ' + (p.kind === 'home' ? 'pic-home' : 'pic-fav')}><Icon name={p.kind === 'home' ? 'home' : 'star'} size={18} /></span>
+                    <span><b>{p.name}</b><small>{p.addr}</small></span>
+                  </button>
+                ))}
+              </>
+            )}
             <p className="small muted" style={{ padding: '12px var(--gr) 0 var(--gl)' }}>장소 이름이나 주소를 입력해 검색</p>
             <p className="list-head">최근 목적지</p>
             {app.recent.length ? app.recent.map(p => (

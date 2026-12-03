@@ -36,10 +36,15 @@ export const META = {
     apis: [['GET', '/shares/{token}', '공유 상태·최근 위치 조회 (로그인 없음, 5초 주기). 진짜 링크 /s/{token} 은 GuardianLinkPage 가 서버에서 받아 표시, 이 시연 화면은 앱 안의 공유 정보를 보여 줌', 'ok']] },
   sos: { group: '긴급', title: 'SOS', ids: ['UC-08', 'FR-12', 'UIR-US-04'], comp: 'SosFlow', parts: ['CancelCountdown', 'SosMap', 'ShelterList', 'ShelterRoute', 'AlarmIndicator', 'ReportDraft'],
     apis: [['POST', '/sos', 'SOS 시작 · 위치 받기를 체크한 보호자에게 긴급 공유', 'ok'], ['POST', '/sos/{id}/share', '받을 보호자가 없었을 때 SOS 화면에서 고른 보호자에게 긴급 공유', 'ok'], ['GET', '/facilities/shelters', '가까운 대피 후보 3곳 (편의점·지구대·119·비상벨)', 'ok'], ['POST', '/routes', '고른 대피 후보까지 도보 길 (최단 경로)', 'ok'], ['EXT', '카카오맵 길찾기 링크', '카카오맵(앱)에서 도보 길찾기'], ['EXT', 'Geolocation watchPosition', '실제 GPS일 때 실시간 위치'], ['POST', '/sos/{id}/end', '상황 종료', 'ok']] },
-  myinfo: { group: '기타', title: '내 정보', ids: ['FR-02', 'SIR-02', 'SR-02'], comp: 'MyInfoScreen', parts: ['PermissionRow', 'NotificationRow', 'PasswordSheet', 'LogoutButton', 'WithdrawSheet'],
+  myinfo: { group: '기타', title: '내 정보', ids: ['FR-02', 'SIR-02', 'SR-02'], comp: 'MyInfoScreen', parts: ['ProfileHeader', 'PermissionRow', 'NotificationRow', 'PasswordSheet', 'LogoutButton'],
     apis: [['PUT', '/users/me/consents', '위치 동의 변경 (철회하면 진행 중인 공유도 종료)', 'ok'], ['PUT', '/users/me/password', '비밀번호 변경 (다른 기기 로그인은 끊김)', 'ok'], ['POST', '/auth/logout', '로그아웃', 'ok'],
       ['EXT', 'Notification API', '이탈·도착 알림 켜기 (권한이 없으면 화면 안 메시지로 안내)'],
       ['DELETE', '/users/me', '회원 탈퇴: 비밀번호 확인 후 계정·보호자·공유·SOS 기록 삭제 (SOS 중이면 막음)', 'ok']] },
+  privacy: { group: '기타', title: '개인정보 관리', ids: ['FR-02', 'SR-01', 'SR-02'], comp: 'PrivacyScreen', parts: ['ProfileRows', 'AvatarSheet', 'EmailSheet', 'RecordList', 'TermsSheet', 'WithdrawSheet'],
+    apis: [['PATCH', '/users/me', '이름·닉네임·이메일 수정 (이메일은 새 주소 인증 후)', 'ok'], ['PUT', '/users/me/avatar', '프로필 사진 저장 (512×512)', 'ok'], ['DELETE', '/users/me/avatar', '프로필 사진 삭제', 'ok'],
+      ['GET', '/users/me/records', '위치공유·SOS 기록', 'ok'], ['DELETE', '/users/me/records', '끝난 기록 삭제', 'ok'], ['DELETE', '/users/me', '회원 탈퇴', 'ok']] },
+  places: { group: '기타', title: '저장한 장소', ids: ['UC-02', 'FR-03'], comp: 'PlacesScreen', parts: ['PlaceList', 'RenameField', 'OrderButtons'],
+    apis: [['GET', '/favorites', '집·즐겨찾기 목록', 'ok'], ['POST', '/favorites', '집·즐겨찾기 저장 (지도 위치 시트의 ☆)', 'ok'], ['PATCH', '/favorites/{id}', '이름 수정', 'ok'], ['DELETE', '/favorites/{id}', '삭제', 'ok'], ['PUT', '/favorites/order', '즐겨찾기 순서', 'ok']] },
 };
 
 // 상태 표시 글자
@@ -51,5 +56,5 @@ export const GROUPS = [
   ['경로', ['main', 'pickSheet', 'search', 'routes', 'guide']],
   ['보호자', ['guardians', 'shareSheet', 'guardianView']],
   ['긴급', ['sos']],
-  ['기타', ['myinfo']],
+  ['기타', ['myinfo', 'privacy', 'places']],
 ];

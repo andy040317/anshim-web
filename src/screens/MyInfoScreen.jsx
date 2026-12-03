@@ -1,9 +1,9 @@
-// 내 정보 (FR-02, SIR-02): 위치 동의 변경, 이탈·도착 알림 켜기, 비밀번호 변경, 로그아웃, 회원 탈퇴
+// 내 정보 (FR-02, SIR-02): 프로필(사진·닉네임), 개인정보 관리·저장한 장소로 가기, 위치 동의 변경, 이탈·도착 알림 켜기, 비밀번호 변경, 로그아웃
+// 회원 탈퇴는 개인정보 관리 화면(PrivacyScreen)으로 옮김
 import { useState } from 'react';
 import { useApp } from '../AppContext';
-import { TopBar, TabBar, Switch } from '../components/ui';
+import { TopBar, TabBar, Switch, Avatar } from '../components/ui';
 import Icon from '../components/Icon';
-import WithdrawSheet from './WithdrawSheet';
 import PasswordSheet from './PasswordSheet';
 import { notifyState, notifyPref, setNotifyPref, askNotify, showNotify } from '../lib/notify';
 
@@ -11,11 +11,9 @@ export default function MyInfoScreen() {
   const app = useApp();
   const [perm, setPerm] = useState(notifyState);  // 브라우저 알림 권한: unsupported | default | granted | denied
   const [pref, setPref] = useState(notifyPref);   // 이 기기에서 이탈·도착 알림을 받을지
-  const [withdraw, setWithdraw] = useState(false); // 회원 탈퇴 확인 창 열림
   const [pwOpen, setPwOpen] = useState(false);     // 비밀번호 변경 창 열림
   const [confirm, setConfirm] = useState(null);    // 확인 창: 'consent'(동의 끄기) / 'logout'
   const denied = app.consent === false;
-  const name = app.me ? app.me.name : '사용자';
 
   // 서버 저장 + 철회 때 안내·공유 중단은 App.jsx 의 changeConsent 가 처리 (FR-07)
   const toggleConsent = () => {
@@ -49,10 +47,20 @@ export default function MyInfoScreen() {
       <TopBar title="내 정보" />
       <div className="scroll pad">
         <div className="stack">
-          <div className="profile">
-            <span className="g-avatar big" aria-hidden="true">{name.slice(0, 1)}</span>
-            <div><b>{name}</b><small className="mono">{app.me ? app.me.id : ''}</small></div>
-          </div>
+          {/* 프로필: 사진(없으면 이름 첫 글자) + 앱 안 이름(닉네임, 없으면 실명). 누르면 개인정보 관리 */}
+          <button className="profile profile-btn" onClick={() => app.go('privacy')}>
+            <Avatar user={app.me} size={56} />
+            <span className="grow"><b>{app.displayName || '사용자'}</b><small className="mono">{app.me ? app.me.id : ''}</small></span>
+            <Icon name="chevron-right" size={20} />
+          </button>
+          <section className="set-group" aria-label="내 정보와 장소">
+            <button className="set-row set-link" onClick={() => app.go('privacy')}>
+              <Icon name="lock" size={20} /><span className="grow"><b>개인정보 관리</b><small>내 정보 수정, 위치공유·SOS 기록, 약관, 회원 탈퇴</small></span><Icon name="chevron-right" size={18} />
+            </button>
+            <button className="set-row set-link" onClick={() => app.go('places')}>
+              <Icon name="star" size={20} /><span className="grow"><b>저장한 장소</b><small>{app.home ? '집 · ' : ''}즐겨찾기 {app.favs.length}곳</small></span><Icon name="chevron-right" size={18} />
+            </button>
+          </section>
           <section className="set-group" aria-label="권한과 알림">
             <h2 className="sec-label">권한과 알림</h2>
             <div className="set-row">
@@ -91,14 +99,9 @@ export default function MyInfoScreen() {
               <button className="btn btn-primary btn-sm" onClick={app.logout}>로그아웃</button>
             </div>
           ) : <button className="btn btn-ghost" onClick={() => setConfirm('logout')}><Icon name="logout" size={18} />로그아웃</button>}
-          {/* 회원 탈퇴: 실수로 누르지 않게 작은 글씨로. 누르면 확인 창(WithdrawSheet) */}
-          <p className="center">
-            <button type="button" className="link-btn danger-link" onClick={() => setWithdraw(true)}>회원 탈퇴</button>
-          </p>
         </div>
       </div>
       <TabBar current="myinfo" />
-      {withdraw && <WithdrawSheet onClose={() => setWithdraw(false)} />}
       {pwOpen && <PasswordSheet onClose={() => setPwOpen(false)} />}
     </div>
   );

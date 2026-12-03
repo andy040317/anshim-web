@@ -29,11 +29,14 @@ import ShareSheet from './screens/ShareSheet';
 import GuardianViewScreen from './screens/GuardianViewScreen';
 import SosFlow from './screens/SosFlow';
 import MyInfoScreen from './screens/MyInfoScreen';
+import PrivacyScreen from './screens/PrivacyScreen';
+import PlacesScreen from './screens/PlacesScreen';
 
 // 화면 이름 → 컴포넌트
 const SCREENS = {
   login: LoginScreen, signup: SignupScreen, findAccount: FindAccountScreen, consent: ConsentScreen, main: MainScreen, search: SearchScreen,
   routes: RouteCompareScreen, guide: GuideScreen, guardians: GuardianScreen, myinfo: MyInfoScreen,
+  privacy: PrivacyScreen, places: PlacesScreen,
 };
 // 하단 시트 이름 → 컴포넌트
 const SHEETS = { pick: PickSheet, share: ShareSheet, arrived: ArrivedSheet };
@@ -70,6 +73,10 @@ export default function App({ onReset }) {
   // 받을 보호자 고르기: 체크된 보호자가 없을 때 공유를 켜면 보호자 화면으로 보냄 → [완료]를 누르면 원래 화면으로
   //   { from: 'routes' | 'guide' | 그 밖의 화면 이름 }
   const [guardianPick, setGuardianPick] = useState(null);
+  // 저장한 장소: 집 1곳(kind 'home') + 즐겨찾기 최대 30곳(kind 'fav'). 서버 GET /favorites (가짜 API 는 이 화면 안에만)
+  const [places, setPlaces] = useState([]);
+  const home = places.find(p => p.kind === 'home') || null;
+  const favs = places.filter(p => p.kind === 'fav');
   const [myPos, setMyPos] = useState(null);           // 내 위치 { lat, lng, source: 'gps' | 'demo' }
   const [startPick, setStartPick] = useState(null);   // 직접 고른 출발지 (없으면 내 위치)
   const [destPick, setDestPick] = useState(null);     // 고른 목적지
@@ -225,10 +232,11 @@ export default function App({ onReset }) {
   const enterAs = async (u, toast) => {
     loggedInRef.current = true;
     await loadGuardians();
+    loadPlaces().catch(() => {}); // 저장한 장소는 못 받아도 로그인은 계속 (지도 칩만 안 보임)
     setConsent(u.locationConsent); // 서버에 저장된 위치 동의 (처음이면 null → 동의 화면)
     setMe(u);
     setScreen(u.locationConsent === null ? 'consent' : 'main');
-    if (toast) showToast(u.name + '님 로그인 완료');
+    if (toast) showToast((u.nickname || u.name) + '님 로그인 완료');
   };
   const login = (id, pw) => {
     if (USE_SERVER) return srv('POST', '/auth/login', { id, pw }, { allow401: true }).then(r => enterAs(r.user, true));
@@ -236,7 +244,7 @@ export default function App({ onReset }) {
       const u = users.find(x => x.id === id && x.pw === pw);
       if (!u) fail(401, 'UNAUTHORIZED', '아이디 또는 비밀번호가 맞지 않음');
       return u;
-    }).then(u => { setMe(u); setScreen(consent === null ? 'consent' : 'main'); showToast(u.name + '님 로그인 완료'); });
+    }).then(u => { setMe(u); setScreen(consent === null ? 'consent' : 'main'); showToast((u.nickname || u.name) + '님 로그인 완료'); });
   };
   // 앱을 열면 쿠키로 로그인 상태 확인 (구현설계서 7.3): 세션이 살아 있으면 바로 메인(또는 위치 동의), 401 이면 로그인 화면
   useEffect(() => {
@@ -249,7 +257,7 @@ export default function App({ onReset }) {
   onUnauthorizedRef.current = () => {
     if (!loggedInRef.current || sos) return;
     loggedInRef.current = false;
-    setGuardians([]); setShare(null); setMe(null); setGuide(null); setTrip(null); setSheet(null);
+    setGuardians([]); setPlaces([]); setShare(null); setMe(null); setGuide(null); setTrip(null); setSheet(null);
     setScreen('login');
     showToast('로그인 시간이 지남. 다시 로그인 필요');
   };
@@ -324,7 +332,7 @@ export default function App({ onReset }) {
     // 서버가 세션을 지우고 쿠키도 삭제 → 그 쿠키는 바로 무효
     (USE_SERVER ? srv('POST', '/auth/logout', undefined, { status: 204, allow401: true }) : call('POST', '/auth/logout', () => true)).catch(() => {});
     loggedInRef.current = false;
-    if (USE_SERVER) setGuardians([]);
+    if (USE_SERVER) { setGuardians([]); setPlaces([]); }
     setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null); setGuardianPick(null); setScreen('login');
   };
 
@@ -343,7 +351,7 @@ export default function App({ onReset }) {
     .then(() => {
       // 서버에서 공유·보호자가 이미 지워졌으니 종료 요청 없이 화면 상태만 비움
       loggedInRef.current = false;
-      setGuardians([]); setShare(null); setConsent(null);
+      setGuardians([]); setPlaces([]); setShare(null); setConsent(null);
       setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null);
       setStartPick(null); setDestPick(null); setGuardianPick(null);
       setScreen('login');
@@ -368,6 +376,73 @@ export default function App({ onReset }) {
         setShare(s => (s && s.status === 'active' && s.type === 'sos' ? { ...s, status: 'ended', reason: 'sos' } : s));
         setSos(null);
       });
+  };
+
+  /* ── 내 정보 (개인정보 관리 화면, 설계 결정) ── */
+  // 이름·닉네임·이메일 중 보낸 칸만 바꿈. 닉네임은 앱 안에 보이는 이름, 실명은 보호자 문자·112 신고 문안에 씀
+  //   이메일은 새 주소로 인증번호를 확인한 뒤에만 바꿀 수 있음 (서버가 확인)
+  const updateProfile = data => (USE_SERVER
+    ? srv('PATCH', '/users/me', data, { note: '내 정보 수정' })
+    : call('PATCH', '/users/me', () => {
+      if (data.email && data.email !== me.email) {
+        if (users.some(u => u.email === data.email)) fail(409, 'EMAIL_DUPLICATED', '이미 다른 계정이 쓰는 이메일');
+        if (!(fakeCodes.current[data.email] && fakeCodes.current[data.email].verified)) fail(403, 'EMAIL_NOT_VERIFIED', '새 이메일 인증 필요');
+      }
+      const n = { ...me };
+      if (data.name !== undefined) n.name = data.name.trim();
+      if (data.nickname !== undefined) n.nickname = data.nickname.trim() || null;
+      if (data.email !== undefined) n.email = data.email;
+      setUsers(list => list.map(x => (x.id === me.id ? { ...x, ...n } : x)));
+      return n;
+    }, { note: '내 정보 수정' })).then(u => { setMe(m => ({ ...m, ...u })); return u; });
+  // 프로필 사진: 512×512 로 자른 사진(data URL) 저장 / 지우기 (지우면 이름 첫 글자로)
+  const setAvatar = image => (USE_SERVER
+    ? (image ? srv('PUT', '/users/me/avatar', { image }, { note: '프로필 사진 저장' }) : srv('DELETE', '/users/me/avatar', undefined, { note: '프로필 사진 삭제' }))
+    : call(image ? 'PUT' : 'DELETE', '/users/me/avatar', () => ({ ...me, avatar: image }), { note: image ? '프로필 사진 저장' : '프로필 사진 삭제' }))
+    .then(u => { setMe(m => ({ ...m, avatar: u.avatar })); return u; });
+  // 위치공유·SOS 기록 보기·지우기 (끝난 기록만 지움). 가짜 API 는 서버 기록이 없어 빈 목록
+  const loadRecords = () => (USE_SERVER
+    ? srv('GET', '/users/me/records', undefined, { note: '위치공유·SOS 기록' })
+    : call('GET', '/users/me/records', () => ({ shares: [], sos: [] }), { note: '위치공유·SOS 기록' }));
+  const deleteRecords = () => (USE_SERVER
+    ? srv('DELETE', '/users/me/records', undefined, { note: '끝난 기록 삭제' })
+    : call('DELETE', '/users/me/records', () => ({ shares: 0, sos: 0 }), { note: '끝난 기록 삭제' }));
+
+  /* ── 저장한 장소: 집 1곳 + 즐겨찾기 최대 30곳 (설계 결정) ── */
+  const loadPlaces = () => (USE_SERVER
+    ? srv('GET', '/favorites', undefined, { note: '저장한 장소' }).then(list => { setPlaces(list); return list; })
+    : call('GET', '/favorites', () => places, { note: '저장한 장소' }));
+  // 저장: kind 'home' 이면 집 (이미 있으면 위치·이름이 바뀜), 'fav' 면 즐겨찾기 (30곳까지)
+  const savePlace = p => {
+    const body = { kind: p.kind, name: p.name.trim().slice(0, 30), addr: (p.addr || '').slice(0, 200), lat: p.lat, lng: p.lng };
+    const keep = n => setPlaces(l => (body.kind === 'home' ? [n, ...l.filter(x => x.kind !== 'home')] : [...l, n]));
+    if (USE_SERVER) return srv('POST', '/favorites', body, { status: 201, note: body.kind === 'home' ? '집으로 저장' : '즐겨찾기에 저장' }).then(n => { keep(n); return n; });
+    return call('POST', '/favorites', () => {
+      if (body.kind === 'fav' && favs.length >= 30) fail(422, 'INVALID_INPUT', '즐겨찾기는 30곳까지 저장 가능');
+      const n = { ...body, id: body.kind === 'home' && home ? home.id : Date.now() };
+      keep(n); return n;
+    }, { status: 201, note: body.kind === 'home' ? '집으로 저장' : '즐겨찾기에 저장' });
+  };
+  const renamePlace = (id, name) => (USE_SERVER
+    ? srv('PATCH', '/favorites/' + id, { name }, { note: '장소 이름 바꾸기' })
+    : call('PATCH', '/favorites/' + id, () => ({ ...places.find(x => x.id === id), name }), { note: '장소 이름 바꾸기' }))
+    .then(n => { setPlaces(l => l.map(x => (x.id === id ? n : x))); return n; });
+  const removePlace = id => (USE_SERVER
+    ? srv('DELETE', '/favorites/' + id, undefined, { status: 204, note: '장소 삭제' })
+    : call('DELETE', '/favorites/' + id, () => true, { status: 204, note: '장소 삭제' }))
+    .then(() => setPlaces(l => l.filter(x => x.id !== id)));
+  // 즐겨찾기 순서 바꾸기: 화면에 먼저 반영하고 서버에 저장 (실패하면 서버 목록으로 되돌림)
+  const reorderPlaces = ids => {
+    setPlaces(l => [...l.filter(x => x.kind === 'home'), ...ids.map(id => l.find(x => x.id === id)).filter(Boolean)]);
+    const req = USE_SERVER ? srv('PUT', '/favorites/order', { ids }, { note: '즐겨찾기 순서' }) : call('PUT', '/favorites/order', () => null, { note: '즐겨찾기 순서' });
+    return req.then(list => { if (list) setPlaces(list); }).catch(e => { loadPlaces().catch(() => {}); throw e; });
+  };
+  // 장소를 지도에서 보기 (즐겨찾기 목록·검색 화면의 저장한 장소): 경로 비교로 가지 않고
+  //   지도를 그 위치로 옮기고 빨간 깃발 + 위치 시트(이름·주소, [출발지로] [도착지로], 수정)를 보여줌
+  const showPlace = p => {
+    setPickPoint({ lat: p.lat, lng: p.lng, place: p, center: true });
+    setScreen('main');
+    setSheet('pick');
   };
 
   // 아이디·비밀번호 찾기 화면 열기
@@ -801,11 +876,12 @@ export default function App({ onReset }) {
 
   const metaKey = viewAs === 'guardian' ? 'guardianView' : sos ? 'sos' : sheet === 'share' ? 'shareSheet' : sheet === 'pick' ? 'pickSheet' : screen;
   const ctx = {
-    users, me, screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, setDemoHour, guardians, receivers, loadGuardians, gpsInfo, setGuideMode,
+    users, me, displayName: me ? me.nickname || me.name : '', screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, setDemoHour, guardians, receivers, loadGuardians, gpsInfo, setGuideMode,
     myPos, locate, startPick, setStartPick, destPick, setDestPick, pickPoint, openPick, choosePlace, searchMode, setSearchMode, recent,
     trip, setTrip, guide, share, sos, setSos, sheet, setSheet, toast, showToast, logs, setLogs, viewAs, setViewAs, layers, setLayers, mapType, setMapType,
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion, ensureFacilities, findShelters, routeToShelter,
-    findId, resetPassword,
+    findId, resetPassword, updateProfile, setAvatar, loadRecords, deleteRecords,
+    places, home, favs, loadPlaces, savePlace, renamePlace, removePlace, reorderPlaces, showPlace,
     clock, clockText: fmtClock(clock()), call, pushLog,
     login, checkId, signup, sendEmailCode, verifyEmailCode, decideConsent, logout, deleteAccount, endSosForWithdraw, changePassword, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
     addGuardian, updateGuardian, removeGuardian, setGuardianReceive, guardianPick, openGuardianPick, finishGuardianPick, sendSosShare,

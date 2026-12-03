@@ -82,8 +82,73 @@ class LoginIn(Camel):
 
 class UserOut(Camel):
     id: str              # 로그인 아이디
-    name: str
+    name: str            # 실명 (보호자 문자·112 신고 문안에 씀)
     location_consent: bool | None
+    email: str | None = None      # 가입한 이메일 (개인정보 관리 화면)
+    nickname: str | None = None   # 앱 안에 보이는 이름. 없으면 실명 (설계 결정)
+    avatar: str | None = None     # 프로필 사진 data URL (512×512 JPEG). 없으면 이름 첫 글자
+
+
+class ProfileIn(Camel):
+    """내 정보 수정 (설계 결정): 보낸 칸만 바꿈. nickname 을 빈 글자로 보내면 닉네임을 지움
+    email 을 바꾸려면 새 이메일로 인증번호를 받아 확인한 뒤(POST /auth/email-code → /auth/email-verify) 보내야 함"""
+    name: str | None = None
+    nickname: str | None = None
+    email: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if not 1 <= len(v) <= 20:
+            raise ValueError("이름은 1~20자")
+        return v
+
+    @field_validator("nickname")
+    @classmethod
+    def _nickname(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 20:
+            raise ValueError("닉네임은 20자 이내")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        return None if v is None else check_email(v)
+
+
+class AvatarIn(Camel):
+    """프로필 사진: 앱이 원 안에 맞춰 자른 512×512 사진을 data URL 글자로 보냄 (300KB 이하)"""
+    image: str = Field(max_length=420_000)
+
+
+class ShareRecord(Camel):
+    """위치공유 기록 한 줄 (개인정보 관리 화면)"""
+    id: int
+    type: str                    # normal / sos
+    status: str                  # active / ended / expired
+    reason: str | None
+    started_at: int              # 밀리초
+    ended_at: int | None
+    guardian_count: int
+
+
+class SosRecord(Camel):
+    """SOS 기록 한 줄"""
+    id: int
+    started_at: int
+    ended_at: int | None         # 없음 = 진행 중
+    share_status: str            # shared / no_guardian
+
+
+class RecordsOut(Camel):
+    shares: list[ShareRecord]
+    sos: list[SosRecord]
 
 
 class LoginOut(Camel):

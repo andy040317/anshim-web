@@ -1,20 +1,31 @@
-// 지도에서 누른 지점을 출발지/도착지로 고르는 시트 (카카오 좌표→주소 변환 사용)
-// 지도에는 누른 곳에 빨간 깃발이 꽂히고(MainScreen 의 pick), 시트를 닫으면 깃발도 사라짐
+// 지도에서 누른 지점(또는 저장한 장소·검색 결과)을 출발지/도착지로 고르는 위치 시트 (카카오 좌표→주소 변환 사용)
+// 지도에는 그 자리에 빨간 깃발이 꽂히고(MainScreen 의 pick), 시트를 닫으면 깃발도 사라짐
 // 시트가 떠 있어도 지도를 다시 누를 수 있음 (dim={false}) → 깃발이 그곳으로 옮겨지고 주소도 새로 찾음
+// ☆ 버튼: "집으로 저장" 또는 "즐겨찾기에 저장"(이름 붙이기). 이미 저장한 장소면 ★ 와 "수정"(이름 바꾸기)
 import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
-import { Sheet } from '../components/ui';
+import { Sheet, Field } from '../components/ui';
 import Icon from '../components/Icon';
 import { loadKakaoMap } from '../lib/loadKakaoMap';
 import { inDaegu } from '../lib/geo';
 
+// 같은 좌표인지 (저장한 장소인지 찾을 때)
+const samePos = (a, b) => Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lng - b.lng) < 1e-6;
+
 export default function PickSheet() {
   const app = useApp();
   const p = app.pickPoint;
+  const given = p && p.place && p.place.addr ? p.place : null; // 저장한 장소·검색 결과처럼 이름·주소를 이미 아는 경우
   const [addr, setAddr] = useState(null); // null = 찾는 중, '' = 주소 없음
+  const [mode, setMode] = useState(null); // ☆ 메뉴: null | 'menu'(집·즐겨찾기 고르기) | 'fav'(즐겨찾기 이름) | 'rename'(이름 바꾸기)
+  const [nameIn, setNameIn] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
 
   useEffect(() => {
     if (!p) return;
+    setMode(null); setErr('');
+    if (given) { setAddr(given.addr); return; } // 주소를 이미 알면 다시 찾지 않음
     let alive = true;
     setAddr(null);
     loadKakaoMap()
@@ -38,18 +49,63 @@ export default function PickSheet() {
   const close = () => app.setSheet(null);
   const inside = inDaegu(p);
   const coord = p.lat.toFixed(5) + ', ' + p.lng.toFixed(5);
-  const place = { lat: p.lat, lng: p.lng, name: addr || '지도에서 고른 위치', addr: addr || coord };
+  const saved = app.places.find(x => samePos(x, p)) || null; // 이미 저장한 장소인지
+  const title = saved ? saved.name : given ? given.name : addr;
+  const place = { lat: p.lat, lng: p.lng, name: title || '지도에서 고른 위치', addr: addr || coord };
+
+  // 저장: 집은 이름 '집'으로 바로, 즐겨찾기는 이름을 붙여서
+  const save = (kind, name) => {
+    setBusy(true); setErr('');
+    app.savePlace({ kind, name, addr: place.addr, lat: p.lat, lng: p.lng })
+      .then(() => { setMode(null); app.showToast(kind === 'home' ? '집으로 저장 완료' : '즐겨찾기에 저장 완료'); })
+      .catch(e => setErr(e.message))
+      .finally(() => setBusy(false));
+  };
+  const rename = () => {
+    setBusy(true); setErr('');
+    app.renamePlace(saved.id, nameIn.trim())
+      .then(() => { setMode(null); app.showToast('이름 변경 완료'); })
+      .catch(e => setErr(e.message))
+      .finally(() => setBusy(false));
+  };
+  const nameOk = nameIn.trim().length >= 1 && nameIn.trim().length <= 30;
 
   return (
     <Sheet label="지도에서 고른 위치" onClose={close} dim={false}>
       <div className="pick-head">
-        <span className="big-ic danger"><Icon name="flag" size={24} /></span>
-        <div style={{ minWidth: 0 }}>
+        <span className={'big-ic ' + (saved ? (saved.kind === 'home' ? 'home' : 'fav') : 'danger')}>
+          <Icon name={saved ? (saved.kind === 'home' ? 'home' : 'star') : 'flag'} size={24} />
+        </span>
+        <div style={{ minWidth: 0, flex: 1 }}>
           {/* 주소가 없으면 좌표로 표시 (좌표로 선택은 가능, 구현설계서 7.5.6) */}
-          <h2>{addr === null ? '주소를 찾는 중…' : addr || '주소 없음 · 위도 ' + p.lat.toFixed(5) + ', 경도 ' + p.lng.toFixed(5)}</h2>
-          {addr && <p className="small muted mono">{coord}</p>}
+          <h2>{title === null ? '주소를 찾는 중…' : title || '주소 없음 · 위도 ' + p.lat.toFixed(5) + ', 경도 ' + p.lng.toFixed(5)}</h2>
+          {(saved || given) ? <p className="small muted">{place.addr}</p> : addr && <p className="small muted mono">{coord}</p>}
         </div>
+        {saved ? (
+          <button className="btn btn-ghost btn-sm" onClick={() => { setNameIn(saved.name); setMode(mode === 'rename' ? null : 'rename'); }}>수정</button>
+        ) : (
+          <button className="icon-btn star-btn" aria-label="장소 저장" aria-expanded={mode ? 'true' : 'false'} disabled={!inside}
+            onClick={() => setMode(mode ? null : 'menu')}><Icon name="star" size={24} /></button>
+        )}
       </div>
+      {mode === 'menu' && (
+        <div className="btn-row">
+          <button className="btn btn-secondary" disabled={busy} onClick={() => save('home', '집')}><Icon name="home" size={18} />{app.home ? '집 위치 바꾸기' : '집으로 저장'}</button>
+          <button className="btn btn-secondary" disabled={busy || app.favs.length >= 30}
+            onClick={() => { setNameIn((given && given.name) || addr || ''); setMode('fav'); }}><Icon name="star" size={18} />즐겨찾기에 저장</button>
+        </div>
+      )}
+      {(mode === 'fav' || mode === 'rename') && (
+        <form className="stack" onSubmit={e => { e.preventDefault(); if (nameOk) (mode === 'fav' ? save('fav', nameIn) : rename()); }}>
+          <Field id="place-name" label={mode === 'fav' ? '즐겨찾기 이름' : '장소 이름'} value={nameIn} onChange={setNameIn} maxLength={30} placeholder="예: 회사, 학교" />
+          <div className="btn-row">
+            <button type="button" className="btn btn-ghost" onClick={() => setMode(null)}>취소</button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !nameOk}>{busy ? '저장하는 중…' : '저장'}</button>
+          </div>
+        </form>
+      )}
+      {mode === 'menu' && app.favs.length >= 30 && <p className="small muted">즐겨찾기는 30곳까지 저장할 수 있어요</p>}
+      {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
       {!inside && <p className="form-error" role="alert"><Icon name="alert" size={16} />서비스 지역(대구) 밖. 대구 안에서 선택 필요</p>}
       <div className="btn-row">
         <button className="btn btn-secondary" disabled={!inside} onClick={() => app.choosePlace('start', place)}>출발지로</button>

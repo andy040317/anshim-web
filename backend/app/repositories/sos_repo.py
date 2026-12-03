@@ -40,3 +40,13 @@ def mark_ended(db: Session, ev: Sos, ended_at: datetime):
 
 def delete_ended_before(db: Session, cutoff: datetime) -> int:
     return db.execute(delete(Sos).where(Sos.ended_at.is_not(None), Sos.ended_at < cutoff)).rowcount
+
+
+def list_by_user(db: Session, user_id: str) -> list[Sos]:
+    """내 SOS 기록 (최근 것부터). 종료된 SOS 는 30일 뒤 자동 삭제"""
+    return db.scalars(select(Sos).where(Sos.user_id == user_id).order_by(Sos.started_at.desc())).all()
+
+
+def delete_ended_by_user(db: Session, user_id: str) -> int:
+    """종료된 SOS 기록 삭제. 진행 중인 SOS 는 그대로"""
+    return db.execute(delete(Sos).where(Sos.user_id == user_id, Sos.ended_at.is_not(None))).rowcount

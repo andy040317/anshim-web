@@ -26,7 +26,8 @@ FIND_MSG = "입력한 정보와 맞는 계정이 있으면 가입한 이메일�
 
 
 def user_out(u: User) -> UserOut:
-    return UserOut(id=u.login_id, name=u.name, location_consent=u.location_consent)
+    return UserOut(id=u.login_id, name=u.name, location_consent=u.location_consent, email=u.email,
+                   nickname=u.nickname, avatar=u.avatar)
 
 
 def is_id_available(db: Session, login_id: str) -> bool:
