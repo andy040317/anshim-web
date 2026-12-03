@@ -10,7 +10,8 @@
   --danger:#D0262F; --danger-hover:#E0333C; --danger-soft:#3A1418; --danger-text:#FF9DA2;
   --good:#5CC8A0; --good-soft:#12302A;
   --route-fast:#8A94A6; /* 경로 비교의 최단 경로(회색). 지도 선 색은 config.js COLORS.fast */
-  --pin-red:#E5383B; /* 목적지 핀·고른 위치 깃발 (KakaoMap.jsx 의 PIN_RED 와 같은 색) */
+  --pin-red:#E5383B;
+  --home:#7C5CE0; --fav:#E85A9B; /* 집 = 보라, 즐겨찾기 = 분홍 (노란색은 비상벨과 겹쳐서 피함) */ /* 목적지 핀·고른 위치 깃발 (KakaoMap.jsx 의 PIN_RED 와 같은 색) */
   --toast-bg:#EEF2F8; --toast-fg:#0B1220; --white:#FFFFFF;
   --map-ground:#0F1828; --road-major:#2A3A57; --road-minor:#1E2B42; --river:#12304A; --park:#13291F;
   --m-cctv:#7CC4FF; --m-bell:#F2C94C; --m-fire:#FF8A65; --m-store:#8FD6B5; --m-ink:#0B1220;
@@ -619,3 +620,50 @@ button.shelter.sel{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px v
 .sh-num.mk-bg-bell{background:#B8860B}
 .sos-route{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:10px;border-top:1px dashed var(--sos-line)}
 .sos-route .spinner.sm{display:inline-block;width:14px;height:14px;border-width:2px;vertical-align:-2px}
+
+/* ── 저장한 장소 (집·즐겨찾기) ── */
+/* 지도 위 표시 (KakaoMap saved) */
+.saved-pin{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #FFFFFF;box-shadow:0 2px 5px rgba(0,0,0,.4);cursor:pointer}
+.saved-pin.sp-home{background:#7C5CE0;width:30px;height:30px}
+.saved-pin.sp-fav{background:#E85A9B}
+.saved-pin.sp-fav svg path{fill:#FFFFFF}
+/* 메인 검색창 아래 칩 */
+.quick-chips{display:flex;gap:8px}
+.quick-chips .qchip{height:36px;padding:0 14px;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.3);background:var(--surface)}
+.qc-home svg{color:var(--home)}
+.qc-fav svg{color:var(--fav)}
+.qc-fav svg path{fill:currentColor}
+.pic-home{background:var(--home);color:#FFFFFF;border:0}
+.pic-fav{background:var(--fav);color:#FFFFFF;border:0}
+.pic-fav svg path{fill:currentColor}
+.place-list{display:flex;flex-direction:column;margin:0 calc(-1 * var(--gr)) 0 calc(-1 * var(--gl))}
+.big-ic.home{background:var(--home);color:#FFFFFF}
+.big-ic.fav{background:var(--fav);color:#FFFFFF}
+.big-ic.fav svg path{fill:currentColor}
+.star-btn{color:var(--fav)}
+.pick-head{align-items:flex-start}
+/* 저장한 장소 화면 */
+.place-item{gap:8px}
+.place-item .pic{flex-shrink:0;cursor:pointer}
+.place-text{display:flex;flex-direction:column;align-items:flex-start;min-width:0;background:none;border:0;padding:0;text-align:left;color:var(--text)}
+.place-text b{font-size:15px}
+.place-text small{font-size:12px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.place-item form{gap:6px;align-items:flex-end}
+.place-item .field{flex:1;min-width:0}
+.order-btns{display:flex;flex-direction:column}
+.icon-btn.sm{width:32px;height:28px}
+
+/* ── 내 정보·개인정보 관리 ── */
+.avatar{overflow:hidden;border-radius:50%;flex-shrink:0}
+.avatar-btns{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.profile-btn{width:100%;background:none;border:0;text-align:left;color:var(--text);padding:4px 0 8px}
+.profile-btn .grow{flex:1;min-width:0}
+.set-link{width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;color:var(--text)}
+.set-group .set-link:first-child{border-top:0}
+.set-link svg{flex-shrink:0;color:var(--text-2)}
+/* 프로필 사진 자르기 (AvatarSheet, react-easy-crop) */
+.crop-box{position:relative;height:300px;border-radius:16px;overflow:hidden;background:#000}
+.zoom-row{display:flex;align-items:center;gap:10px;color:var(--text-2)}
+.zoom-row input{flex:1;accent-color:var(--accent)}
+.crop-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:200px;border-radius:16px;border:1px dashed var(--line-2);background:var(--surface-2);color:var(--text-2);font-size:15px;font-weight:600}

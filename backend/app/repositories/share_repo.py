@@ -68,3 +68,13 @@ def list_overdue(db: Session, now: datetime) -> list[Share]:
 def delete_ended_before(db: Session, cutoff: datetime) -> int:
     """ended_at 이 기준 시각보다 이른 종료·만료 공유 삭제. share_guardians 는 CASCADE, sos.share_id 는 SET NULL"""
     return db.execute(delete(Share).where(Share.ended_at.is_not(None), Share.ended_at < cutoff)).rowcount
+
+
+def list_by_user(db: Session, user_id: str) -> list[Share]:
+    """내 공유 기록 (최근 것부터). 종료·만료된 공유는 7일 뒤 자동 삭제 (sos_service.purge_old)"""
+    return db.scalars(select(Share).where(Share.user_id == user_id).order_by(Share.started_at.desc())).all()
+
+
+def delete_ended_by_user(db: Session, user_id: str) -> int:
+    """끝난(종료·만료) 공유 기록 삭제. 진행 중인 공유는 그대로"""
+    return db.execute(delete(Share).where(Share.user_id == user_id, Share.status != "active")).rowcount

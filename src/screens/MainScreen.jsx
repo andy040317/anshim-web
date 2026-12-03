@@ -3,7 +3,7 @@
 // (출발지 주변 시설 통계는 넣지 않음: 안전장소는 가는 길 위에서만 의미가 있음)
 import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
-import { TabBar, TimePill, DragSheet, MapTypeButton } from '../components/ui';
+import { TabBar, TimePill, DragSheet, MapTypeButton, Sheet } from '../components/ui';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { DAEGU_CENTER } from '../config';
@@ -21,6 +21,7 @@ export default function MainScreen() {
   const start = app.routeStart();           // 고른 출발지 또는 내 위치
   const dest = app.destPick;
   const [view, setView] = useState(null);
+  const [favOpen, setFavOpen] = useState(false); // [즐겨찾기] 칩 → 저장한 장소 목록
 
   // 출발·도착이 바뀌면 지도를 그에 맞춰 옮김
   useEffect(() => {
@@ -33,8 +34,12 @@ export default function MainScreen() {
   // 지도에서 고른 위치(빨간 깃발): 위치 시트가 열려 있는 동안만 보여줌 → 시트를 닫으면 깃발도 사라짐
   const pick = app.sheet === 'pick' ? app.pickPoint : null;
   // 깃발이 위 검색창이나 아래 위치 시트에 가려지는 곳이면 지도를 옮겨서 보이게 함 (잘 보이면 지도를 움직이지 않음)
+  //   저장한 장소·검색 결과를 골라서 보는 경우(pick.center)는 지도를 그 위치로 옮김
   useEffect(() => {
-    if (pick) setView({ type: 'reveal', p: pick, pad: { top: 120, bottom: 240 }, key: 'pick' + pick.lat + ',' + pick.lng });
+    if (!pick) return;
+    const key = 'pick' + pick.lat + ',' + pick.lng;
+    if (pick.center) setView({ type: 'center', p: pick, level: 3, key });
+    else setView({ type: 'reveal', p: pick, pad: { top: 120, bottom: 240 }, key });
   }, [pick && pick.lat, pick && pick.lng]);
 
   const layerKeys = Object.keys(LAYER_LABEL);
@@ -62,7 +67,7 @@ export default function MainScreen() {
     <div className="screen">
       <div className="map-area">
         <KakaoMap view={view} user={denied ? null : app.myPos} userStale={app.demo.gpsLost} start={app.startPick} dest={dest} pick={pick}
-          showHeading course={app.myPos}
+          showHeading course={app.myPos} saved={app.places} onSavedClick={app.showPlace}
           layers={app.layers} facVersion={app.facVersion} onMapClick={app.openPick} label="대구 안전시설 지도"
           mapType={app.mapType} />
 
@@ -107,6 +112,13 @@ export default function MainScreen() {
               )}
             </div>
           )}
+          {/* 검색창 아래 칩: [집](등록했을 때, 누르면 바로 경로 비교) [즐겨찾기](저장한 장소가 있을 때, 누르면 목록) */}
+          {(app.home || app.favs.length > 0) && (
+            <div className="quick-chips">
+              {app.home && <button className="qchip qc-home" onClick={() => app.requestRoutes(app.home)}><Icon name="home" size={16} />집</button>}
+              {app.favs.length > 0 && <button className="qchip qc-fav" onClick={() => setFavOpen(true)}><Icon name="star" size={16} />즐겨찾기</button>}
+            </div>
+          )}
         </div>
 
         {/* 아래 시트: 평소엔 윗줄만 보이고, 끌어 올리거나 윗줄을 누르면 시설 표시 버튼이 나옴 */}
@@ -149,6 +161,23 @@ export default function MainScreen() {
         </DragSheet>
       </div>
       <TabBar current="main" />
+      {/* 저장한 장소 목록: 고르면 경로 비교로 가지 않고 지도에서 위치를 보여줌 (깃발 + 위치 시트) */}
+      {favOpen && (
+        <Sheet label="저장한 장소" onClose={() => setFavOpen(false)}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h2>저장한 장소</h2>
+            <button className="link-btn small" onClick={() => { setFavOpen(false); app.go('places'); }}>편집</button>
+          </div>
+          <div className="place-list">
+            {[app.home, ...app.favs].filter(Boolean).map(p => (
+              <button key={p.id} className="place" onClick={() => { setFavOpen(false); app.showPlace(p); }}>
+                <span className={'pic ' + (p.kind === 'home' ? 'pic-home' : 'pic-fav')}><Icon name={p.kind === 'home' ? 'home' : 'star'} size={18} /></span>
+                <span><b>{p.name}</b><small>{p.addr}</small></span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

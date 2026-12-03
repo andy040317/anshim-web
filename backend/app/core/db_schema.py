@@ -22,6 +22,9 @@ OLD_TABLES = ("share_guardians", "sos_events", "sos", "routes", "sessions", "sha
 NEW_COLUMNS = (
     # 보호자 '위치 받기' 체크 (UI 개선 7번). 이미 등록된 보호자는 모두 체크된 상태로 시작 (지금까지처럼 전원에게 공유)
     ("guardians", "receive", "BOOLEAN NOT NULL DEFAULT TRUE", "BOOLEAN NOT NULL DEFAULT 1"),
+    # 닉네임·프로필 사진 (UI 개선 4번). 비어 있으면 앱은 실명과 이름 첫 글자를 보여줌
+    ("users", "nickname", "VARCHAR(20)", "VARCHAR(20)"),
+    ("users", "avatar", "TEXT", "TEXT"),
 )
 
 

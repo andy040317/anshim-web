@@ -251,6 +251,16 @@ export function MapTypeButton() {
   );
 }
 
+// 프로필 사진 동그라미: 사진이 있으면 사진, 없으면 이름(닉네임) 첫 글자
+export function Avatar({ user, size = 40 }) {
+  const label = user ? user.nickname || user.name || '' : '';
+  return (
+    <span className="g-avatar avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} aria-hidden="true">
+      {user && user.avatar ? <img src={user.avatar} alt="" /> : label.slice(0, 1)}
+    </span>
+  );
+}
+
 // 켜고 끄는 스위치
 export function Switch({ checked, onChange, label, hint, disabled }) {
   return (

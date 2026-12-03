@@ -5,6 +5,7 @@
 //             layers={{ cctv: true, bell: true, lamp: true, fire: true, police: true, store: true }} facVersion={app.facVersion}
 //             marks={[{ lat, lng, label: '1', kind: 'store', selected }]} onMarkClick={i => ...}
 //             bubbles={[{ lat, lng, text: '12분', tone: 'safe' | 'fast', selected }]} onBubbleClick={i => ...}
+//             saved={[{ id, kind: 'home' | 'fav', name, lat, lng }]} onSavedClick={place => ...}   (집 = 보라 + 집 모양, 즐겨찾기 = 분홍 + 별)
 //             onMapClick={p => ...} follow onUserMove={() => ...} showHeading course={{ heading, speed }} mapType="roadmap" />
 // follow: 내 위치(user)가 화면 가장자리로 가면 따라감. 손으로 지도를 끌면 onUserMove 를 부름
 //   followPad={{ top, bottom }}: 위·아래 카드나 시트에 가려지는 높이(px). 따라갈 때 가려지지 않는 부분의 가운데에 내 위치를 둠
@@ -64,7 +65,7 @@ const ringSign = ring => {
 };
 
 export default function KakaoMap({ view, user, userStale, start, dest, pick, routes = [], layers, facVersion, marks, onMarkClick, onMapClick, follow,
-  followPad, onUserMove, showHeading, course, bubbles, onBubbleClick, label, mapType = 'roadmap' }) {
+  followPad, onUserMove, showHeading, course, bubbles, onBubbleClick, saved, onSavedClick, label, mapType = 'roadmap' }) {
   const markClickRef = useRef(onMarkClick);
   markClickRef.current = onMarkClick;
   const userMoveRef = useRef(onUserMove);
@@ -365,6 +366,27 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
       bubbleOverlays.current.push(o);
     });
   }, [ready, bubblesKey]);
+
+  // 9) 저장한 장소 표시: 집(보라·집 모양), 즐겨찾기(분홍·별). 누르면 그 장소의 위치 시트
+  const savedClickRef = useRef(onSavedClick);
+  savedClickRef.current = onSavedClick;
+  const savedOverlays = useRef([]);
+  const savedKey = saved ? saved.map(p => p.id + ':' + p.lat + ',' + p.lng + p.name).join('|') : '';
+  useEffect(() => {
+    if (!ready) return;
+    const kakao = kakaoRef.current, map = mapRef.current;
+    savedOverlays.current.forEach(o => o.setMap(null));
+    savedOverlays.current = [];
+    (saved || []).forEach(p => {
+      const home = p.kind === 'home';
+      const node = el('saved-pin ' + (home ? 'sp-home' : 'sp-fav'), iconSvg(home ? 'home' : 'star', 14, '#FFFFFF'));
+      node.title = p.name;
+      node.addEventListener('click', e => { e.stopPropagation(); if (savedClickRef.current) savedClickRef.current(p); });
+      const o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: node, xAnchor: 0.5, yAnchor: 0.5, zIndex: home ? 6 : 5, clickable: true });
+      o.setMap(map);
+      savedOverlays.current.push(o);
+    });
+  }, [ready, savedKey]);
 
   return (
     <div className="kmap" role="region" aria-label={label || '지도'}>
