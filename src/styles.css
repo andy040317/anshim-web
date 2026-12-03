@@ -2,10 +2,17 @@
    레이아웃: 넓은 화면은 [폰 화면 | 구조·시연 패널], 폰 너비에서는 앱 화면만 꽉 차게 (패널은 상단 버튼으로 열기)
    색은 모두 :root 의 변수(--bg, --accent 등)로 관리 */
 :root{
+  /* 앱 파랑 한 줄 (UI 개선 10번): 같은 색 방향(209~212°)에서 밝기만 다른 7단계. 파랑은 모두 이 이름으로 씀
+     규칙  채우는 파랑(버튼·강조): 어두운 화면 400 + 검은 글자 / 밝은 화면 600 + 흰 글자
+           글자 파랑(링크·파란 글자): 어두운 화면 300 / 밝은 화면 700
+           연한 바탕(선택된 칩·로고 바탕): 어두운 화면 900 / 밝은 화면 50
+           지도 표시(경로 선·핀·CCTV): 두 화면 모두 500 (config.js COLORS.safe 와 같은 값)
+           흰 글자가 올라가는 지도 말풍선(선택): 600 */
+  --blue-50:#E8F3FF; --blue-300:#A9D8FF; --blue-400:#4DA8FF; --blue-500:#2E8BF0; --blue-600:#0071DB; --blue-700:#0062BE; --blue-900:#17304C;
   /* 어두운 화면(기본 색 세트). 밝은 화면 색은 아래 :root[data-theme="light"] */
   --bg:#0A101C; --surface:#131C2C; --surface-2:#1A2438; --line:#26324A; --line-2:#4A5873;
   --text:#EEF2F8; --text-2:#A7B3C6; --text-3:#8592A8;
-  --accent:#4DA8FF; --accent-hover:#6DB8FF; --accent-ink:#08111F; --accent-soft:#17304C; --accent-text:#A9D8FF;
+  --accent:var(--blue-400); --accent-hover:color-mix(in srgb,var(--blue-400) 82%,#FFFFFF); --accent-ink:#08111F; --accent-soft:var(--blue-900); --accent-text:var(--blue-300);
   --amber:#F2A93B; --amber-soft:#33250F; --amber-text:#F7C77A;
   --danger:#D0262F; --danger-hover:#E0333C; --danger-soft:#3A1418; --danger-text:#FF9DA2;
   --good:#5CC8A0; --good-soft:#12302A;
@@ -14,7 +21,7 @@
   --home:#7C5CE0; --fav:#E85A9B; /* 집 = 보라, 즐겨찾기 = 분홍 (노란색은 비상벨과 겹쳐서 피함) */ /* 목적지 핀·고른 위치 깃발 (KakaoMap.jsx 의 PIN_RED 와 같은 색) */
   --toast-bg:#EEF2F8; --toast-fg:#0B1220; --white:#FFFFFF;
   --map-ground:#0F1828; --road-major:#2A3A57; --road-minor:#1E2B42; --river:#12304A; --park:#13291F;
-  --m-cctv:#7CC4FF; --m-bell:#F2C94C; --m-fire:#FF8A65; --m-store:#8FD6B5; --m-ink:#0B1220;
+  --m-bell:#F2C94C; --m-fire:#FF8A65; --m-store:#8FD6B5; --m-ink:#0B1220;
   --font-ui:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
   --font-mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --gl:max(16px, env(safe-area-inset-left, 0px)); --gr:max(16px, env(safe-area-inset-right, 0px));
@@ -27,12 +34,13 @@
   color-scheme: dark;
 }
 /* 밝은 화면 (UI 개선 5번, 7번에서 대비 조정): 회색 바탕(#DCE0E5) + 아주 연한 회색 카드(#F7F8FA)로 카드가 바탕과 확실히 구분되게.
-   바탕이 진해진 만큼 회색 글씨(--text-2·--text-3)도 조금 진하게. 버튼·안전 경로의 파랑(--accent)과 빨강(SOS·깃발)은 그대로
+   바탕이 진해진 만큼 회색 글씨(--text-2·--text-3)도 조금 진하게. 빨강(SOS·깃발)은 그대로
+   파랑(10번): 버튼은 진한 파랑(600) + 흰 글자, 파란 글자는 700
    html 의 data-theme 속성으로 켬 (src/lib/theme.js). 처음에는 시스템 설정을 따르고, 내 정보의 해·달 버튼으로 바꾸면 기억 */
 :root[data-theme="light"]{
   --bg:#DCE0E5; --surface:#F7F8FA; --surface-2:#EBEEF1; --line:#D3D8DE; --line-2:#B3BBC5;
   --text:#191F28; --text-2:#5D6774; --text-3:#737D8A;
-  --accent-soft:#E8F3FF; --accent-text:#1B64DA;
+  --accent:var(--blue-600); --accent-hover:var(--blue-700); --accent-ink:#FFFFFF; --accent-soft:var(--blue-50); --accent-text:var(--blue-700);
   --amber-soft:#FFF4E0; --amber-text:#9A5B00;
   --danger-soft:#FDECEC; --danger-text:#C4232B;
   --good:#1A8F61; --good-soft:#E3F6EE;
@@ -329,12 +337,14 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .risk-nums .grow{flex:1}
 .risk-nums b{font-size:17px}
 /* 지도 위 경로 시간 말풍선 (KakaoMap bubbles). 아래 꼬리 끝이 경로 위의 점 */
-.route-bubble{position:relative;margin-bottom:7px;padding:4px 9px;border-radius:10px;background:#FFFFFF;border:2px solid #2E8BF0;color:#1C6FD1;font:700 13px/1.2 var(--font-ui);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer}
-.route-bubble::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top:7px solid #2E8BF0;border-bottom:0}
+.route-bubble{position:relative;margin-bottom:7px;padding:4px 9px;border-radius:10px;background:#FFFFFF;border:2px solid var(--blue-500);color:var(--blue-700);font:700 13px/1.2 var(--font-ui);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer}
+.route-bubble::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top:7px solid var(--blue-500);border-bottom:0}
 .route-bubble.rb-fast{border-color:#7B8494;color:#4E5663}
 .route-bubble.rb-fast::after{border-top-color:#7B8494}
-.route-bubble.sel{background:#2E8BF0;color:#FFFFFF}
-.route-bubble.rb-fast.sel{background:#7B8494}
+.route-bubble.sel{background:var(--blue-600);border-color:var(--blue-600);color:#FFFFFF} /* 흰 글자 대비 4.6:1 */
+.route-bubble.sel::after{border-top-color:var(--blue-600)}
+.route-bubble.rb-fast.sel{background:#7B8494;border-color:#7B8494}
+.route-bubble.rb-fast.sel::after{border-top-color:#7B8494}
 .route-map{position:relative;height:230px;flex-shrink:0;overflow:hidden;background:var(--map-ground);border-bottom:1px solid var(--line)}
 .route-map .time-pill{position:absolute;left:12px;top:12px;z-index:2;box-shadow:var(--sh-1)}
 .route-list{display:flex;flex-direction:column;gap:12px;padding:16px var(--gr) 0 var(--gl)}
@@ -359,7 +369,7 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .bar>span{display:block;height:100%;border-radius:3px}
 .rc-main .tone-amber,.tone-amber{color:var(--amber-text)}
 .tone-accent{color:var(--accent-text)} .tone-danger{color:var(--danger-text)} .tone-good{color:var(--good)}
-.bg-accent{background:var(--m-cctv)} .bg-amber{background:var(--amber)} .bg-danger{background:var(--danger-text)}
+.bg-accent{background:var(--accent)} .bg-amber{background:var(--amber)} .bg-danger{background:var(--danger-text)}
 .rc-chips{display:flex;flex-wrap:wrap;gap:6px}
 .disclaimer{display:flex;gap:6px;padding:12px var(--gr) 0 var(--gl);font-size:12px;color:var(--text-3)}
 .route-foot{display:flex;flex-direction:column;gap:10px;padding:10px var(--gr) calc(16px + var(--sb)) var(--gl);background:var(--surface);border-top:1px solid var(--line);position:relative;z-index:6}
@@ -526,12 +536,18 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 .sos-card h3+.shelter{border-top:0;padding-top:0}
 .shelter .grow{flex:1;min-width:0}
 .sos-foot{flex-shrink:0;padding:12px var(--gr) calc(16px + var(--sb)) var(--gl);border-top:1px solid var(--sos-line);background:var(--sos-bg);display:flex;flex-direction:column;gap:10px}
+/* 밝은 화면 (UI 개선 10번)
+   - 경로를 고른 이유(파란 글자)는 글자용 파랑(700): 채우는 파랑(600)은 밝은 바탕 위 작은 글자에 대비가 조금 모자람
+   - 카드 없이 입력칸만 있는 화면(로그인·회원가입·아이디·비밀번호 찾기·동의·검색, .screen.plain)은 바탕을 카드 색으로 밝게
+     (회색 바탕은 카드가 있는 화면에서 카드를 구분하려는 색이라, 카드 없는 화면에서는 칙칙해 보임) */
+:root[data-theme="light"] .rc-why{color:var(--accent-text)}
+:root[data-theme="light"] .screen.plain,:root[data-theme="light"] .screen.plain .topbar{background:var(--surface)}
 /* SOS 화면 색: 밝은 화면에서도 어두운 화면의 SOS 색을 그대로 씀 (UI 개선 8번)
    짙은 와인색 바탕 + 빨간 윗줄. 테마 색 변수를 SOS 화면 안에서만 어두운 화면 값으로 고정 */
 .sos-layer,.sos-alert{
   --sos-bg:#1A0B0E; --sos-surface:#2A1216; --sos-line:#4A2026; --sos-field:#1A0B0E; --sos-msg-bg:rgba(26,11,14,.88);
   --text:#EEF2F8; --text-2:#A7B3C6; --text-3:#8592A8; --danger-text:#FF9DA2; --good:#5CC8A0; --amber-text:#F7C77A;
-  --line:#26324A; --line-2:#4A5873; --surface:#131C2C; --surface-2:#1A2438; --accent-text:#A9D8FF;
+  --line:#26324A; --line-2:#4A5873; --surface:#131C2C; --surface-2:#1A2438; --accent-text:var(--blue-300);
   --inverse-bg:#EEF2F8; --inverse-fg:#0B1220; --inverse-hover:#FFFFFF;
   --sh-1:0 4px 12px rgba(0,0,0,.35); --sh-up:0 -6px 20px rgba(0,0,0,.28);
   color-scheme:dark;
@@ -593,36 +609,36 @@ body{margin:0}
 /* 지도 위 표시 (카카오 CustomOverlay 안에 들어가는 HTML) */
 /* 내 위치 핀 (네이버 지도처럼): 파란 테두리 동그라미(프로필 사진 또는 기본 사람 그림) + 아래 꼬리. 꼬리 끝이 실제 위치 */
 .pin-user{position:relative;width:38px;height:46px}
-.pin-user .pin-head{position:absolute;left:0;top:0;width:38px;height:38px;border-radius:50%;overflow:hidden;background:#DCEBFC;border:3px solid #2E8BF0;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.pin-user .pin-head{position:absolute;left:0;top:0;width:38px;height:38px;border-radius:50%;overflow:hidden;background:var(--blue-50);border:3px solid var(--blue-500);box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .pin-user .pin-head img{width:100%;height:100%;object-fit:cover;display:block}
-.pin-user .pin-tail{position:absolute;left:50%;top:35px;margin-left:-7px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:10px solid #2E8BF0}
+.pin-user .pin-tail{position:absolute;left:50%;top:35px;margin-left:-7px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:10px solid var(--blue-500)}
 /* 꼬리 끝(실제 위치)에서 퍼지는 원 */
-.pin-user .pin-halo{position:absolute;left:50%;top:100%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(46,139,240,.25);animation:halo 2s ease-out infinite}
+.pin-user .pin-halo{position:absolute;left:50%;top:100%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:color-mix(in srgb,var(--blue-500) 25%,transparent);animation:halo 2s ease-out infinite}
 .pin-user.stale .pin-head{border-color:#8A94A6}
 .pin-user.stale .pin-head>*{filter:grayscale(1);opacity:.75}
 .pin-user.stale .pin-tail{border-top-color:#8A94A6}
 .pin-user.stale .pin-halo{display:none}
 /* 바라보는 방향 빛 (아이폰 지도처럼): 꼬리 끝에서 퍼지는 부채꼴을 방향만큼 돌림 (KakaoMap.jsx applyHeading). 동그라미 뒤로 깔림 */
 .pin-user .pin-beam{display:none;position:absolute;left:50%;top:100%;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;
-  background:radial-gradient(circle closest-side,rgba(46,139,240,.7),rgba(46,139,240,.32) 55%,rgba(46,139,240,0));clip-path:polygon(50% 50%,22% 0,78% 0);transition:transform .2s linear}
+  background:radial-gradient(circle closest-side,color-mix(in srgb,var(--blue-500) 70%,transparent),color-mix(in srgb,var(--blue-500) 32%,transparent) 55%,transparent);clip-path:polygon(50% 50%,22% 0,78% 0);transition:transform .2s linear}
 .pin-user.has-heading .pin-beam{display:block}
 .pin-user.stale .pin-beam{display:none}
 @keyframes halo{from{transform:scale(.4);opacity:.7}to{transform:scale(1.2);opacity:0}}
-.pin-start{width:18px;height:18px;border-radius:50%;background:#2E8BF0;border:3px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.pin-start{width:18px;height:18px;border-radius:50%;background:var(--blue-500);border:3px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 /* 목적지 = 빨간 핀, 지도에서 고른 위치 = 빨간 깃발 (그림은 KakaoMap.jsx 의 DEST_SVG·FLAG_SVG) */
 .pin-dest,.pin-flag{line-height:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .pin-flag{animation:flag-drop .22s ease-out}
 @keyframes flag-drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
 /* 안전시설 아이콘: 지도를 덮지 않게 작게 (멀리 볼 때 .far 는 더 작게) */
 .fac-dot{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid #FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,.35)}
-.fac-cctv{background:#2E8BF0}
+.fac-cctv{background:var(--blue-500)}
 .fac-bell{background:#C98F00}
 .fac-fire{background:#E0533D;width:18px;height:18px}
 .fac-dot.far{width:13px;height:13px;border-width:1px}
-.fac-cluster{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(46,139,240,.85);color:#FFFFFF;font:600 10px/1 var(--font-ui);border:1.5px solid #FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.fac-cluster{display:flex;align-items:center;justify-content:center;border-radius:50%;background:color-mix(in srgb,var(--blue-500) 85%,transparent);color:#FFFFFF;font:600 10px/1 var(--font-ui);border:1.5px solid #FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .fac-cluster.cl-bell{background:rgba(201,143,0,.88)} .fac-cluster.cl-store{background:rgba(43,165,122,.88)}
 .fac-cluster.cl-police{background:rgba(79,91,213,.88)} .fac-cluster.cl-fire{background:rgba(224,83,61,.88)}
-.mk-bg-cctv{background:#2E8BF0} .mk-bg-bell{background:#E0B11A} .mk-bg-fire{background:#E0533D} .mk-bg-store{background:#2BA57A}
+.mk-bg-cctv{background:var(--blue-500)} .mk-bg-bell{background:#E0B11A} .mk-bg-fire{background:#E0533D} .mk-bg-store{background:#2BA57A}
 .mk-bg-police{background:#4F5BD5} .mk-bg-lamp{background:#F2CF5B}
 .mk-bg-home{background:var(--home)} .mk-bg-fav{background:var(--fav)} /* 메인 시트의 [집]·[즐겨찾기] 칩 점 */
 .fac-police{background:#4F5BD5;width:18px;height:18px}
@@ -634,7 +650,7 @@ body{margin:0}
 .mark-pin{position:relative;display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin-bottom:8px;border-radius:50%;border:2px solid #FFFFFF;color:#FFFFFF;font:700 13px/1 var(--font-ui);box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:pointer}
 .mark-pin::after{content:"";position:absolute;bottom:-9px;left:50%;margin-left:-6px;border:6px solid transparent;border-top:8px solid #FFFFFF}
 .mark-pin.mk-store{background:#2BA57A} .mark-pin.mk-police{background:#4F5BD5} .mark-pin.mk-fire{background:#E0533D} .mark-pin.mk-bell{background:#B8860B}
-.mark-pin.mk-cctv{background:#2E8BF0}
+.mark-pin.mk-cctv{background:var(--blue-500)}
 .mark-pin.sel{width:38px;height:38px;font-size:15px;box-shadow:0 0 0 4px rgba(255,255,255,.55),0 3px 10px rgba(0,0,0,.5)}
 
 /* 메인: 출발·도착 줄 */
@@ -733,11 +749,11 @@ button.shelter.sel{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px v
 .set-group .sec-label+div>.set-link:first-child{border-top:1px solid var(--line)}
 
 /* 위치 시트 출발지로·도착지로 버튼 (PickSheet.jsx): 같은 무게, 지도 표시 색으로 구분 (출발 파랑 점, 도착 빨간 핀) */
-.pg-mk-start{width:14px;height:14px;border-radius:50%;background:#2E8BF0;border:2.5px solid #FFFFFF;box-shadow:0 0 0 1px rgba(0,0,0,.18);flex-shrink:0}
+.pg-mk-start{width:14px;height:14px;border-radius:50%;background:var(--blue-500);border:2.5px solid #FFFFFF;box-shadow:0 0 0 1px rgba(0,0,0,.18);flex-shrink:0}
 .pg-mk-dest{flex-shrink:0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
 .pick-go{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pg-btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;border:1.5px solid transparent;font-size:15px;font-weight:700}
-.pg-start{background:var(--accent-soft);color:var(--accent-text);border-color:color-mix(in srgb,#2E8BF0 45%,transparent)}
+.pg-start{background:var(--accent-soft);color:var(--accent-text);border-color:color-mix(in srgb,var(--blue-500) 45%,transparent)}
 .pg-dest{background:var(--danger-soft);color:var(--danger-text);border-color:color-mix(in srgb,#E5383B 45%,transparent)}
 
 /* 경로 비교 카드: 한 장씩 (UI 개선 7번). 점 = 몇 번째 카드, ‹ › = 마우스를 쓰는 기기에서만
@@ -755,8 +771,11 @@ button.shelter.sel{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px v
 .rc-arrow.hide{visibility:hidden}
 @media (hover:hover) and (pointer:fine){.rc-arrow{display:inline-flex}.rc-strip .route-card{cursor:grab}}
 /* 로그인 화면 로고 (Logo.jsx): 어두운 화면 = 앱 아이콘과 같은 색 */
-:root{--logo-bg:#17304C;--logo-fg:#4DA8FF}
+:root{--logo-bg:var(--blue-900);--logo-fg:var(--blue-400)}
 .logo{display:block;border-radius:22%;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .logo-bg{fill:var(--logo-bg)} .logo-fg{stroke:var(--logo-fg)}
-:root[data-theme="light"]{--logo-bg:#E8F3FF;--logo-fg:#2E8BF0} /* 밝은 화면: 같은 방패 모양, 밝은 색 */
+:root[data-theme="light"]{--logo-bg:var(--blue-50);--logo-fg:var(--blue-600)} /* 밝은 화면: 같은 방패 모양, 밝은 색 */
 :root[data-theme="light"] .logo{box-shadow:0 2px 10px rgba(25,31,40,.10)}
+
+/* 기본 사람 그림 (ui.jsx Avatar, KakaoMap.jsx PERSON_SVG): 바탕 50, 사람 400 */
+.person-bg{fill:var(--blue-50)} .person-fg{fill:var(--blue-400)}

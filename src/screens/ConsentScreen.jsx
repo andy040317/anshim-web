@@ -14,7 +14,7 @@ export default function ConsentScreen() {
   const [busy, setBusy] = useState(false);
   const decide = ok => { setBusy(true); app.decideConsent(ok).catch(() => setBusy(false)); };
   return (
-    <div className="screen">
+    <div className="screen plain">
       <div className="scroll pad">
         <div className="stack" style={{ gap: 22 }}>
           <div className="brand-mark"><Icon name="pin" size={26} /></div>

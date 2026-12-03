@@ -48,9 +48,9 @@ const DEST_SVG = '<svg width="32" height="42" viewBox="-2 -2 34 44" aria-hidden=
   + '<path d="M15 0C6.7 0 0 6.6 0 14.8 0 25.6 15 40 15 40S30 25.6 30 14.8C30 6.6 23.3 0 15 0z" fill="' + PIN_RED + '" stroke="#FFFFFF" stroke-width="2.5"/>'
   + '<circle cx="15" cy="14.5" r="5.5" fill="#FFFFFF"/></svg>';
 
-// 내 위치 핀 동그라미 안의 기본 그림 (프로필 사진이 없을 때): 사람 머리·어깨
+// 내 위치 핀 동그라미 안의 기본 그림 (프로필 사진이 없을 때): 사람 머리·어깨. 색은 styles.css .person-fg (파랑 400)
 const PERSON_SVG = '<svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">'
-  + '<circle cx="20" cy="15.5" r="7.5" fill="#6AA8F2"/><path d="M5 40c0-9 6.7-14.5 15-14.5S35 31 35 40z" fill="#6AA8F2"/></svg>';
+  + '<circle class="person-fg" cx="20" cy="15.5" r="7.5"/><path class="person-fg" d="M5 40c0-9 6.7-14.5 15-14.5S35 31 35 40z"/></svg>';
 // 내 위치 핀: 방향 빛(beam)·퍼지는 원(halo)은 꼬리 끝(실제 위치)에, 그 위에 동그라미(head) + 꼬리(tail)
 function makeUserPin() {
   return el('pin-user', '<span class="pin-beam"></span><span class="pin-halo"></span><span class="pin-head"></span><span class="pin-tail"></span>');

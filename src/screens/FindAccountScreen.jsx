@@ -39,7 +39,7 @@ export default function FindAccountScreen() {
   };
 
   return (
-    <div className="screen">
+    <div className="screen plain">
       <TopBar title="아이디·비밀번호 찾기" onBack={() => app.go('login')} />
       <div className="scroll pad">
         <div className="stack">
