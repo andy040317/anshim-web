@@ -4,7 +4,12 @@
 //             user={내위치} start={출발} dest={도착} pick={지도에서 고른 위치} routes={[{ pts, color, dotted, width, opacity }]}
 //             layers={{ cctv: true, bell: true, lamp: true, fire: true, police: true, store: true }} facVersion={app.facVersion}
 //             marks={[{ lat, lng, label: '1', kind: 'store', selected }]} onMarkClick={i => ...}
-//             onMapClick={p => ...} follow mapType="roadmap" />
+//             onMapClick={p => ...} follow onUserMove={() => ...} showHeading course={{ heading, speed }} mapType="roadmap" />
+// follow: 내 위치(user)가 화면 가장자리로 가면 따라감. 손으로 지도를 끌면 onUserMove 를 부름
+//   followPad={{ top, bottom }}: 위·아래 카드나 시트에 가려지는 높이(px). 따라갈 때 가려지지 않는 부분의 가운데에 내 위치를 둠
+//   → 화면에서 follow 를 끄고 "현재 위치로" 버튼을 띄움. 다시 follow 를 켜면 바로 내 위치로 이동
+// showHeading: 내 위치 점에 바라보는 방향을 파란 빛으로 표시 (src/lib/heading.js, 나침반이 없는 PC 는 점만)
+//   course: GPS 진행 방향 {heading(도), speed(m/s)}. 걷는 중이면 나침반 대신 이 방향을 씀
 // mapType: 'roadmap'(일반 지도, 기본값) 또는 'hybrid'(위성 사진 + 도로·건물 이름)
 // view.key 가 바뀔 때만 지도를 그 위치로 옮김 (사용자가 끌어서 움직인 지도를 함부로 되돌리지 않기 위해)
 //   view.type: 'center'(한 점 중심) / 'fit'(여러 점이 다 보이게) / 'reveal'(그 점이 가려져 있을 때만 옮김, pad = 가려진 위·아래 높이)
@@ -15,9 +20,11 @@ import { loadKakaoMap } from '../lib/loadKakaoMap';
 import { inBounds, FAC_NAME } from '../lib/facilities';
 import { DAEGU_CENTER, COLORS, FAC_SHOW_LEVEL, DAEGU_MASK } from '../config';
 import { iconSvg } from './Icon';
+import { subscribeHeading } from '../lib/heading';
 
 const FAC_ICON = { cctv: 'cctv', bell: 'bell', fire: 'fire', police: 'shield', store: 'store' };
 const PIN_RED = '#E5383B'; // 고른 위치(깃발)·목적지(핀) 색
+const COURSE_MIN_MPS = 0.7; // 이보다 빠르게 움직이면(걷는 중) 나침반 대신 GPS 진행 방향을 씀
 
 // 지도 위에 올릴 HTML 요소 만들기
 function el(className, html) {
@@ -55,9 +62,12 @@ const ringSign = ring => {
   return Math.sign(s);
 };
 
-export default function KakaoMap({ view, user, userStale, start, dest, pick, routes = [], layers, facVersion, marks, onMarkClick, onMapClick, follow, label, mapType = 'roadmap' }) {
+export default function KakaoMap({ view, user, userStale, start, dest, pick, routes = [], layers, facVersion, marks, onMarkClick, onMapClick, follow,
+  followPad, onUserMove, showHeading, course, label, mapType = 'roadmap' }) {
   const markClickRef = useRef(onMarkClick);
   markClickRef.current = onMarkClick;
+  const userMoveRef = useRef(onUserMove);
+  userMoveRef.current = onUserMove;
   const boxRef = useRef(null);     // 지도가 그려질 div
   const mapRef = useRef(null);     // kakao.maps.Map
   const kakaoRef = useRef(null);
@@ -85,6 +95,8 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
           if (clickRef.current) clickRef.current({ lat: e.latLng.getLat(), lng: e.latLng.getLng() });
         });
         kakao.maps.event.addListener(map, 'idle', () => setIdle(n => n + 1));
+        // 손으로 지도를 끌기 시작함 (코드로 옮길 때는 생기지 않는 이벤트) → 따라가기를 멈추라고 화면에 알림
+        kakao.maps.event.addListener(map, 'dragstart', () => { if (userMoveRef.current) userMoveRef.current(); });
         setReady(true);
       })
       .catch(e => { if (alive) setError(e.message); });
@@ -196,21 +208,58 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
     place('dest', dest, () => el('pin-dest', DEST_SVG), 7, 1);
     // 깃발: 깃대 아래 끝(가로 6/30 지점, 세로 35/38 지점)이 고른 위치
     place('pick', pick, () => el('pin-flag', FLAG_SVG), 9, 35 / 38, 6 / 30);
-    const u = place('user', user, () => el('pin-user', '<span class="pin-halo"></span><span class="pin-dot"></span>'), 8, 0.5);
+    const u = place('user', user, () => el('pin-user', '<span class="pin-beam"></span><span class="pin-halo"></span><span class="pin-dot"></span>'), 8, 0.5);
     if (u) u.getContent().classList.toggle('stale', !!userStale);
+    applyHeading();
   }, [ready, start && start.lat, start && start.lng, dest && dest.lat, dest && dest.lng, pick && pick.lat, pick && pick.lng,
     user && user.lat, user && user.lng, userStale]);
 
-  // 5) 안내 중: 내 위치가 화면 가장자리로 가면 따라감
+  // 내 위치 방향 (파란 빛): 나침반 방향, 걷는 중이면 GPS 진행 방향
+  //   방향이 자주 바뀌어서 화면(React)을 다시 그리지 않고 지도 위 표시의 회전 값만 바로 바꿈
+  const headRef = useRef({ compass: null, rot: null }); // compass: 나침반 방향, rot: 지금 돌려 놓은 각도 (359→1도처럼 넘어갈 때 거꾸로 돌지 않게 이어서 셈)
+  const courseRef = useRef(course);
+  courseRef.current = course;
+  const showHeadingRef = useRef(showHeading);
+  showHeadingRef.current = showHeading;
+  function applyHeading() {
+    const o = pins.current.user;
+    if (!o) return;
+    const node = o.getContent();
+    const c = courseRef.current;
+    const walking = !!c && typeof c.heading === 'number' && !Number.isNaN(c.heading) && (c.speed || 0) >= COURSE_MIN_MPS;
+    const deg = walking ? c.heading : headRef.current.compass;
+    if (!showHeadingRef.current || deg === null || deg === undefined) { node.classList.remove('has-heading'); return; }
+    const h = headRef.current;
+    h.rot = h.rot === null ? deg : h.rot + ((((deg - h.rot) % 360) + 540) % 360) - 180; // 가장 가까운 쪽으로 돎
+    node.classList.add('has-heading');
+    node.querySelector('.pin-beam').style.transform = 'rotate(' + h.rot.toFixed(1) + 'deg)';
+  }
   useEffect(() => {
+    if (!ready || !showHeading) { applyHeading(); return; }
+    const stop = subscribeHeading(d => { headRef.current.compass = d; applyHeading(); });
+    return () => { stop(); headRef.current.compass = null; applyHeading(); };
+  }, [ready, showHeading]);
+  useEffect(() => { if (ready) applyHeading(); }, [ready, course && course.heading, course && course.speed]);
+
+  // 5) 따라가기: 내 위치가 보이는 부분(위·아래 카드에 가려지지 않는 곳)의 가장자리로 가면 따라감
+  //    따라가기를 다시 켜면("현재 위치로" 버튼) 그 자리에서 바로 내 위치로 이동
+  const prevFollow = useRef(follow);
+  const padTop = followPad ? followPad.top || 0 : 0, padBottom = followPad ? followPad.bottom || 0 : 0;
+  useEffect(() => {
+    const turnedOn = follow && !prevFollow.current;
+    prevFollow.current = follow;
     if (!ready || !follow || !user) return;
-    const kakao = kakaoRef.current, map = mapRef.current;
-    const b = map.getBounds(), sw = b.getSouthWest(), ne = b.getNorthEast();
-    const padLat = (ne.getLat() - sw.getLat()) * 0.28, padLng = (ne.getLng() - sw.getLng()) * 0.2;
-    const inside = user.lat > sw.getLat() + padLat && user.lat < ne.getLat() - padLat &&
-      user.lng > sw.getLng() + padLng && user.lng < ne.getLng() - padLng;
-    if (!inside) map.panTo(new kakao.maps.LatLng(user.lat, user.lng));
-  }, [ready, follow, user && user.lat, user && user.lng]);
+    const kakao = kakaoRef.current, map = mapRef.current, proj = map.getProjection();
+    const w = boxRef.current.clientWidth, h = boxRef.current.clientHeight;
+    const top = Math.min(padTop, h * 0.45), bottom = Math.min(padBottom, h * 0.45); // 너무 크면 지도가 거의 안 보이므로 제한
+    const visH = h - top - bottom;
+    const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(user.lat, user.lng)); // 내 위치의 화면 좌표(px)
+    const inside = pt.x > w * 0.2 && pt.x < w * 0.8 && pt.y > top + visH * 0.25 && pt.y < h - bottom - visH * 0.25;
+    if (!turnedOn && inside) return;
+    // 내 위치가 보이는 부분의 가운데(세로 top + visH/2)에 오도록 지도 중심을 옮김
+    const center = new kakao.maps.Point(w / 2 + (pt.x - w / 2), h / 2 + (pt.y - (top + visH / 2)));
+    map.panTo(proj.coordsFromContainerPoint(center));
+  }, [ready, follow, user && user.lat, user && user.lng, padTop, padBottom]);
 
   // 6) 안전시설 표시: 지금 화면 범위 안의 것만 그림
   //    확대 단계별로 종류를 늘림 (config.js 의 FAC_SHOW_LEVEL): 멀리 = 지구대·119, 중간 = + 편의점·비상벨, 가까이 = + CCTV·보안등

@@ -1,12 +1,14 @@
 // SOS (UC-08 / FR-12): 취소 대기 → 실행(지도·대피 후보, 경보음 표시, 위치, 보호자 긴급 공유·링크 보내기, 112 신고 문안) → 상황 종료
 // 화면 문구는 구현설계서 7.5.13
-// 실행 중 화면 위쪽에 지도를 둬서 지도를 보면서 이동할 수 있게 함
+// 실행 중 화면은 지도를 크게 두고, 내용은 올렸다 내렸다 하는 시트(DragSheet)에 넣음 (처음엔 반쯤 올라온 상태)
+//   - 손으로 지도를 옮기면 내 위치 따라가기를 멈추고 "현재 위치로" 버튼을 띄움
+//   - 메인 화면처럼 일반/위성 지도 전환 버튼
 //   - 내 위치(실제 GPS면 실시간으로 움직임) + 가까운 대피 후보 3곳(번호 표시)
 //   - 후보를 누르면 그곳까지 도보 경로를 그리고 남은 거리를 알려줌
 //   - '카카오맵으로 길찾기' 버튼: 카카오맵(앱이 있으면 앱)에서 도보 길찾기를 엶
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../AppContext';
-import { Field, CopyButton } from '../components/ui';
+import { Field, CopyButton, DragSheet, MapTypeButton, RecenterButton } from '../components/ui';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import SendLinkButtons from '../components/SendLinkButtons';
@@ -60,6 +62,7 @@ export default function SosFlow() {
   const [viewKey, setViewKey] = useState(0);    // 바뀔 때만 지도를 다시 맞춤
   const [shelterError, setShelterError] = useState(''); // 대피 후보 조회 실패 문구
   const reqRef = useRef('');                    // 마지막으로 요청한 경로 (늦게 온 옛 응답 무시용)
+  const [paused, setPaused] = useState(false);  // 손으로 지도를 옮겨 내 위치 따라가기를 멈춤
   const name = app.me ? app.me.name : '사용자';
   const phase = s ? s.phase : null;
 
@@ -130,7 +133,8 @@ export default function SosFlow() {
   const view = useMemo(() => {
     if (!pos) return null;
     const pts = routeOk ? route.pts.filter((_, i) => i % 3 === 0).concat([route.pts[route.pts.length - 1], pos]) : [pos, ...cands];
-    return { type: 'fit', pts, pad: { top: 40, bottom: 30, left: 30, right: 30 }, key: 'sos-' + viewKey };
+    // 아래쪽은 시트(반쯤 올라온 높이)에 가려지므로 그만큼 비우고 맞춤
+    return { type: 'fit', pts, pad: { top: 60, bottom: 360, left: 30, right: 30 }, key: 'sos-' + viewKey };
   }, [viewKey]);
 
   if (!s) return null;
@@ -199,98 +203,115 @@ export default function SosFlow() {
         <span className="sos-live"><span className="pulse-dot" aria-hidden="true" />SOS 실행 중</span>
         <span className="mono small">{fmtClock(app.clock(), true)}</span>
       </header>
-      <div className="sos-map">
+      <div className="map-area sos-map">
         <KakaoMap view={view} user={pos} userStale={stale} routes={mapRoutes} marks={marks}
-          onMarkClick={i => pick(cands[i])} facVersion={app.facVersion} follow mapType={app.mapType} label="SOS 지도: 내 위치와 가까운 대피 후보" />
+          onMarkClick={i => pick(cands[i])} facVersion={app.facVersion} follow={!paused} followPad={{ bottom: 340 }} onUserMove={() => setPaused(true)}
+          showHeading course={gpsLive ? app.myPos : null} mapType={app.mapType} label="SOS 지도: 내 위치와 가까운 대피 후보" />
         {!pos && <div className="sos-map-msg">위치 확인 실패 · 지도 표시 불가</div>}
-      </div>
-      <div className="scroll sos-body">
-        <section className="sos-card" aria-label="가까운 대피 후보">
-          <h3>가까운 대피 후보 · 눌러서 길 찾기</h3>
-          {cands.length ? cands.map((f, i) => {
-            const t = shelterText(f);
-            const on = !!sel && keyOf(sel) === keyOf(f);
-            return (
-              <button key={keyOf(f)} className={'shelter' + (on ? ' sel' : '')} aria-pressed={on ? 'true' : 'false'} onClick={() => pick(f)}>
-                <span className={'sh-num mk-bg-' + f.type}>{i + 1}</span>
-                <span className="grow"><b className="small" style={{ display: 'block' }}>{t.name}</b><span className="small muted">{t.desc}</span></span>
-                <span className="mono small">약 {fmtDist(f.d)}</span>
-              </button>
-            );
-          }) : <p className="small muted">{shelterError || (pos ? (base ? '3km 안 대피 후보 없음 · 112 신고와 보호자 연락 우선' : '가까운 대피 후보 찾는 중') : '위치 확인 후 가까운 편의점·지구대·비상벨 표시')}</p>}
-          {sel && (
-            <div className="sos-route" role="status">
-              {route && route.status === 'loading' && <p className="small"><span className="spinner sm" aria-hidden="true" /> {selText.name}까지 도보 경로 찾는 중…</p>}
-              {routeOk && (reached
-                ? <p className="small st-ok"><b>{selText.name} 도착</b> · 안으로 들어가 도움 요청</p>
-                : <p className="small"><b>{selText.name}</b>까지 남은 거리 <b>{fmtDist(remain)}</b> · 약 {fmtMin(remain)}
-                  {route.engine === 'straight' && <span className="muted"> (경로 서버 연결 실패, 직선 표시)</span>}</p>)}
-              {routeOk && off && !reached && (
-                <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
-                  <span className="small st-err">경로 이탈</span>
-                  <button className="btn btn-line btn-sm" onClick={repick}>지금 위치에서 다시 찾기</button>
-                </div>
-              )}
-              {pos && (
-                <a className="btn btn-light btn-sm" href={kakaoWalkUrl(pos, sel, selText.name)} target="_blank" rel="noopener noreferrer"
-                  onClick={() => app.pushLog('EXT', '카카오맵 길찾기 링크', 200, selText.name + '까지 도보')}>
-                  <Icon name="map" size={16} />카카오맵 길찾기
-                </a>
-              )}
-              <p className="small muted">카카오맵 앱이 있으면 앱에서 열림. 이 화면으로 돌아와도 SOS는 계속 실행 중</p>
+        {/* 올렸다 내렸다 하는 시트: 접힘(윗줄만) · 반쯤(처음) · 끝까지 3단계 */}
+        <DragSheet label="SOS 도움 정보" className="sos" snaps={['peek', 320, 'full']} initial={1} maxRatio={0.85}
+          above={
+            <div className="fab-row">
+              <MapTypeButton />
+              {paused && <RecenterButton onClick={() => setPaused(false)} />}
             </div>
-          )}
-        </section>
-        <section className="sos-card alarm" aria-label="경보음">
-          <div className={'bars' + (s.alarm ? '' : ' off')} aria-hidden="true"><span /><span /><span /><span /></div>
-          <div className="grow"><b>{s.alarm ? '경보음 재생 중' : '경보음 꺼짐'}</b><small>무음·진동 모드에서도 울림. 앱 패키징 후 네이티브 기능으로 구현 예정</small></div>
-          <button className="btn btn-line btn-sm" onClick={() => app.setSos(x => ({ ...x, alarm: !x.alarm }))}>{s.alarm ? '경보음 끄기' : '경보음 켜기'}</button>
-        </section>
-        <section className="sos-card" aria-label="내 위치">
-          <h3>SOS 실행 위치</h3>
-          {s.pos ? (
-            <>
-              <p className="mono">위도 {s.pos.lat.toFixed(6)} · 경도 {s.pos.lng.toFixed(6)}</p>
-              <p className="small muted">{s.stale ? '마지막 확인 위치 ' + fmtClock(s.at, true) + ' (GPS 신호 끊김)' : fmtClock(s.at, true) + ' 확인'}
-                {gpsLive ? ' · 지도에는 현재 위치 실시간 표시' : ''}</p>
-            </>
-          ) : (
-            <>
-              <p className="small st-err">위치 미확인 · 현재 장소를 직접 입력</p>
-              <Field id="sos-place" label="지금 있는 장소" value={place} placeholder="예: 반월당역 2번 출구 앞" maxLength={100}
-                onChange={v => { setPlace(v); setReport(buildReport(name, null, null, false, v)); }} />
-            </>
-          )}
-        </section>
-        <section className="sos-card" aria-label="보호자 긴급 공유">
-          <h3>보호자 긴급 공유</h3>
-          <p className={'small ' + shareState[0]}>{shareState[1]}</p>
-          {sh && targets.length > 0 && <p className="small muted">{targets.map(g => g.name).join(', ')}</p>}
-          {(s.serverFailed || s.shareFailed) && USE_SERVER && (
-            <button className="btn btn-line btn-sm" disabled={s.sending} onClick={app.retrySos}>{s.sending ? '다시 보내는 중…' : '다시 시도'}</button>
-          )}
-          {send && (
-            <>
-              {switched
-                ? <p className="small st-ok">{hadLink.length ? hadLink.map(g => g.name).join(', ') + '에게 ' : '이미 '}보낸 위치공유 링크도 긴급 화면으로 바뀜 · 링크가 없는 보호자에게만 보내기</p>
-                : <p className="small">보호자에게 링크를 보내야 위치를 볼 수 있음</p>}
-              {/* 문자로 보내기(큰 버튼) · 카카오톡 등 다른 앱 · 복사 (위치공유 시트와 같은 버튼 묶음) */}
-              <SendLinkButtons send={send} phones={smsPhones} title="안심귀갓길 긴급 위치공유" sos />
-            </>
-          )}
-        </section>
-        <section className="sos-card" aria-label="112 신고 문안">
-          <h3>112 신고 문안</h3>
-          <label htmlFor="sos-report" className="sr-only">112 신고 문안</label>
-          <textarea id="sos-report" className="input msg" rows={6} value={report} onChange={e => setReport(e.target.value)} />
-          <div className="btn-row">
-            <CopyButton text={report} label="문안 복사" />
-            {smsOk && <button className="btn btn-secondary btn-sm" onClick={openReportSms}><Icon name="message" size={16} />문자 앱 열기</button>}
-          </div>
-          {!smsOk && <p className="small st-err">문자 앱을 열 수 없음 · 문안 복사 후 112에 직접 문자 전송</p>}
-          {smsOk && testBuild && <p className="small muted">{SOS_SMS_TO ? '시험·시연 빌드 · 문자 수신 번호를 112 대신 시험용 번호로 채움' : '시험·시연 빌드 · 문자 수신 번호를 비워 둠 (112 아님)'}</p>}
-          <p className="small muted">‘상황’은 비워도 됨. 실제 발송 여부는 앱이 알 수 없음</p>
-        </section>
+          }
+          peek={
+            // 접혀 있어도 보이는 두 줄: 보호자 공유 상태, 가장 가까운 대피 후보
+            <div className="sos-peek">
+              <p className={'small ' + shareState[0]}><Icon name="users" size={14} />{shareState[1]}</p>
+              <p className="small muted"><Icon name="pin" size={14} />{cands.length
+                ? '가장 가까운 대피 후보 ' + shelterText(cands[0]).name + ' · 약 ' + fmtDist(cands[0].d)
+                : pos ? '가까운 대피 후보 찾는 중' : '위치 확인 후 대피 후보 표시'}</p>
+            </div>
+          }>
+          <section className="sos-card" aria-label="가까운 대피 후보">
+            <h3>가까운 대피 후보 · 눌러서 길 찾기</h3>
+            {cands.length ? cands.map((f, i) => {
+              const t = shelterText(f);
+              const on = !!sel && keyOf(sel) === keyOf(f);
+              return (
+                <button key={keyOf(f)} className={'shelter' + (on ? ' sel' : '')} aria-pressed={on ? 'true' : 'false'} onClick={() => pick(f)}>
+                  <span className={'sh-num mk-bg-' + f.type}>{i + 1}</span>
+                  <span className="grow"><b className="small" style={{ display: 'block' }}>{t.name}</b><span className="small muted">{t.desc}</span></span>
+                  <span className="mono small">약 {fmtDist(f.d)}</span>
+                </button>
+              );
+            }) : <p className="small muted">{shelterError || (pos ? (base ? '3km 안 대피 후보 없음 · 112 신고와 보호자 연락 우선' : '가까운 대피 후보 찾는 중') : '위치 확인 후 가까운 편의점·지구대·비상벨 표시')}</p>}
+            {sel && (
+              <div className="sos-route" role="status">
+                {route && route.status === 'loading' && <p className="small"><span className="spinner sm" aria-hidden="true" /> {selText.name}까지 도보 경로 찾는 중…</p>}
+                {routeOk && (reached
+                  ? <p className="small st-ok"><b>{selText.name} 도착</b> · 안으로 들어가 도움 요청</p>
+                  : <p className="small"><b>{selText.name}</b>까지 남은 거리 <b>{fmtDist(remain)}</b> · 약 {fmtMin(remain)}
+                    {route.engine === 'straight' && <span className="muted"> (경로 서버 연결 실패, 직선 표시)</span>}</p>)}
+                {routeOk && off && !reached && (
+                  <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
+                    <span className="small st-err">경로 이탈</span>
+                    <button className="btn btn-line btn-sm" onClick={repick}>지금 위치에서 다시 찾기</button>
+                  </div>
+                )}
+                {pos && (
+                  <a className="btn btn-light btn-sm" href={kakaoWalkUrl(pos, sel, selText.name)} target="_blank" rel="noopener noreferrer"
+                    onClick={() => app.pushLog('EXT', '카카오맵 길찾기 링크', 200, selText.name + '까지 도보')}>
+                    <Icon name="map" size={16} />카카오맵 길찾기
+                  </a>
+                )}
+                <p className="small muted">카카오맵 앱이 있으면 앱에서 열림. 이 화면으로 돌아와도 SOS는 계속 실행 중</p>
+              </div>
+            )}
+          </section>
+          <section className="sos-card alarm" aria-label="경보음">
+            <div className={'bars' + (s.alarm ? '' : ' off')} aria-hidden="true"><span /><span /><span /><span /></div>
+            <div className="grow"><b>{s.alarm ? '경보음 재생 중' : '경보음 꺼짐'}</b><small>무음·진동 모드에서도 울림. 앱 패키징 후 네이티브 기능으로 구현 예정</small></div>
+            <button className="btn btn-line btn-sm" onClick={() => app.setSos(x => ({ ...x, alarm: !x.alarm }))}>{s.alarm ? '경보음 끄기' : '경보음 켜기'}</button>
+          </section>
+          <section className="sos-card" aria-label="내 위치">
+            <h3>SOS 실행 위치</h3>
+            {s.pos ? (
+              <>
+                <p className="mono">위도 {s.pos.lat.toFixed(6)} · 경도 {s.pos.lng.toFixed(6)}</p>
+                <p className="small muted">{s.stale ? '마지막 확인 위치 ' + fmtClock(s.at, true) + ' (GPS 신호 끊김)' : fmtClock(s.at, true) + ' 확인'}
+                  {gpsLive ? ' · 지도에는 현재 위치 실시간 표시' : ''}</p>
+              </>
+            ) : (
+              <>
+                <p className="small st-err">위치 미확인 · 현재 장소를 직접 입력</p>
+                <Field id="sos-place" label="지금 있는 장소" value={place} placeholder="예: 반월당역 2번 출구 앞" maxLength={100}
+                  onChange={v => { setPlace(v); setReport(buildReport(name, null, null, false, v)); }} />
+              </>
+            )}
+          </section>
+          <section className="sos-card" aria-label="보호자 긴급 공유">
+            <h3>보호자 긴급 공유</h3>
+            <p className={'small ' + shareState[0]}>{shareState[1]}</p>
+            {sh && targets.length > 0 && <p className="small muted">{targets.map(g => g.name).join(', ')}</p>}
+            {(s.serverFailed || s.shareFailed) && USE_SERVER && (
+              <button className="btn btn-line btn-sm" disabled={s.sending} onClick={app.retrySos}>{s.sending ? '다시 보내는 중…' : '다시 시도'}</button>
+            )}
+            {send && (
+              <>
+                {switched
+                  ? <p className="small st-ok">{hadLink.length ? hadLink.map(g => g.name).join(', ') + '에게 ' : '이미 '}보낸 위치공유 링크도 긴급 화면으로 바뀜 · 링크가 없는 보호자에게만 보내기</p>
+                  : <p className="small">보호자에게 링크를 보내야 위치를 볼 수 있음</p>}
+                {/* 문자로 보내기(큰 버튼) · 카카오톡 등 다른 앱 · 복사 (위치공유 시트와 같은 버튼 묶음) */}
+                <SendLinkButtons send={send} phones={smsPhones} title="안심귀갓길 긴급 위치공유" sos />
+              </>
+            )}
+          </section>
+          <section className="sos-card" aria-label="112 신고 문안">
+            <h3>112 신고 문안</h3>
+            <label htmlFor="sos-report" className="sr-only">112 신고 문안</label>
+            <textarea id="sos-report" className="input msg" rows={6} value={report} onChange={e => setReport(e.target.value)} />
+            <div className="btn-row">
+              <CopyButton text={report} label="문안 복사" />
+              {smsOk && <button className="btn btn-secondary btn-sm" onClick={openReportSms}><Icon name="message" size={16} />문자 앱 열기</button>}
+            </div>
+            {!smsOk && <p className="small st-err">문자 앱을 열 수 없음 · 문안 복사 후 112에 직접 문자 전송</p>}
+            {smsOk && testBuild && <p className="small muted">{SOS_SMS_TO ? '시험·시연 빌드 · 문자 수신 번호를 112 대신 시험용 번호로 채움' : '시험·시연 빌드 · 문자 수신 번호를 비워 둠 (112 아님)'}</p>}
+            <p className="small muted">‘상황’은 비워도 됨. 실제 발송 여부는 앱이 알 수 없음</p>
+          </section>
+        </DragSheet>
       </div>
       <footer className="sos-foot">
         {s.endFailed && <p className="small st-err" role="alert">SOS 종료 실패. 다시 시도</p>}
