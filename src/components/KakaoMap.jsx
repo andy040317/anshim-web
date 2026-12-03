@@ -1,20 +1,23 @@
 // 카카오맵 부품
 // 사용 예:
 //   <KakaoMap view={{ type: 'center', p: {lat, lng}, level: 4, key: 1 }}
-//             user={내위치} start={출발} dest={도착} routes={[{ pts, color, dotted, width, opacity }]}
+//             user={내위치} start={출발} dest={도착} pick={지도에서 고른 위치} routes={[{ pts, color, dotted, width, opacity }]}
 //             layers={{ cctv: true, bell: true, lamp: true, fire: true, police: true, store: true }} facVersion={app.facVersion}
 //             marks={[{ lat, lng, label: '1', kind: 'store', selected }]} onMarkClick={i => ...}
 //             onMapClick={p => ...} follow mapType="roadmap" />
 // mapType: 'roadmap'(일반 지도, 기본값) 또는 'hybrid'(위성 사진 + 도로·건물 이름)
 // view.key 가 바뀔 때만 지도를 그 위치로 옮김 (사용자가 끌어서 움직인 지도를 함부로 되돌리지 않기 위해)
+//   view.type: 'center'(한 점 중심) / 'fit'(여러 점이 다 보이게) / 'reveal'(그 점이 가려져 있을 때만 옮김, pad = 가려진 위·아래 높이)
+// 지도 표시 색·모양: 고른 위치 = 빨간 깃발, 목적지 = 빨간 핀, 내 위치 = 파란 점, 출발지 = 파란 동그라미
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../AppContext';
 import { loadKakaoMap } from '../lib/loadKakaoMap';
 import { inBounds, FAC_NAME } from '../lib/facilities';
-import { DAEGU_CENTER, COLORS } from '../config';
+import { DAEGU_CENTER, COLORS, FAC_SHOW_LEVEL, DAEGU_MASK } from '../config';
 import { iconSvg } from './Icon';
 
 const FAC_ICON = { cctv: 'cctv', bell: 'bell', fire: 'fire', police: 'shield', store: 'store' };
+const PIN_RED = '#E5383B'; // 고른 위치(깃발)·목적지(핀) 색
 
 // 지도 위에 올릴 HTML 요소 만들기
 function el(className, html) {
@@ -24,7 +27,35 @@ function el(className, html) {
   return d;
 }
 
-export default function KakaoMap({ view, user, userStale, start, dest, routes = [], layers, facVersion, marks, onMarkClick, onMapClick, follow, label, mapType = 'roadmap' }) {
+// 빨간 깃발 (지도를 눌러 고른 위치, 아직 출발지·목적지로 정하지 않은 곳). 깃대 아래 끝이 그 위치
+const FLAG_SVG = '<svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true">'
+  + '<ellipse cx="6" cy="35.5" rx="5" ry="2" fill="rgba(0,0,0,.28)"/>'
+  + '<path d="M6 35V4" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>'
+  + '<path d="M6 35V4" stroke="#3B1416" stroke-width="2.2" stroke-linecap="round"/>'
+  + '<path d="M7 4h18l-5 7 5 7H7z" fill="' + PIN_RED + '" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/></svg>';
+// 빨간 핀 (목적지). 핀 아래 뾰족한 끝이 그 위치
+const DEST_SVG = '<svg width="32" height="42" viewBox="-2 -2 34 44" aria-hidden="true">'
+  + '<path d="M15 0C6.7 0 0 6.6 0 14.8 0 25.6 15 40 15 40S30 25.6 30 14.8C30 6.6 23.3 0 15 0z" fill="' + PIN_RED + '" stroke="#FFFFFF" stroke-width="2.5"/>'
+  + '<circle cx="15" cy="14.5" r="5.5" fill="#FFFFFF"/></svg>';
+
+// 대구 바깥선 데이터 (한 번만 받아 두고 모든 지도가 같이 씀)
+let outlinePromise = null;
+function loadOutline() {
+  if (!outlinePromise) {
+    outlinePromise = fetch('/data/daegu_outline.json')
+      .then(r => (r.ok ? r.json() : []))
+      .catch(() => []); // 못 받아도 지도는 그대로 (경계선만 안 보임)
+  }
+  return outlinePromise;
+}
+// 도형 꼭짓점의 도는 방향 (넓이 부호): 양수 = 반시계, 음수 = 시계
+const ringSign = ring => {
+  let s = 0;
+  for (let i = 0; i < ring.length - 1; i++) s += ring[i][1] * ring[i + 1][0] - ring[i + 1][1] * ring[i][0];
+  return Math.sign(s);
+};
+
+export default function KakaoMap({ view, user, userStale, start, dest, pick, routes = [], layers, facVersion, marks, onMarkClick, onMapClick, follow, label, mapType = 'roadmap' }) {
   const markClickRef = useRef(onMarkClick);
   markClickRef.current = onMarkClick;
   const boxRef = useRef(null);     // 지도가 그려질 div
@@ -76,12 +107,41 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
     mapRef.current.setMapTypeId(mapType === 'hybrid' ? kakao.maps.MapTypeId.HYBRID : kakao.maps.MapTypeId.ROADMAP);
   }, [ready, mapType]);
 
-  // 2) 보는 위치 옮기기: 'center'(한 점 중심) 또는 'fit'(여러 점이 다 보이게)
+  // 대구 경계선: 대구 밖을 회색 반투명으로 덮고, 경계에 회색 테두리
+  //   큰 사각형(한반도 남부를 덮는 크기)에 대구 모양 구멍을 뚫은 다각형 하나로 그림
+  //   구멍은 바깥 사각형과 꼭짓점 도는 방향이 반대여야 뚫려서, 방향이 같으면 뒤집음
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true, poly = null;
+    loadOutline().then(rings => {
+      if (!alive || !rings.length) return;
+      const kakao = kakaoRef.current;
+      const outer = [[32.5, 123.5], [32.5, 132.5], [39.5, 132.5], [39.5, 123.5], [32.5, 123.5]];
+      const holes = rings.map(r => (ringSign(r) === ringSign(outer) ? [...r].reverse() : r));
+      const path = [outer, ...holes].map(r => r.map(([lat, lng]) => new kakao.maps.LatLng(lat, lng)));
+      poly = new kakao.maps.Polygon({
+        map: mapRef.current, path, zIndex: 0,
+        strokeWeight: DAEGU_MASK.lineWeight, strokeColor: DAEGU_MASK.line, strokeOpacity: 1, strokeStyle: 'solid',
+        fillColor: DAEGU_MASK.fill, fillOpacity: DAEGU_MASK.fillOpacity,
+      });
+    });
+    return () => { alive = false; if (poly) poly.setMap(null); };
+  }, [ready]);
+
+  // 2) 보는 위치 옮기기: 'center'(한 점 중심) / 'fit'(여러 점이 다 보이게) / 'reveal'(가려져 있을 때만)
   const viewKey = view ? view.key : null;
   useEffect(() => {
     if (!ready || !view) return;
     const kakao = kakaoRef.current, map = mapRef.current;
     const LL = p => new kakao.maps.LatLng(p.lat, p.lng);
+    if (view.type === 'reveal') {
+      // 그 점이 화면 밖이거나 위(검색창)·아래(시트)에 가려지는 곳이면 지도 가운데로 옮김. 잘 보이면 그대로 둠
+      const pt = map.getProjection().containerPointFromCoords(LL(view.p));
+      const box = boxRef.current, pd = view.pad || {};
+      const hidden = pt.x < 20 || pt.x > box.clientWidth - 20 || pt.y < (pd.top ?? 0) || pt.y > box.clientHeight - (pd.bottom ?? 0);
+      if (hidden) map.panTo(LL(view.p));
+      return;
+    }
     if (view.type === 'center' || (view.pts && view.pts.length === 1)) {
       if (view.level) map.setLevel(view.level);
       map.setCenter(LL(view.p || view.pts[0]));
@@ -115,16 +175,17 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
     lines.current.splice(specs.length).forEach(l => l.setMap(null)); // 남는 선은 지움
   }, [ready, routes]);
 
-  // 4) 내 위치·출발·도착 표시
+  // 4) 내 위치·출발·도착·고른 위치 표시
   useEffect(() => {
     if (!ready) return;
     const kakao = kakaoRef.current, map = mapRef.current;
-    const place = (key, p, make, z, yAnchor) => {
+    // xAnchor·yAnchor: 그림의 어느 점을 그 위치에 맞출지 (0~1, 0.5·0.5 = 가운데, 0.5·1 = 아래 가운데)
+    const place = (key, p, make, z, yAnchor, xAnchor = 0.5) => {
       let o = pins.current[key];
       if (!p) { if (o) o.setMap(null); return null; }
       const pos = new kakao.maps.LatLng(p.lat, p.lng);
       if (!o) {
-        o = new kakao.maps.CustomOverlay({ position: pos, content: make(), xAnchor: 0.5, yAnchor, zIndex: z });
+        o = new kakao.maps.CustomOverlay({ position: pos, content: make(), xAnchor, yAnchor, zIndex: z });
         pins.current[key] = o;
       }
       o.setPosition(pos);
@@ -132,10 +193,13 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
       return o;
     };
     place('start', start, () => el('pin-start'), 6, 0.5);
-    place('dest', dest, () => el('pin-dest', '<span class="pin-head">' + iconSvg('flag', 15, '#0B1220') + '</span><span class="pin-stem"></span>'), 7, 1);
+    place('dest', dest, () => el('pin-dest', DEST_SVG), 7, 1);
+    // 깃발: 깃대 아래 끝(가로 6/30 지점, 세로 35/38 지점)이 고른 위치
+    place('pick', pick, () => el('pin-flag', FLAG_SVG), 9, 35 / 38, 6 / 30);
     const u = place('user', user, () => el('pin-user', '<span class="pin-halo"></span><span class="pin-dot"></span>'), 8, 0.5);
     if (u) u.getContent().classList.toggle('stale', !!userStale);
-  }, [ready, start && start.lat, start && start.lng, dest && dest.lat, dest && dest.lng, user && user.lat, user && user.lng, userStale]);
+  }, [ready, start && start.lat, start && start.lng, dest && dest.lat, dest && dest.lng, pick && pick.lat, pick && pick.lng,
+    user && user.lat, user && user.lng, userStale]);
 
   // 5) 안내 중: 내 위치가 화면 가장자리로 가면 따라감
   useEffect(() => {
@@ -149,7 +213,8 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
   }, [ready, follow, user && user.lat, user && user.lng]);
 
   // 6) 안전시설 표시: 지금 화면 범위 안의 것만 그림
-  //    CCTV는 멀리 볼 때(레벨 5 이상) 칸별로 묶어서 카메라 대수만 보여줌
+  //    확대 단계별로 종류를 늘림 (config.js 의 FAC_SHOW_LEVEL): 멀리 = 지구대·119, 중간 = + 편의점·비상벨, 가까이 = + CCTV·보안등
+  //    한 화면에 너무 많으면(cap 초과) 숨기지 않고 칸별로 묶어 작은 동그라미에 개수만 보여줌
   const layerKey = layers ? Object.keys(layers).filter(k => layers[k]).join(',') : '';
   useEffect(() => {
     if (!ready) return;
@@ -169,32 +234,32 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
       facOverlays.current.push(o);
     };
     // 종류별 그리는 규칙 (아래쪽에 그릴 것부터)
-    //   cluster: 이 지도 레벨 이상(멀리 볼 때)에는 칸별로 묶어 숫자로 표시
-    //   cap: 한 화면에 이보다 많으면 개별 표시 생략 (확대하면 보임)
+    //   cap: 한 화면에 이보다 많으면 칸별로 묶어서 개수만 표시 / unit: 묶음 개수 단위
     const RULES = [
-      { type: 'lamp', cluster: 4, cap: 1500, z: 1, unit: '개' },
-      { type: 'cctv', cluster: 5, cap: 800, z: 2, unit: '대' },
-      { type: 'bell', cap: 800, z: 3 },
-      { type: 'store', cap: 400, z: 4 },
-      { type: 'police', cap: 500, z: 5 },
-      { type: 'fire', cap: 500, z: 5 },
+      { type: 'lamp', cap: 1500, z: 1, unit: '개' },
+      { type: 'cctv', cap: 400, z: 2, unit: '대' },
+      { type: 'bell', cap: 300, z: 3, unit: '곳' },
+      { type: 'store', cap: 300, z: 4, unit: '곳' },
+      { type: 'police', cap: 300, z: 5, unit: '곳' },
+      { type: 'fire', cap: 300, z: 5, unit: '곳' },
     ];
-    RULES.forEach(({ type, cluster, cap, z, unit }) => {
-      if (!layers[type]) return;
+    const far = level >= 7; // 멀리 볼 때는 지구대·119 아이콘도 더 작게
+    RULES.forEach(({ type, cap, z, unit }) => {
+      if (!layers[type] || level > FAC_SHOW_LEVEL[type]) return; // 꺼 두었거나, 아직 이 종류를 보여줄 만큼 확대하지 않음
       const list = inBounds(type, sw, ne);
-      if (cluster && level >= cluster) {
+      if (list.length > cap) {
         const size = 0.0025 * Math.pow(2, level - 5); // 칸 크기: 멀리 볼수록 크게
         const cells = new Map();
         list.forEach(f => {
           const k = Math.floor(f.lat / size) + ':' + Math.floor(f.lng / size);
           const c = cells.get(k) || { n: 0, lat: 0, lng: 0, k: 0 };
-          c.n += f.n; c.lat += f.lat; c.lng += f.lng; c.k += 1;
+          c.n += f.n || 1; c.lat += f.lat; c.lng += f.lng; c.k += 1;
           cells.set(k, c);
         });
         cells.forEach(c => {
           const node = el('fac-cluster cl-' + type);
           node.textContent = c.n >= 1000 ? (c.n / 1000).toFixed(1) + 'k' : String(c.n);
-          const s = Math.round(Math.min(type === 'lamp' ? 36 : 46, (type === 'lamp' ? 16 : 22) + Math.log2(c.n + 1) * 3));
+          const s = Math.round(Math.min(30, 16 + Math.log2(c.n + 1) * 2)); // 묶음 동그라미 16~30px
           node.style.width = s + 'px';
           node.style.height = s + 'px';
           node.title = FAC_NAME[type] + ' ' + c.n + unit;
@@ -202,10 +267,9 @@ export default function KakaoMap({ view, user, userStale, start, dest, routes = 
         });
         return;
       }
-      if (list.length > cap) return;
       list.forEach(f => {
         // 보안등은 다른 표시를 가리지 않게 작은 점으로만
-        const node = type === 'lamp' ? el('fac-lamp') : el('fac-dot fac-' + type, iconSvg(FAC_ICON[type], 11, '#FFFFFF'));
+        const node = type === 'lamp' ? el('fac-lamp') : el('fac-dot fac-' + type + (far ? ' far' : ''), iconSvg(FAC_ICON[type], far ? 8 : 10, '#FFFFFF'));
         node.title = f.name || (type === 'cctv' ? 'CCTV ' + f.n + '대' : FAC_NAME[type]);
         add(f, node, z);
       });

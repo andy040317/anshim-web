@@ -1,4 +1,6 @@
 // 지도에서 누른 지점을 출발지/도착지로 고르는 시트 (카카오 좌표→주소 변환 사용)
+// 지도에는 누른 곳에 빨간 깃발이 꽂히고(MainScreen 의 pick), 시트를 닫으면 깃발도 사라짐
+// 시트가 떠 있어도 지도를 다시 누를 수 있음 (dim={false}) → 깃발이 그곳으로 옮겨지고 주소도 새로 찾음
 import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
 import { Sheet } from '../components/ui';
@@ -39,9 +41,9 @@ export default function PickSheet() {
   const place = { lat: p.lat, lng: p.lng, name: addr || '지도에서 고른 위치', addr: addr || coord };
 
   return (
-    <Sheet label="지도에서 고른 위치" onClose={close}>
+    <Sheet label="지도에서 고른 위치" onClose={close} dim={false}>
       <div className="pick-head">
-        <span className="big-ic accent"><Icon name="pin" size={24} /></span>
+        <span className="big-ic danger"><Icon name="flag" size={24} /></span>
         <div style={{ minWidth: 0 }}>
           {/* 주소가 없으면 좌표로 표시 (좌표로 선택은 가능, 구현설계서 7.5.6) */}
           <h2>{addr === null ? '주소를 찾는 중…' : addr || '주소 없음 · 위도 ' + p.lat.toFixed(5) + ', 경도 ' + p.lng.toFixed(5)}</h2>

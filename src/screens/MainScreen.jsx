@@ -30,6 +30,13 @@ export default function MainScreen() {
     else setView({ type: 'center', p: DAEGU_CENTER, level: 8, key: 'daegu' });
   }, [start && start.lat, start && start.lng, dest && dest.lat, dest && dest.lng]);
 
+  // 지도에서 고른 위치(빨간 깃발): 위치 시트가 열려 있는 동안만 보여줌 → 시트를 닫으면 깃발도 사라짐
+  const pick = app.sheet === 'pick' ? app.pickPoint : null;
+  // 깃발이 위 검색창이나 아래 위치 시트에 가려지는 곳이면 지도를 옮겨서 보이게 함 (잘 보이면 지도를 움직이지 않음)
+  useEffect(() => {
+    if (pick) setView({ type: 'reveal', p: pick, pad: { top: 120, bottom: 240 }, key: 'pick' + pick.lat + ',' + pick.lng });
+  }, [pick && pick.lat, pick && pick.lng]);
+
   const layerKeys = Object.keys(LAYER_LABEL);
   // 지금 시간대 (앱 시계 기준. 시연 도구 > 시간대에서 바꿀 수 있음)
   const nowTime = timeInfo(new Date(app.clock()).getHours());
@@ -53,7 +60,7 @@ export default function MainScreen() {
   return (
     <div className="screen">
       <div className="map-area">
-        <KakaoMap view={view} user={denied ? null : app.myPos} userStale={app.demo.gpsLost} start={app.startPick} dest={dest}
+        <KakaoMap view={view} user={denied ? null : app.myPos} userStale={app.demo.gpsLost} start={app.startPick} dest={dest} pick={pick}
           layers={app.layers} facVersion={app.facVersion} onMapClick={app.openPick} label="대구 안전시설 지도"
           mapType={app.mapType} />
 
@@ -138,6 +145,8 @@ export default function MainScreen() {
               </button>
             ))}
           </div>
+          {/* 확대 단계별 표시 (config.js 의 FAC_SHOW_LEVEL): 멀리서는 일부 종류만 보임 */}
+          <p className="small muted">확대할수록 더 많은 시설이 보여요</p>
         </DragSheet>
       </div>
       <TabBar current="main" />
