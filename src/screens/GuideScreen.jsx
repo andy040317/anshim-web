@@ -85,7 +85,7 @@ export default function GuideScreen() {
     <div className="screen">
       <div className="map-area">
         {/* layers: 메인 화면 시트에서 켜 둔 시설 종류를 그대로 따라감 (기본 6종 전부) */}
-        <KakaoMap view={view} routes={routes} user={pos} userStale={userStale} dest={g.dest} marks={marks}
+        <KakaoMap view={view} routes={routes} user={pos} userStale={userStale} avatar={app.me && app.me.avatar} dest={g.dest} marks={marks}
           layers={app.layers} facVersion={app.facVersion} follow={!paused} followPad={{ top: 240, bottom: 260 }} onUserMove={() => setPaused(true)}
           showHeading course={gps ? app.myPos : null} mapType={app.mapType} label="안내 중인 경로 지도" />
         <div className="float-top">

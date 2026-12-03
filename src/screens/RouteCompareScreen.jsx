@@ -1,7 +1,8 @@
 // 경로 비교 (UIR-US-02 / FR-04·05): 최단 경로 vs 안전 경로, 위험도와 근거 표시
 // 화면 구성 (네이버 구조 + 카카오 카드 + 구글·애플 말풍선)
 //   - 지도를 크게: 경로마다 걸리는 시간을 말풍선으로 표시 (누르면 그 경로 선택)
-//   - 아래: 옆으로 넘기는 경로 카드 (다음 카드가 살짝 보임). 넘기면 그 경로가 선택됨
+//   - 아래: 옆으로 넘기는 경로 카드 (한 장씩, 아래 점으로 몇 번째인지 표시). 넘기면 그 경로가 선택됨
+//     PC: 마우스로 끌어서 넘기기 + ‹ › 버튼
 //   - "안내 시작" 버튼은 맨 아래 고정
 // 색: 안전 경로 = 파랑, 최단 경로 = 회색
 // 위험도 숫자·용어 설명·각주는 카드의 ⓘ 를 누르면 뜨는 설명 창(RiskInfoSheet)에 둠
@@ -185,15 +186,52 @@ export default function RouteCompareScreen() {
 
   // 고른 경로의 카드가 보이게 카드 줄을 옮김 (말풍선을 눌러 고른 경우)
   const select = id => app.setTrip(x => ({ ...x, selectedId: id }));
-  useEffect(() => {
-    if (!ready) return;
-    const strip = stripRef.current, card = cardRefs.current[t.selectedId];
+  // 카드 줄을 그 경로의 카드 위치로 부드럽게 옮김
+  const scrollToCard = id => {
+    const strip = stripRef.current, card = cardRefs.current[id];
     if (!strip || !card) return;
     const left = card.offsetLeft - (strip.clientWidth - card.offsetWidth) / 2;
     if (Math.abs(strip.scrollLeft - left) > 4) strip.scrollTo({ left, behavior: 'smooth' });
-  }, [ready, t && t.selectedId]);
+  };
+  useEffect(() => { if (ready) scrollToCard(t.selectedId); }, [ready, t && t.selectedId]);
+
+  // 마우스로 카드 끌어서 넘기기 (폰 손가락은 브라우저가 알아서 넘김)
+  //   5px 넘게 움직이면 끌기로 보고, 40px 넘게 끌었으면 옆 카드로, 아니면 제자리로 돌아감
+  //   끌기가 끝난 직후의 클릭은 카드 선택으로 치지 않음 (dragged)
+  const drag = useRef(null);
+  const dragged = useRef(false);
+  const onPointerDown = e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    drag.current = { x: e.clientX, left: stripRef.current.scrollLeft, moved: false, id: e.pointerId };
+  };
+  const onPointerMove = e => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) > 5) {
+      d.moved = true;
+      stripRef.current.classList.add('dragging');        // 끄는 동안은 칸 맞춤(스냅) 끔
+      stripRef.current.setPointerCapture(d.id);           // 마우스가 카드 밖으로 나가도 계속 끌기
+    }
+    if (d.moved) stripRef.current.scrollLeft = d.left - dx;
+  };
+  const onPointerUp = e => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !d.moved) return;
+    dragged.current = true;
+    const dx = e.clientX - d.x;
+    const idx = t.routes.findIndex(r => r.id === t.selectedId);
+    const next = t.routes[Math.min(t.routes.length - 1, Math.max(0, idx + (dx < -40 ? 1 : dx > 40 ? -1 : 0)))];
+    scrollToCard(next.id);
+    select(next.id);
+    setTimeout(() => stripRef.current && stripRef.current.classList.remove('dragging'), 400); // 다 옮겨진 뒤 스냅 다시 켬
+  };
+  const onClickCapture = e => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } };
+
   // 손으로 카드를 넘기면, 멈춘 뒤 가운데에 온 카드의 경로를 고름
   const onStripScroll = () => {
+    if (drag.current) return; // 마우스로 끄는 중에는 고르지 않음
     clearTimeout(scrollTimer.current);
     scrollTimer.current = setTimeout(() => {
       const strip = stripRef.current;
@@ -276,8 +314,10 @@ export default function RouteCompareScreen() {
               <p className="banner banner-amber rc-banner" role="status"><Icon name="alert" size={20} />
                 <span className="grow"><b>경로 서버에 연결하지 못해 목적지 방향(직선)으로 안내해요</b>{t.engineError && <small>{koError(t.engineError)}</small>}</span></p>
             )}
-            {/* 옆으로 넘기는 경로 카드 (다음 카드가 살짝 보임) */}
-            <div className={'rc-strip' + (t.routes.length === 1 ? ' one' : '')} ref={stripRef} onScroll={onStripScroll} role="radiogroup" aria-label="경로 선택">
+            {/* 옆으로 넘기는 경로 카드 (한 장씩) */}
+            <div className={'rc-strip' + (t.routes.length === 1 ? ' one' : '')} ref={stripRef} onScroll={onStripScroll} role="radiogroup" aria-label="경로 선택"
+              onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+              onClickCapture={onClickCapture} onDragStart={e => e.preventDefault()}>
               {t.routes.map(r => (
                 <RouteCard key={r.id} r={r} sel={r.id === t.selectedId} base={base} single={single}
                   other={t.routes.length === 2 ? t.routes.find(x => x.id !== r.id) : null}
@@ -285,6 +325,19 @@ export default function RouteCompareScreen() {
                   onPick={() => select(r.id)} onInfo={() => setInfo(true)} />
               ))}
             </div>
+            {/* 몇 번째 카드인지 점으로 표시 (누르면 그 카드로). ‹ › 버튼은 마우스를 쓰는 기기에서만 보임 (styles.css) */}
+            {t.routes.length > 1 && (() => {
+              const idx = t.routes.findIndex(r => r.id === t.selectedId);
+              return (
+                <div className="rc-pager">
+                  <button type="button" className={'rc-arrow' + (idx <= 0 ? ' hide' : '')} aria-label="이전 경로" onClick={() => select(t.routes[idx - 1].id)}><Icon name="back" size={18} /></button>
+                  <span className="rc-dots" aria-hidden="true">
+                    {t.routes.map((r, i) => <span key={r.id} className={'rc-dot' + (i === idx ? ' on' : '')} onClick={() => select(r.id)} />)}
+                  </span>
+                  <button type="button" className={'rc-arrow' + (idx >= t.routes.length - 1 ? ' hide' : '')} aria-label="다음 경로" onClick={() => select(t.routes[idx + 1].id)}><Icon name="chevron-right" size={18} /></button>
+                </div>
+              );
+            })()}
             <div className="route-foot">
               <div className="share-opt">
                 <label className="check" htmlFor="with-share">

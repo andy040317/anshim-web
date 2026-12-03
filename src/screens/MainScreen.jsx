@@ -67,7 +67,8 @@ export default function MainScreen() {
     <div className="screen">
       <div className="map-area">
         <KakaoMap view={view} user={denied ? null : app.myPos} userStale={app.demo.gpsLost} start={app.startPick} dest={dest} pick={pick}
-          showHeading course={app.myPos} saved={app.places} onSavedClick={app.showPlace}
+          showHeading course={app.myPos} avatar={app.me && app.me.avatar}
+          saved={app.places.filter(p => app.layers[p.kind === 'home' ? 'home' : 'fav'])} onSavedClick={app.showPlace}
           layers={app.layers} facVersion={app.facVersion} onMapClick={app.openPick} label="대구 안전시설 지도"
           mapType={app.mapType} />
 
@@ -149,10 +150,16 @@ export default function MainScreen() {
             </div>
           }>
           {/* 펼쳤을 때 보이는 내용: 시설 종류별 켜기/끄기 */}
-          <div className="layer-wrap" role="group" aria-label="지도에 표시할 시설">
+          <div className="layer-wrap" role="group" aria-label="지도에 표시할 시설·장소">
             {layerKeys.map(k => (
               <button key={k} className="lchip" aria-pressed={app.layers[k] ? 'true' : 'false'} disabled={app.facError} onClick={() => app.setLayers(l => ({ ...l, [k]: !l[k] }))}>
                 <span className={'ldot mk-bg-' + k} />{LAYER_LABEL[k]}
+              </button>
+            ))}
+            {/* 저장한 장소 켜기/끄기: 저장한 장소가 있을 때만 칩을 보임 (시설 조회 실패와 상관없이 누를 수 있음) */}
+            {[['home', '집', !!app.home], ['fav', '즐겨찾기', app.favs.length > 0]].filter(x => x[2]).map(([k, name]) => (
+              <button key={k} className="lchip" aria-pressed={app.layers[k] ? 'true' : 'false'} onClick={() => app.setLayers(l => ({ ...l, [k]: !l[k] }))}>
+                <span className={'ldot mk-bg-' + k} />{name}
               </button>
             ))}
           </div>

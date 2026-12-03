@@ -6,7 +6,7 @@
 //             marks={[{ lat, lng, label: '1', kind: 'store', selected }]} onMarkClick={i => ...}
 //             bubbles={[{ lat, lng, text: '12분', tone: 'safe' | 'fast', selected }]} onBubbleClick={i => ...}
 //             saved={[{ id, kind: 'home' | 'fav', name, lat, lng }]} onSavedClick={place => ...}   (집 = 보라 + 집 모양, 즐겨찾기 = 분홍 + 별)
-//             onMapClick={p => ...} follow onUserMove={() => ...} showHeading course={{ heading, speed }} mapType="roadmap" />
+//             onMapClick={p => ...} follow onUserMove={() => ...} showHeading course={{ heading, speed }} mapType="roadmap" avatar={사진 data URL} />
 // follow: 내 위치(user)가 화면 가장자리로 가면 따라감. 손으로 지도를 끌면 onUserMove 를 부름
 //   followPad={{ top, bottom }}: 위·아래 카드나 시트에 가려지는 높이(px). 따라갈 때 가려지지 않는 부분의 가운데에 내 위치를 둠
 //   → 화면에서 follow 를 끄고 "현재 위치로" 버튼을 띄움. 다시 follow 를 켜면 바로 내 위치로 이동
@@ -15,7 +15,8 @@
 // mapType: 'roadmap'(일반 지도, 기본값) 또는 'hybrid'(위성 사진 + 도로·건물 이름)
 // view.key 가 바뀔 때만 지도를 그 위치로 옮김 (사용자가 끌어서 움직인 지도를 함부로 되돌리지 않기 위해)
 //   view.type: 'center'(한 점 중심) / 'fit'(여러 점이 다 보이게) / 'reveal'(그 점이 가려져 있을 때만 옮김, pad = 가려진 위·아래 높이)
-// 지도 표시 색·모양: 고른 위치 = 빨간 깃발, 목적지 = 빨간 핀, 내 위치 = 파란 점, 출발지 = 파란 동그라미
+// 지도 표시 색·모양: 고른 위치 = 빨간 깃발, 목적지 = 빨간 핀, 출발지 = 파란 동그라미
+//   내 위치 = 파란 테두리 동그라미 + 아래 꼬리(꼬리 끝이 그 위치). 동그라미 안은 avatar(프로필 사진), 없으면 기본 사람 그림
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../AppContext';
 import { loadKakaoMap } from '../lib/loadKakaoMap';
@@ -47,6 +48,28 @@ const DEST_SVG = '<svg width="32" height="42" viewBox="-2 -2 34 44" aria-hidden=
   + '<path d="M15 0C6.7 0 0 6.6 0 14.8 0 25.6 15 40 15 40S30 25.6 30 14.8C30 6.6 23.3 0 15 0z" fill="' + PIN_RED + '" stroke="#FFFFFF" stroke-width="2.5"/>'
   + '<circle cx="15" cy="14.5" r="5.5" fill="#FFFFFF"/></svg>';
 
+// 내 위치 핀 동그라미 안의 기본 그림 (프로필 사진이 없을 때): 사람 머리·어깨
+const PERSON_SVG = '<svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">'
+  + '<circle cx="20" cy="15.5" r="7.5" fill="#6AA8F2"/><path d="M5 40c0-9 6.7-14.5 15-14.5S35 31 35 40z" fill="#6AA8F2"/></svg>';
+// 내 위치 핀: 방향 빛(beam)·퍼지는 원(halo)은 꼬리 끝(실제 위치)에, 그 위에 동그라미(head) + 꼬리(tail)
+function makeUserPin() {
+  return el('pin-user', '<span class="pin-beam"></span><span class="pin-halo"></span><span class="pin-head"></span><span class="pin-tail"></span>');
+}
+// 동그라미 안을 사진(있으면) 또는 기본 그림으로 채움. 같은 사진이면 다시 그리지 않음
+function setPinPhoto(node, avatar) {
+  const key = avatar || 'none';
+  if (node.dataset.av === key) return;
+  node.dataset.av = key;
+  const head = node.querySelector('.pin-head');
+  head.textContent = '';
+  if (avatar) {
+    const img = document.createElement('img'); // 사진 주소를 HTML 문자열에 끼우지 않고 src 로 넣음
+    img.src = avatar;
+    img.alt = '';
+    head.appendChild(img);
+  } else head.innerHTML = PERSON_SVG;
+}
+
 // 대구 바깥선 데이터 (한 번만 받아 두고 모든 지도가 같이 씀)
 let outlinePromise = null;
 function loadOutline() {
@@ -65,7 +88,7 @@ const ringSign = ring => {
 };
 
 export default function KakaoMap({ view, user, userStale, start, dest, pick, routes = [], layers, facVersion, marks, onMarkClick, onMapClick, follow,
-  followPad, onUserMove, showHeading, course, bubbles, onBubbleClick, saved, onSavedClick, label, mapType = 'roadmap' }) {
+  followPad, onUserMove, showHeading, course, bubbles, onBubbleClick, saved, onSavedClick, label, mapType = 'roadmap', avatar }) {
   const markClickRef = useRef(onMarkClick);
   markClickRef.current = onMarkClick;
   const userMoveRef = useRef(onUserMove);
@@ -210,11 +233,15 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
     place('dest', dest, () => el('pin-dest', DEST_SVG), 7, 1);
     // 깃발: 깃대 아래 끝(가로 6/30 지점, 세로 35/38 지점)이 고른 위치
     place('pick', pick, () => el('pin-flag', FLAG_SVG), 9, 35 / 38, 6 / 30);
-    const u = place('user', user, () => el('pin-user', '<span class="pin-beam"></span><span class="pin-halo"></span><span class="pin-dot"></span>'), 8, 0.5);
-    if (u) u.getContent().classList.toggle('stale', !!userStale);
+    // 내 위치: 꼬리 끝(아래 가운데)이 그 위치 → yAnchor 1
+    const u = place('user', user, makeUserPin, 8, 1);
+    if (u) {
+      u.getContent().classList.toggle('stale', !!userStale); // 위치가 오래되면 회색
+      setPinPhoto(u.getContent(), avatar);
+    }
     applyHeading();
   }, [ready, start && start.lat, start && start.lng, dest && dest.lat, dest && dest.lng, pick && pick.lat, pick && pick.lng,
-    user && user.lat, user && user.lng, userStale]);
+    user && user.lat, user && user.lng, userStale, avatar]);
 
   // 내 위치 방향 (파란 빛): 나침반 방향, 걷는 중이면 GPS 진행 방향
   //   방향이 자주 바뀌어서 화면(React)을 다시 그리지 않고 지도 위 표시의 회전 값만 바로 바꿈
@@ -266,7 +293,7 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
   // 6) 안전시설 표시: 지금 화면 범위 안의 것만 그림
   //    확대 단계별로 종류를 늘림 (config.js 의 FAC_SHOW_LEVEL): 멀리 = 지구대·119, 중간 = + 편의점·비상벨, 가까이 = + CCTV·보안등
   //    한 화면에 너무 많으면(cap 초과) 숨기지 않고 칸별로 묶어 작은 동그라미에 개수만 보여줌
-  const layerKey = layers ? Object.keys(layers).filter(k => layers[k]).join(',') : '';
+  const layerKey = layers ? Object.keys(layers).filter(k => layers[k] && k in FAC_SHOW_LEVEL).join(',') : ''; // 시설 종류만 (집·즐겨찾기 제외)
   useEffect(() => {
     if (!ready) return;
     const kakao = kakaoRef.current, map = mapRef.current;
@@ -368,6 +395,8 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
   }, [ready, bubblesKey]);
 
   // 9) 저장한 장소 표시: 집(보라·집 모양), 즐겨찾기(분홍·별). 누르면 그 장소의 위치 시트
+  //    크기는 시설 아이콘보다 조금만 크게, 멀리 볼 때(레벨 7 이상)는 시설처럼 작게 (styles.css .saved-pin.far)
+  //    켜고 끄기는 화면에서 saved 목록을 걸러서 넘김 (MainScreen 의 [집]·[즐겨찾기] 칩)
   const savedClickRef = useRef(onSavedClick);
   savedClickRef.current = onSavedClick;
   const savedOverlays = useRef([]);
@@ -379,14 +408,21 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
     savedOverlays.current = [];
     (saved || []).forEach(p => {
       const home = p.kind === 'home';
-      const node = el('saved-pin ' + (home ? 'sp-home' : 'sp-fav'), iconSvg(home ? 'home' : 'star', 14, '#FFFFFF'));
+      const node = el('saved-pin ' + (home ? 'sp-home' : 'sp-fav'), iconSvg(home ? 'home' : 'star', 12, '#FFFFFF'));
       node.title = p.name;
       node.addEventListener('click', e => { e.stopPropagation(); if (savedClickRef.current) savedClickRef.current(p); });
-      const o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: node, xAnchor: 0.5, yAnchor: 0.5, zIndex: home ? 6 : 5, clickable: true });
+      // 시설(1~5)보다 위에, 내 위치(8)보다 아래
+      const o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: node, xAnchor: 0.5, yAnchor: 0.5, zIndex: home ? 7 : 6, clickable: true });
       o.setMap(map);
       savedOverlays.current.push(o);
     });
   }, [ready, savedKey]);
+  // 확대·축소할 때마다: 멀리 보면 작게
+  useEffect(() => {
+    if (!ready) return;
+    const far = mapRef.current.getLevel() >= 7; // 시설 아이콘과 같은 기준
+    savedOverlays.current.forEach(o => o.getContent().classList.toggle('far', far));
+  }, [ready, idle, savedKey]);
 
   return (
     <div className="kmap" role="region" aria-label={label || '지도'}>
