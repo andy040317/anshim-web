@@ -136,7 +136,7 @@ export default function PrivacyScreen() {
             <h2 className="sec-label">내 정보</h2>
             <div className="set-row">
               <Avatar user={me} size={56} />
-              <div className="grow"><b>프로필 사진</b><small>{me.avatar ? '사진을 지우면 이름 첫 글자로 보여요' : '사진이 없으면 이름 첫 글자로 보여요'}</small></div>
+              <div className="grow"><b>프로필 사진</b><small>{me.avatar ? '지도의 내 위치에도 보여요 · 지우면 기본 그림으로 보여요' : '등록하면 지도의 내 위치에도 보여요'}</small></div>
               <span className="avatar-btns">
                 <button className="btn btn-ghost btn-sm" onClick={() => setOpen('avatar')}>{me.avatar ? '변경' : '사진 등록'}</button>
                 {me.avatar && <button className="link-btn small danger-link" onClick={() => setConfirm('avatar')}>삭제</button>}

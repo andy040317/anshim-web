@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { Field, PasswordField, SlowHint } from '../components/ui';
+import Logo from '../components/Logo';
 import Icon from '../components/Icon';
 
 export default function LoginScreen() {
@@ -31,6 +32,7 @@ export default function LoginScreen() {
         <div className="login-body">
           {/* 앱 이름 + 부제 (가운데 정렬) */}
           <div className="brand">
+            <Logo />
             <h1 className="brand-name">안심귀갓길</h1>
             <p className="brand-sub">유동인구·범죄안전데이터 기반 도보 안심귀갓길 서비스</p>
           </div>

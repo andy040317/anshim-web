@@ -54,7 +54,7 @@ export default function MyInfoScreen() {
       } />
       <div className="scroll pad">
         <div className="stack">
-          {/* 프로필: 사진(없으면 이름 첫 글자) + 앱 안 이름(닉네임, 없으면 실명). 누르면 개인정보 관리 */}
+          {/* 프로필: 사진(없으면 기본 사람 그림) + 앱 안 이름(닉네임, 없으면 실명). 누르면 개인정보 관리 */}
           <button className="profile profile-btn" onClick={() => app.go('privacy')}>
             <Avatar user={app.me} size={56} />
             <span className="grow"><b>{app.displayName || '사용자'}</b><small className="mono">{app.me ? app.me.id : ''}</small></span>

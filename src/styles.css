@@ -44,10 +44,6 @@
   --inverse-bg:#191F28; --inverse-fg:#FFFFFF; --inverse-hover:#333D4B;
   color-scheme: light;
 }
-/* SOS 화면은 위 대비 조정 전 색 그대로 둠 (빨강·분홍 바탕은 --danger·--sos-* 라서 원래 바뀌지 않음) */
-:root[data-theme="light"] .sos-layer,:root[data-theme="light"] .sos-alert{
-  --bg:#F2F4F6; --surface:#FFFFFF; --surface-2:#F2F4F6; --line:#E5E8EB; --line-2:#C9CFD6; --text-2:#6B7684; --text-3:#8B95A1;
-}
 *,*::before,*::after{box-sizing:border-box}
 html,body{height:100%}
 body{background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -498,7 +494,7 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 .sos-body{padding:14px var(--gr) 14px var(--gl);display:flex;flex-direction:column;gap:12px}
 .sos-card{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:var(--sos-surface);border:1px solid var(--sos-line)}
 .sos-card h3{font-size:14px;font-weight:600;color:var(--danger-text)}
-.sos-card .input{background:var(--sos-bg);border-color:var(--sos-line)}
+.sos-card .input{background:var(--sos-field);border-color:var(--sos-line)}
 .sos-card.alarm{flex-direction:row;align-items:center;gap:12px}
 .alarm .grow{flex:1;min-width:0}
 .alarm b{display:block;font-size:15px}
@@ -514,6 +510,16 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 .sos-card h3+.shelter{border-top:0;padding-top:0}
 .shelter .grow{flex:1;min-width:0}
 .sos-foot{flex-shrink:0;padding:12px var(--gr) calc(16px + var(--sb)) var(--gl);border-top:1px solid var(--sos-line);background:var(--sos-bg);display:flex;flex-direction:column;gap:10px}
+/* SOS 화면 색: 밝은 화면에서도 어두운 화면의 SOS 색을 그대로 씀 (UI 개선 8번)
+   짙은 와인색 바탕 + 빨간 윗줄. 테마 색 변수를 SOS 화면 안에서만 어두운 화면 값으로 고정 */
+.sos-layer,.sos-alert{
+  --sos-bg:#1A0B0E; --sos-surface:#2A1216; --sos-line:#4A2026; --sos-field:#1A0B0E; --sos-msg-bg:rgba(26,11,14,.88);
+  --text:#EEF2F8; --text-2:#A7B3C6; --text-3:#8592A8; --danger-text:#FF9DA2; --good:#5CC8A0; --amber-text:#F7C77A;
+  --line:#26324A; --line-2:#4A5873; --surface:#131C2C; --surface-2:#1A2438; --accent-text:#A9D8FF;
+  --inverse-bg:#EEF2F8; --inverse-fg:#0B1220; --inverse-hover:#FFFFFF;
+  --sh-1:0 4px 12px rgba(0,0,0,.35); --sh-up:0 -6px 20px rgba(0,0,0,.28);
+  color-scheme:dark;
+}
 
 /* ── 내 정보 ── */
 .profile{display:flex;align-items:center;gap:14px;padding:4px 0 8px}
@@ -526,7 +532,7 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 .set-group .switch-row{border-top:1px solid var(--line);padding:8px 0;min-height:56px}
 .set-row .grow{flex:1;min-width:0}
 .set-row b{display:block;font-size:14px;font-weight:500}
-.set-row small{display:block;font-size:12px;color:var(--text-2)}
+.set-row small{display:block;font-size:12px;color:var(--text-2);word-break:keep-all} /* keep-all: 단어 중간에서 줄 바꾸지 않음 */
 
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 
@@ -637,7 +643,7 @@ body{margin:0}
 .dsheet.sos .dsheet-handle::before{background:var(--sos-line)}
 /* SOS 화면에서 보호자 고르기: 급할 때 누르기 쉽게 한 줄 52px */
 .sos-picks{display:flex;flex-direction:column;gap:8px}
-.sos-pick{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border-radius:12px;background:var(--sos-bg);border:1px solid var(--sos-line);cursor:pointer}
+.sos-pick{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border-radius:12px;background:var(--sos-field);border:1px solid var(--sos-line);cursor:pointer}
 .sos-pick input{width:22px;height:22px;margin:0;accent-color:var(--danger);flex-shrink:0}
 .sos-pick .grow{flex:1;min-width:0}
 .sos-pick b{display:block;font-size:15px}
@@ -731,3 +737,9 @@ button.shelter.sel{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px v
 .rc-arrow{display:none;width:32px;height:32px;border-radius:16px;align-items:center;justify-content:center;background:var(--surface-2);border:1px solid var(--line-2);color:var(--text)}
 .rc-arrow.hide{visibility:hidden}
 @media (hover:hover) and (pointer:fine){.rc-arrow{display:inline-flex}.rc-strip .route-card{cursor:grab}}
+/* 로그인 화면 로고 (Logo.jsx): 어두운 화면 = 앱 아이콘과 같은 색 */
+:root{--logo-bg:#17304C;--logo-fg:#4DA8FF}
+.logo{display:block;border-radius:22%;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.logo-bg{fill:var(--logo-bg)} .logo-fg{stroke:var(--logo-fg)}
+:root[data-theme="light"]{--logo-bg:#E8F3FF;--logo-fg:#2E8BF0} /* 밝은 화면: 같은 방패 모양, 밝은 색 */
+:root[data-theme="light"] .logo{box-shadow:0 2px 10px rgba(25,31,40,.10)}
