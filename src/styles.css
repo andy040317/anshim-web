@@ -2,7 +2,7 @@
    레이아웃: 넓은 화면은 [폰 화면 | 구조·시연 패널], 폰 너비에서는 앱 화면만 꽉 차게 (패널은 상단 버튼으로 열기)
    색은 모두 :root 의 변수(--bg, --accent 등)로 관리 */
 :root{
-  /* 밤에 쓰는 앱이라 어두운 화면 하나로 고정 */
+  /* 어두운 화면(기본 색 세트). 밝은 화면 색은 아래 :root[data-theme="light"] */
   --bg:#0A101C; --surface:#131C2C; --surface-2:#1A2438; --line:#26324A; --line-2:#4A5873;
   --text:#EEF2F8; --text-2:#A7B3C6; --text-3:#8592A8;
   --accent:#4DA8FF; --accent-hover:#6DB8FF; --accent-ink:#08111F; --accent-soft:#17304C; --accent-text:#A9D8FF;
@@ -20,7 +20,28 @@
   --gl:max(16px, env(safe-area-inset-left, 0px)); --gr:max(16px, env(safe-area-inset-right, 0px));
   /* 아이폰 아래 가로줄(홈 바) 높이. 홈 바가 없는 폰·PC에서는 0 → 맨 아래 줄들이 이만큼 아래 여백을 더 가짐 */
   --sb:env(safe-area-inset-bottom, 0px);
+  /* 그림자·덮개·반전 버튼 (밝은 화면에서는 아래 [data-theme="light"] 에서 바꿈) */
+  --sh-1:0 4px 12px rgba(0,0,0,.35); --sh-2:0 8px 24px rgba(0,0,0,.35); --sh-up:0 -6px 20px rgba(0,0,0,.28);
+  --scrim:rgba(3,6,12,.62); --knob:var(--text);
+  --inverse-bg:#EEF2F8; --inverse-fg:#0B1220; --inverse-hover:#FFFFFF; /* 밝은 색 버튼 (SOS 상황 종료·취소) */
   color-scheme: dark;
+}
+/* 밝은 화면 (UI 개선 5번): 연회색 바탕 + 흰 카드, 글자 #191F28·#6B7684. 버튼·안전 경로의 파랑(--accent)은 그대로
+   html 의 data-theme 속성으로 켬 (src/lib/theme.js). 처음에는 시스템 설정을 따르고, 내 정보의 해·달 버튼으로 바꾸면 기억 */
+:root[data-theme="light"]{
+  --bg:#F2F4F6; --surface:#FFFFFF; --surface-2:#F2F4F6; --line:#E5E8EB; --line-2:#C9CFD6;
+  --text:#191F28; --text-2:#6B7684; --text-3:#8B95A1;
+  --accent-soft:#E8F3FF; --accent-text:#1B64DA;
+  --amber-soft:#FFF4E0; --amber-text:#9A5B00;
+  --danger-soft:#FDECEC; --danger-text:#C4232B;
+  --good:#1A8F61; --good-soft:#E3F6EE;
+  --toast-bg:#191F28; --toast-fg:#FFFFFF;
+  --map-ground:#E9ECEF;
+  --sos-bg:#FFF5F5; --sos-surface:#FFFFFF; --sos-line:#F2C9CB; --sos-msg-bg:rgba(255,245,245,.94);
+  --sh-1:0 2px 8px rgba(25,31,40,.12); --sh-2:0 4px 16px rgba(25,31,40,.12); --sh-up:0 -4px 16px rgba(25,31,40,.10);
+  --scrim:rgba(25,31,40,.42); --knob:#FFFFFF;
+  --inverse-bg:#191F28; --inverse-fg:#FFFFFF; --inverse-hover:#333D4B;
+  color-scheme: light;
 }
 *,*::before,*::after{box-sizing:border-box}
 html,body{height:100%}
@@ -121,11 +142,11 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 
 /* 토스트·시트 */
 .toast{position:absolute;left:50%;bottom:calc(92px + var(--sb));transform:translateX(-50%);z-index:45;width:max-content;max-width:calc(100% - 32px);padding:12px 16px;border-radius:12px;background:var(--toast-bg);color:var(--toast-fg);font-size:14px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-.scrim{position:absolute;inset:0;z-index:30;background:rgba(3,6,12,.62);display:flex;align-items:flex-end}
+.scrim{position:absolute;inset:0;z-index:30;background:var(--scrim);display:flex;align-items:flex-end}
 .sheet{width:100%;max-height:90%;overflow-y:auto;background:var(--surface);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:8px var(--gr) calc(24px + var(--sb)) var(--gl);display:flex;flex-direction:column;gap:16px}
 /* 지도를 가리지 않는 시트 (Sheet dim={false}): 뒤를 어둡게 하지 않고, 시트 밖을 누르면 지도가 그대로 눌림 */
 .scrim.clear{background:transparent;pointer-events:none}
-.scrim.clear .sheet{pointer-events:auto;box-shadow:0 -6px 20px rgba(0,0,0,.28)}
+.scrim.clear .sheet{pointer-events:auto;box-shadow:var(--sh-up)}
 .sheet-handle{width:40px;height:4px;border-radius:2px;background:var(--line-2);margin:4px auto 0;flex-shrink:0}
 .sheet h2{font-size:19px;font-weight:700}
 
@@ -182,7 +203,7 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;padding:0;background:none;border:0;text-align:left;color:var(--text);font-size:13px}
 .switch-row small{display:block;color:var(--text-3);font-size:12px}
 .switch{position:relative;width:40px;height:24px;border-radius:12px;background:var(--line-2);flex-shrink:0;transition:background .15s}
-.switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:9px;background:var(--text);transition:transform .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:9px;background:var(--knob);transition:transform .15s}
 .switch-row[aria-checked="true"] .switch{background:var(--accent)}
 .switch-row[aria-checked="true"] .switch::after{transform:translateX(16px);background:var(--accent-ink)}
 .btn-row{display:flex;flex-wrap:wrap;gap:8px}
@@ -202,16 +223,16 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 /* 메인 지도 위 요소 */
 .float-top{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;flex-direction:column;gap:10px;padding:12px var(--gr) 0 var(--gl);pointer-events:none}
 .float-top>*{pointer-events:auto}
-.search-card{display:flex;flex-direction:column;padding:4px 12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.search-card{display:flex;flex-direction:column;padding:4px 12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh-2)}
 /* 한 줄 검색창 (출발 = 현재 위치, 목적지만 고를 때) */
-.search-pill{display:flex;align-items:center;gap:6px;height:48px;padding:0 6px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.search-pill{display:flex;align-items:center;gap:6px;height:48px;padding:0 6px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--sh-2)}
 .sp-main{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:10px;padding:0 0 0 16px;background:none;border:0;border-radius:24px 0 0 24px;color:var(--text-2);font-size:15px;text-align:left}
 .sp-main .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3)}
 .sp-start{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);font-size:13px;font-weight:500;white-space:nowrap}
 /* 출발·도착 두 줄 카드 + 오른쪽 경로 버튼 */
 .search-row{display:flex;align-items:stretch;gap:8px}
 .search-row .search-card{flex:1;min-width:0}
-.route-go{flex-shrink:0;width:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:16px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.route-go{flex-shrink:0;width:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:16px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;box-shadow:var(--sh-2)}
 .route-go:hover{background:var(--accent-hover)}
 .sc-row{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;padding:0;background:none;border:0;text-align:left;color:var(--text);font-size:15px}
 .sc-dot{width:10px;height:10px;border-radius:5px;background:var(--accent);flex-shrink:0}
@@ -228,21 +249,21 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .map-bottom>*{pointer-events:auto}
 .fab-row{display:flex;justify-content:space-between;align-items:flex-end;padding:0 var(--gr) 0 var(--gl);pointer-events:none}
 .fab-row>*{pointer-events:auto}
-.fab{width:48px;height:48px;border-radius:24px;background:var(--surface);border:1px solid var(--line);color:var(--text);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.fab{width:48px;height:48px;border-radius:24px;background:var(--surface);border:1px solid var(--line);color:var(--text);display:flex;align-items:center;justify-content:center;box-shadow:var(--sh-1)}
 .fab-col{display:flex;flex-direction:column;gap:10px}
 /* 일반/위성 전환 버튼: 아이콘 아래 작은 글자 */
 .fab-type{flex-direction:column;gap:1px;font-size:10px;font-weight:600;line-height:1}
 .sos-btn{width:72px;height:72px;border-radius:36px;border:0;background:var(--danger);color:var(--white);font-size:20px;font-weight:700;letter-spacing:1px;box-shadow:0 0 0 6px rgba(208,38,47,.28),0 6px 16px rgba(0,0,0,.45)}
 .sos-btn:hover{background:var(--danger-hover)}
 /* "현재 위치로" 버튼: 손으로 지도를 옮겨 따라가기가 멈췄을 때만 보임 (ui.jsx RecenterButton) */
-.recenter-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--accent-text);font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap}
+.recenter-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--accent-text);font-size:13px;font-weight:600;box-shadow:var(--sh-1);white-space:nowrap}
 .map-tools{display:flex;justify-content:flex-end;align-items:flex-end;gap:8px;padding:0 var(--gr) 0 var(--gl);pointer-events:none}
 .map-tools>*{pointer-events:auto}
 .map-tools .grow{flex:1}
 /* 끌어서 올리고 내리는 시트 (ui.jsx 의 DragSheet) */
 .dsheet-wrap{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;flex-direction:column;gap:12px;pointer-events:none;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .dsheet-wrap.dragging{transition:none} /* 끄는 동안에는 손가락을 바로 따라가게 */
-.dsheet{display:flex;flex-direction:column;pointer-events:auto;background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.28);overflow:hidden}
+.dsheet{display:flex;flex-direction:column;pointer-events:auto;background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:var(--sh-up);overflow:hidden}
 /* touch-action:none → 윗줄을 끌 때 브라우저가 화면 스크롤·확대로 가져가지 않게 함 */
 .dsheet-head{flex-shrink:0;padding:0 var(--gr) 14px var(--gl);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .dsheet-wrap.dragging .dsheet-head{cursor:grabbing}
@@ -279,8 +300,8 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* 경로 비교: 큰 지도 + 아래 패널(옆으로 넘기는 카드, 위치 공유, 안내 시작) */
-.rc-map .time-pill{position:absolute;left:12px;top:12px;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,.35)}
-.rc-panel{flex-shrink:0;max-height:64%;overflow-y:auto;overscroll-behavior:contain;padding-top:14px;background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;margin-top:-16px;position:relative;z-index:1;box-shadow:0 -6px 20px rgba(0,0,0,.28)}
+.rc-map .time-pill{position:absolute;left:12px;top:12px;z-index:2;box-shadow:var(--sh-1)}
+.rc-panel{flex-shrink:0;max-height:64%;overflow-y:auto;overscroll-behavior:contain;padding-top:14px;background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;margin-top:-16px;position:relative;z-index:1;box-shadow:var(--sh-up)}
 .rc-panel .state-msg{padding-top:24px}
 .rc-banner{margin:0 var(--gr) 12px var(--gl)}
 /* 옆으로 넘기는 카드 줄: 한 장이 86% 너비라 다음 카드가 살짝 보임, 손을 떼면 카드 가운데에 멈춤(scroll-snap) */
@@ -305,7 +326,7 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .route-bubble.sel{background:#2E8BF0;color:#FFFFFF}
 .route-bubble.rb-fast.sel{background:#7B8494}
 .route-map{position:relative;height:230px;flex-shrink:0;overflow:hidden;background:var(--map-ground);border-bottom:1px solid var(--line)}
-.route-map .time-pill{position:absolute;left:12px;top:12px;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.route-map .time-pill{position:absolute;left:12px;top:12px;z-index:2;box-shadow:var(--sh-1)}
 .route-list{display:flex;flex-direction:column;gap:12px;padding:16px var(--gr) 0 var(--gl)}
 .route-card{display:flex;flex-direction:column;gap:10px;width:100%;padding:14px;border-radius:16px;background:var(--surface);border:2px solid var(--line);text-align:left;color:var(--text)}
 .route-card.sel{background:var(--surface-2);border-color:var(--rc)}
@@ -340,7 +361,7 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .share-opt .link-btn{min-height:32px;font-size:12px}
 
 /* 안내 중 */
-.turn-card{box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.turn-card{box-shadow:var(--sh-2)}
 .turn-top{display:flex;align-items:center;gap:14px}
 .turn-ic{width:52px;height:52px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .turn-text{min-width:0}
@@ -349,7 +370,7 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .turn-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}
 .turn-stats span{display:block;font-size:12px;color:var(--text-2)}
 .turn-stats b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
-.banner{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.banner{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;box-shadow:var(--sh-2)}
 .banner-amber{background:var(--amber-soft);border:1px solid var(--amber);color:var(--text)}
 .banner .grow{flex:1;min-width:0}
 .banner b{display:block;font-size:14px}
@@ -360,7 +381,7 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .guide-chips{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:0 var(--gr) 0 var(--gl)}
 button.next-fac{height:36px;font:inherit;font-size:12px;cursor:pointer}
 .next-fac.dark-alert{background:var(--amber-soft);border-color:var(--amber);color:var(--amber-text)}
-.ahead-list{list-style:none;margin:0;padding:2px 12px;width:min(100%,300px);border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.ahead-list{list-style:none;margin:0;padding:2px 12px;width:min(100%,300px);border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh-2)}
 .ahead-list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .ahead-list li:last-child{border-bottom:0}
 .ahead-list .grow{flex:1;min-width:0}
@@ -448,7 +469,7 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 .sos-alert .btn{max-width:320px;margin-top:8px}
 
 /* ── SOS ── */
-:root{--sos-bg:#1A0B0E;--sos-surface:#2A1216;--sos-line:#4A2026}
+:root{--sos-bg:#1A0B0E;--sos-surface:#2A1216;--sos-line:#4A2026;--sos-msg-bg:rgba(26,11,14,.88)}
 .sos-layer{position:absolute;inset:0;z-index:35;display:flex;flex-direction:column;background:var(--sos-bg);color:var(--text)}
 .sos-count{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px var(--gr) 24px var(--gl);overflow-y:auto}
 .sos-kicker{font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--danger-text)}
@@ -460,11 +481,11 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 .sos-count h2{font-size:22px;font-weight:700}
 .sos-count p{font-size:14px;color:var(--text-2);max-width:28ch}
 .sos-count .btn{max-width:320px}
-.btn-cancel{background:var(--text);color:var(--m-ink);height:60px;font-size:17px}
-.btn-cancel:hover{background:var(--white)}
+.btn-cancel{background:var(--inverse-bg);color:var(--inverse-fg);height:60px;font-size:17px}
+.btn-cancel:hover{background:var(--inverse-hover)}
 .btn-line{background:transparent;color:var(--danger-text);border-color:var(--sos-line)}
-.btn-light{background:var(--text);color:var(--m-ink)}
-.btn-light:hover{background:var(--white)}
+.btn-light{background:var(--inverse-bg);color:var(--inverse-fg)}
+.btn-light:hover{background:var(--inverse-hover)}
 .sos-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;flex-shrink:0;padding:8px var(--gr) 8px var(--gl);background:var(--danger);color:var(--white)}
 .sos-live{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:700}
 .pulse-dot{width:10px;height:10px;border-radius:5px;background:var(--white);animation:blink 1s steps(2,start) infinite}
@@ -598,7 +619,7 @@ body{margin:0}
 
 /* ── SOS 지도 + 대피 후보 (SosFlow) ── */
 .sos-map{flex:1;min-height:0}
-.sos-map-msg{position:absolute;left:12px;right:12px;top:12px;z-index:3;padding:10px 12px;border-radius:10px;background:rgba(26,11,14,.88);font-size:13px}
+.sos-map-msg{position:absolute;left:12px;right:12px;top:12px;z-index:3;padding:10px 12px;border-radius:10px;background:var(--sos-msg-bg);font-size:13px}
 /* SOS 화면의 올렸다 내렸다 하는 시트: SOS 화면 색 */
 .dsheet.sos{background:var(--sos-bg);border-top-color:var(--sos-line)}
 .dsheet.sos .dsheet-handle::before{background:var(--sos-line)}
@@ -667,3 +688,7 @@ button.shelter.sel{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px v
 .zoom-row{display:flex;align-items:center;gap:10px;color:var(--text-2)}
 .zoom-row input{flex:1;accent-color:var(--accent)}
 .crop-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:200px;border-radius:16px;border:1px dashed var(--line-2);background:var(--surface-2);color:var(--text-2);font-size:15px;font-weight:600}
+
+/* 화면 모드 고르기 (내 정보) */
+.theme-opt svg{color:var(--accent-text)}
+.set-group .sec-label+div>.set-link:first-child{border-top:1px solid var(--line)}

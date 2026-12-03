@@ -13,6 +13,7 @@ import { findRoutes, rerouteFrom } from './lib/router';
 import { fromRouteOut, pickPreferred, candidateLines } from './lib/serverRoutes';
 import { META } from './lib/meta';
 import { showNotify } from './lib/notify';
+import { getThemePref, setThemePref, effectiveTheme, applyTheme, onSystemThemeChange } from './lib/theme';
 import Panel from './components/Panel';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
@@ -95,6 +96,12 @@ export default function App({ onReset }) {
   const [layers, setLayers] = useState({ cctv: true, bell: true, lamp: true, police: true, fire: true, store: true });
   // 지도 종류: 'roadmap'(일반) 또는 'hybrid'(위성+이름). 메인에서 바꾸면 모든 화면 지도에 같이 적용
   const [mapType, setMapType] = useState('roadmap');
+  // 화면 모드: themePref = 'system'(시스템 설정 따르기) | 'light' | 'dark', theme = 지금 실제 모드 (src/lib/theme.js)
+  const [themePref, setThemePrefState] = useState(getThemePref);
+  const [theme, setTheme] = useState(() => effectiveTheme());
+  const chooseTheme = pref => { setThemePrefState(pref); setTheme(setThemePref(pref)); };
+  // '시스템 설정 따르기'면 폰 설정이 바뀔 때 같이 바뀜
+  useEffect(() => onSystemThemeChange(() => { if (getThemePref() === 'system') setTheme(applyTheme('system')); }), []);
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState('structure');
   const [kakaoState, setKakaoState] = useState({ status: 'loading', error: '' });
@@ -879,6 +886,7 @@ export default function App({ onReset }) {
     users, me, displayName: me ? me.nickname || me.name : '', screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, setDemoHour, guardians, receivers, loadGuardians, gpsInfo, setGuideMode,
     myPos, locate, startPick, setStartPick, destPick, setDestPick, pickPoint, openPick, choosePlace, searchMode, setSearchMode, recent,
     trip, setTrip, guide, share, sos, setSos, sheet, setSheet, toast, showToast, logs, setLogs, viewAs, setViewAs, layers, setLayers, mapType, setMapType,
+    theme, themePref, chooseTheme,
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion, ensureFacilities, findShelters, routeToShelter,
     findId, resetPassword, updateProfile, setAvatar, loadRecords, deleteRecords,
     places, home, favs, loadPlaces, savePlace, renamePlace, removePlace, reorderPlaces, showPlace,

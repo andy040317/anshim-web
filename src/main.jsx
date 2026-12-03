@@ -4,7 +4,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import GuardianLinkPage, { tokenFromPath } from './screens/GuardianLinkPage';
 import { registerServiceWorker } from './lib/pwa';
+import { applyTheme } from './lib/theme';
 import './styles.css';
+
+applyTheme(); // 화면을 그리기 전에 밝은/어두운 화면을 정함 (그리고 나서 바꾸면 잠깐 깜빡임)
 
 // 화면을 그리다 오류가 나도 빈 화면 대신 안내를 보여줌
 class ErrorBoundary extends React.Component {
