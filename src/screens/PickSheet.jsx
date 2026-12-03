@@ -12,6 +12,15 @@ import { inDaegu } from '../lib/geo';
 // 같은 좌표인지 (저장한 장소인지 찾을 때)
 const samePos = (a, b) => Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lng - b.lng) < 1e-6;
 
+// 지도에 찍히는 표시와 같은 모양: 출발 = 흰 테두리 파란 점, 도착 = 빨간 핀
+const StartMark = () => <span className="pg-mk-start" aria-hidden="true" />;
+const DestMark = () => (
+  <svg className="pg-mk-dest" width="14" height="19" viewBox="-2 -2 34 44" aria-hidden="true">
+    <path d="M15 0C6.7 0 0 6.6 0 14.8 0 25.6 15 40 15 40S30 25.6 30 14.8C30 6.6 23.3 0 15 0z" fill="#E5383B" stroke="#FFFFFF" strokeWidth="3" />
+    <circle cx="15" cy="14.5" r="5.5" fill="#FFFFFF" />
+  </svg>
+);
+
 export default function PickSheet() {
   const app = useApp();
   const p = app.pickPoint;
@@ -107,9 +116,10 @@ export default function PickSheet() {
       {mode === 'menu' && app.favs.length >= 30 && <p className="small muted">즐겨찾기는 30곳까지 저장할 수 있어요</p>}
       {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
       {!inside && <p className="form-error" role="alert"><Icon name="alert" size={16} />서비스 지역(대구) 밖이에요. 대구 안에서 골라 주세요</p>}
-      <div className="btn-row">
-        <button className="btn btn-secondary" disabled={!inside} onClick={() => app.choosePlace('start', place)}>출발지로</button>
-        <button className="btn btn-primary" disabled={!inside} onClick={() => app.choosePlace('dest', place)}>도착지로</button>
+      {/* 출발지로·도착지로: 두 버튼을 같은 무게로, 지도 표시와 같은 색(출발 파랑·도착 빨강)으로 구분 */}
+      <div className="pick-go">
+        <button className="pg-btn pg-start" disabled={!inside} onClick={() => app.choosePlace('start', place)}><StartMark />출발지로</button>
+        <button className="pg-btn pg-dest" disabled={!inside} onClick={() => app.choosePlace('dest', place)}><DestMark />도착지로</button>
       </div>
       <button className="btn btn-ghost" onClick={close}>닫기</button>
     </Sheet>

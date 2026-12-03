@@ -290,7 +290,7 @@ export default function SosFlow() {
         <span className="mono small">{fmtClock(app.clock(), true)}</span>
       </header>
       <div className="map-area sos-map">
-        <KakaoMap view={view} user={pos} userStale={stale} routes={mapRoutes} marks={marks}
+        <KakaoMap view={view} user={pos} userStale={stale} avatar={app.me && app.me.avatar} routes={mapRoutes} marks={marks}
           onMarkClick={i => pick(cands[i])} facVersion={app.facVersion} follow={!paused} followPad={{ bottom: 340 }} onUserMove={() => setPaused(true)}
           showHeading course={gpsLive ? app.myPos : null} mapType={app.mapType} label="SOS 지도: 내 위치와 가까운 대피 후보" />
         {!pos && <div className="sos-map-msg">위치 확인 실패 · 지도 표시 불가</div>}

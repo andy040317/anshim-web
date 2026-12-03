@@ -93,7 +93,8 @@ export default function App({ onReset }) {
   const [logs, setLogs] = useState([]);
   const [viewAs, setViewAs] = useState('user');       // 'user' 또는 'guardian'(보호자 시점)
   // 메인 지도 레이어 (기본 모두 켜짐. 유흥주점은 지도에 표시하지 않음)
-  const [layers, setLayers] = useState({ cctv: true, bell: true, lamp: true, police: true, fire: true, store: true });
+  // 지도에 표시할 것: 시설 종류 + 저장한 장소(home = 집, fav = 즐겨찾기). 메인 화면 시트의 칩으로 켜고 끔
+  const [layers, setLayers] = useState({ cctv: true, bell: true, lamp: true, police: true, fire: true, store: true, home: true, fav: true });
   // 지도 종류: 'roadmap'(일반) 또는 'hybrid'(위성+이름). 메인에서 바꾸면 모든 화면 지도에 같이 적용
   const [mapType, setMapType] = useState('roadmap');
   // 화면 모드: themePref = 'system'(시스템 설정 따르기) | 'light' | 'dark', theme = 지금 실제 모드 (src/lib/theme.js)
