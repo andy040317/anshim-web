@@ -97,7 +97,6 @@ function RouteCard({ r, sel, base, other, onPick }) {
 export default function RouteCompareScreen() {
   const app = useApp();
   const t = app.trip;
-  const [withShare, setWithShare] = useState(false);
   const [needPerm, setNeedPerm] = useState(false);
   const ready = !!t && t.status === 'ready';
 
@@ -125,7 +124,14 @@ export default function RouteCompareScreen() {
   const startName = app.startPick ? app.startPick.name : '현재 위치';
   const sel = ready ? t.routes.find(r => r.id === t.selectedId) : null;
   const base = ready ? t.routes.find(r => r.id === 'fast') : null;
-  const names = app.guardians.map(g => g.name).join(', ');
+  // 출발하면서 위치 공유: 이번에 공유할지는 체크로 정하고, 받는 사람은 보호자 화면에서 체크한 보호자 (app.receivers)
+  //   체크 상태는 trip 에 둠 → 보호자 화면에 다녀와도 그대로 (App.jsx finishGuardianPick)
+  const withShare = !!t.withShare;
+  const names = app.receivers.map(g => g.name).join(', ');
+  const toggleShare = on => {
+    if (on && !app.receivers.length) { app.openGuardianPick('routes'); return; } // 받을 보호자가 없으면 보호자 화면에서 고르고 돌아옴
+    app.setTrip(x => ({ ...x, withShare: on }));
+  };
   const onStart = () => {
     if (app.consent === false) { setNeedPerm(true); return; }
     requestHeadingPermission(); // 아이폰: 안내 지도에 바라보는 방향을 표시하려면 버튼을 누른 순간 허락을 받아야 함
@@ -186,17 +192,13 @@ export default function RouteCompareScreen() {
             <p className="disclaimer"><Icon name="info" size={14} style={{ flexShrink: 0, marginTop: 2 }} />
               위험도는 경로끼리 비교하기 위한 값이며 실제 안전을 보장하지 않음</p>
             <div className="route-foot">
-              {app.guardians.length ? (
+              <div className="share-opt">
                 <label className="check" htmlFor="with-share">
-                  <input id="with-share" type="checkbox" checked={withShare} onChange={e => setWithShare(e.target.checked)} />
-                  <span>출발하면서 보호자({names})에게 위치 공유하기</span>
+                  <input id="with-share" type="checkbox" checked={withShare} onChange={e => toggleShare(e.target.checked)} />
+                  <span>출발하면서 위치 공유</span>
                 </label>
-              ) : (
-                <div className="note-box row" style={{ justifyContent: 'space-between' }}>
-                  <span>보호자를 등록하면 출발할 때 위치 공유 가능</span>
-                  <button className="btn btn-ghost btn-sm" onClick={() => app.go('guardians')}>등록</button>
-                </div>
-              )}
+                <p className="small muted">받는 사람: {names || '없음'} · <button type="button" className="link-btn small" onClick={() => app.openGuardianPick('routes')}>보호자 화면에서 변경</button></p>
+              </div>
               {/* 위치공유를 켰는데 위치 동의를 안 했으면 구현설계서 7.5.8 문구 + '내 정보로' */}
               {needPerm && (
                 <div className="banner banner-amber" role="alert">

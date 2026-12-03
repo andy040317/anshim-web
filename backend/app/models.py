@@ -14,7 +14,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import (JSON, REAL, Boolean, CheckConstraint, Column, DateTime, Float, ForeignKey, Index, SmallInteger,
-                        String, Table, Text, UniqueConstraint, text)
+                        String, Table, Text, UniqueConstraint, text, true)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -76,6 +76,8 @@ class Guardian(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.login_id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(20))
     phone: Mapped[str] = mapped_column(String(11))
+    # 위치 받기: 체크한 보호자만 일반 위치공유·SOS 긴급 공유를 받음 (보호자 화면의 체크 상자, 새 보호자는 체크된 상태로 시작)
+    receive: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 # 공유 하나를 어떤 보호자들이 받는지 (공유 1개 ↔ 보호자 여러 명)

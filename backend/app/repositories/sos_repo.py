@@ -26,6 +26,14 @@ def get_active_by_user(db: Session, user_id: str) -> Sos | None:
                      .order_by(Sos.started_at.desc()).limit(1))
 
 
+def attach_share(db: Session, ev: Sos, share_id: int):
+    """SOS 기록에 나중에 만든 긴급 공유를 연결 (상황 종료 때 함께 끝나게)"""
+    ev.share_id = share_id
+    ev.share_status = "shared"
+    db.flush()
+    db.refresh(ev)
+
+
 def mark_ended(db: Session, ev: Sos, ended_at: datetime):
     ev.ended_at = ended_at
 

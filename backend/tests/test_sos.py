@@ -104,3 +104,44 @@ def test_다른_사용자의_SOS는_종료할_수_없음(client):
     sos = client.post("/sos", json={"pos": POS}, headers=mine).json()
     assert client.post(f"/sos/{sos['id']}/end", headers=other).status_code == 403
     assert client.post("/sos/99999/end", headers=other).status_code == 404
+
+
+def test_SOS는_위치_받기를_체크한_보호자에게만(client):
+    h = join(client)
+    on = add_guardian(client, h)
+    off = add_guardian(client, h, "엄마", "010-2222-3333")
+    client.put(f"/guardians/{off}", json={"name": "엄마", "phone": "010-2222-3333", "receive": False}, headers=h)
+    sos = client.post("/sos", json={"pos": POS}, headers=h).json()
+    assert sos["shareStatus"] == "shared" and sos["share"]["guardianIds"] == [on]
+
+
+def test_체크한_보호자가_없으면_SOS_화면에서_골라_긴급_공유(client):
+    h = join(client)
+    gid = add_guardian(client, h)
+    client.put(f"/guardians/{gid}", json={"name": "친구", "phone": "010-1234-5678", "receive": False}, headers=h)
+    sos = client.post("/sos", json={"pos": POS, "locatedAt": 1700000000000}, headers=h).json()
+    assert sos["shareStatus"] == "no_guardian" and sos["share"] is None
+
+    assert client.post(f"/sos/{sos['id']}/share", json={"guardianIds": []}, headers=h).status_code == 422
+    r = client.post(f"/sos/{sos['id']}/share", json={"guardianIds": [gid]}, headers=h)
+    assert r.status_code == 201
+    share = r.json()
+    assert share["type"] == "sos" and share["token"] and share["guardianIds"] == [gid] and share["expiresAt"] is None
+    assert client.get("/shares/" + share["token"]).json()["last"]["lat"] == POS["lat"]  # SOS 위치가 바로 보임
+    assert client.get("/guardians", headers=h).json()[0]["receive"] is True              # 다음 SOS 부터는 바로 공유
+    assert client.post(f"/sos/{sos['id']}/share", json={"guardianIds": [gid]}, headers=h).status_code == 409
+
+    with SessionLocal() as db:
+        assert db.get(Sos, sos["id"]).share_status == "shared"
+    assert client.post(f"/sos/{sos['id']}/end", headers=h).status_code == 204  # 상황 종료 → 붙인 긴급 공유도 끝남
+    r = client.get("/shares/" + share["token"])
+    assert r.status_code == 410 and r.json()["reason"] == "sos"
+    assert client.post(f"/sos/{sos['id']}/share", json={"guardianIds": [gid]}, headers=h).status_code == 409
+
+
+def test_남의_SOS에는_공유를_붙일_수_없음(client):
+    h = join(client)
+    sos = client.post("/sos", json={"pos": POS}, headers=h).json()
+    h2 = join(client, "other1")
+    gid2 = add_guardian(client, h2)
+    assert client.post(f"/sos/{sos['id']}/share", json={"guardianIds": [gid2]}, headers=h2).status_code == 403

@@ -1,4 +1,5 @@
-// 위치공유 시작 시트 (FR-10, 구현설계서 7.5.11): 보호자 고르기 → 동의 → 링크 생성 → 문자 앱·공유 창·복사로 보내기
+// 위치공유 시작 시트 (FR-10, 구현설계서 7.5.11): 받는 사람 확인 → 동의 → 링크 생성 → 문자 앱·공유 창·복사로 보내기
+// 받는 사람은 이 창에서 고르지 않음: 보호자 화면에서 위치 받기를 체크한 보호자 (app.receivers). 바꾸려면 보호자 화면으로
 // 공유 중에 다시 열면 새로 만들지 않고 지금 링크를 다시 보여줌 (보내기 전에 시트를 닫았을 때)
 import { useState } from 'react';
 import { useApp } from '../AppContext';
@@ -11,17 +12,23 @@ import { shareMessage } from '../lib/shareSend';
 
 export default function ShareSheet() {
   const app = useApp();
-  const [picked, setPicked] = useState(() => app.guardians.map(g => g.id));
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null); // { message, code }
   const [made, setMade] = useState(null);
   const close = () => app.setSheet(null);
 
-  if (!app.guardians.length) return (
+  // 보호자 화면으로 가서 받는 사람 고르기 → [완료]를 누르면 이 창이 열린 상태로 돌아옴 (안내 중일 때)
+  const pickFrom = () => app.openGuardianPick(app.guide ? 'guide' : app.screen);
+  const picked = app.receivers.map(g => g.id);
+  const current = app.share && app.share.status === 'active' && app.share.token ? app.share : null;
+
+  if (!picked.length && !made && !current) return (
     <Sheet label="위치공유" onClose={close}>
-      <div className="sheet-hero"><span className="big-ic accent"><Icon name="users" size={26} /></span><h2>등록된 보호자 없음</h2><p className="muted">보호자 등록 필요</p></div>
-      <button className="btn btn-primary" onClick={() => { close(); app.go('guardians'); }}>보호자 등록</button>
+      <div className="sheet-hero"><span className="big-ic accent"><Icon name="users" size={26} /></span>
+        <h2>{app.guardians.length ? '위치를 받을 보호자 없음' : '등록된 보호자 없음'}</h2>
+        <p className="muted">위치를 받을 보호자를 골라 주세요</p></div>
+      <button className="btn btn-primary" onClick={pickFrom}>보호자 고르기</button>
       <button className="btn btn-ghost" onClick={close}>닫기</button>
     </Sheet>
   );
@@ -35,7 +42,6 @@ export default function ShareSheet() {
   };
 
   // 보여줄 공유: 방금 만든 것, 없으면 진행 중인 공유 (토큰을 아는 경우만)
-  const current = app.share && app.share.status === 'active' && app.share.token ? app.share : null;
   const shown = made || current;
   if (shown) {
     // 보호자 링크와 보낼 문구 (lib/shareSend.js shareMessage)
@@ -69,16 +75,13 @@ export default function ShareSheet() {
     <Sheet label="위치공유 시작" onClose={close}>
       <h2>보호자에게 위치 공유</h2>
       <p className="muted small">고른 보호자는 로그인 없이 링크로 내 위치와 이동 경로 조회 가능</p>
-      <fieldset className="pick-list">
-        <legend className="small muted">공유할 보호자</legend>
-        {app.guardians.map(g => (
-          <label key={g.id} className="pick" htmlFor={'pick-' + g.id}>
-            <input id={'pick-' + g.id} type="checkbox" checked={picked.includes(g.id)}
-              onChange={e => setPicked(p => (e.target.checked ? [...p, g.id] : p.filter(x => x !== g.id)))} />
-            <span className="grow"><b>{g.name}</b><small className="mono">{formatPhone(g.phone)}</small></span>
-          </label>
-        ))}
-      </fieldset>
+      {/* 받는 사람: 보호자 화면에서 체크한 보호자. 여기서는 고르지 않고 보여주기만 함 */}
+      <div className="recv-row">
+        <span className="share-ic"><Icon name="users" size={18} /></span>
+        <div className="grow"><b>받는 사람: {app.receivers.map(g => g.name).join(', ')}</b>
+          <small className="mono">{app.receivers.map(g => formatPhone(g.phone)).join(', ')}</small></div>
+        <button type="button" className="link-btn small" onClick={pickFrom}>보호자 화면에서 변경</button>
+      </div>
       <ul className="dot-list small muted">
         <li>보호자에게 보이는 정보: 현재 위치·목적지·경로·수신 시각</li>
         <li>도착하거나 직접 종료하면 링크 바로 닫힘</li>
