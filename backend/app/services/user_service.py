@@ -37,9 +37,9 @@ def change_password(db: Session, user: User, current_pw: str, new_pw: str, sessi
     """비밀번호 바꾸기 (설계 결정). 지금 비밀번호가 맞아야 하고, 바꾸면 지금 기기를 뺀 다른 기기의 로그인은 끊음
     (비밀번호가 새어 다른 사람이 로그인해 있었다면 그 로그인도 끝나게)"""
     if not verify_password(current_pw, user.pw_hash):
-        raise AppError(403, "FORBIDDEN", "현재 비밀번호가 맞지 않음")
+        raise AppError(403, "FORBIDDEN", "현재 비밀번호가 맞지 않아요")
     if current_pw == new_pw:
-        raise AppError(422, "INVALID_INPUT", "현재 비밀번호와 다른 비밀번호 입력 필요")
+        raise AppError(422, "INVALID_INPUT", "현재 비밀번호와 다른 비밀번호를 입력해 주세요")
     user_repo.update_password(db, user.login_id, hash_password(new_pw))
     session_repo.delete_by_user_except(db, user.login_id, hash_token(session_token) if session_token else None)
     db.commit()
@@ -52,10 +52,10 @@ def withdraw(db: Session, user: User, pw: str):
     3) users 행 하나만 지움. 세션·보호자·공유·SOS·경로는 DB 의 ON DELETE CASCADE 로 함께 지워짐 (구현설계서 5.2)
     """
     if not verify_password(pw, user.pw_hash):
-        raise AppError(403, "FORBIDDEN", "비밀번호가 맞지 않음")
+        raise AppError(403, "FORBIDDEN", "비밀번호가 맞지 않아요")
     active = sos_repo.get_active_by_user(db, user.login_id)
     if active is not None:
-        raise AppError(409, "SOS_ACTIVE", "SOS 진행 중에는 탈퇴 불가. SOS 종료 후 다시 시도", sosId=active.id)
+        raise AppError(409, "SOS_ACTIVE", "SOS 진행 중에는 탈퇴할 수 없어요. SOS를 끝낸 뒤 다시 시도해 주세요", sosId=active.id)
     user_repo.delete(db, user.login_id)
     db.commit()  # 한 트랜잭션: 중간에 오류가 나면 아무것도 지워지지 않음
 
@@ -68,16 +68,16 @@ def update_profile(db: Session, user: User, data: ProfileIn) -> UserOut:
         email = None  # 같은 주소 → 바꿀 것 없음
     if email is not None:
         if user_repo.get_by_email(db, email) is not None:
-            raise AppError(409, "EMAIL_DUPLICATED", "이미 다른 계정이 쓰는 이메일")
+            raise AppError(409, "EMAIL_DUPLICATED", "이미 다른 계정이 쓰는 이메일이에요")
         if not _email_verified(db, email):
-            raise AppError(403, "EMAIL_NOT_VERIFIED", "새 이메일 인증 필요")
+            raise AppError(403, "EMAIL_NOT_VERIFIED", "새 이메일 인증이 필요해요")
         email_code_repo.delete(db, email)  # 다 쓴 인증 기록은 지움
     user_repo.update_profile(db, user, data.name, data.nickname, email)
     try:
         db.commit()
     except IntegrityError:  # 같은 이메일로 거의 동시에 바꾼 경우
         db.rollback()
-        raise AppError(409, "EMAIL_DUPLICATED", "이미 다른 계정이 쓰는 이메일") from None
+        raise AppError(409, "EMAIL_DUPLICATED", "이미 다른 계정이 쓰는 이메일이에요") from None
     return user_out(user)
 
 
@@ -86,15 +86,15 @@ def set_avatar(db: Session, user: User, image: str | None) -> UserOut:
     if image is not None:
         m = AVATAR_RE.match(image)
         if not m:
-            raise AppError(422, "INVALID_INPUT", "사진 형식이 아님 (JPEG·PNG·WebP)")
+            raise AppError(422, "INVALID_INPUT", "사진 형식이 아니에요 (JPEG·PNG·WebP)")
         try:
             raw = base64.b64decode(m.group(2), validate=True)
         except ValueError:
-            raise AppError(422, "INVALID_INPUT", "사진 형식이 아님 (JPEG·PNG·WebP)") from None
+            raise AppError(422, "INVALID_INPUT", "사진 형식이 아니에요 (JPEG·PNG·WebP)") from None
         if len(raw) > AVATAR_MAX_BYTES:
-            raise AppError(422, "INVALID_INPUT", "사진이 너무 큼 (300KB 이하)")
+            raise AppError(422, "INVALID_INPUT", "사진이 너무 커요 (300KB 이하)")
         if not raw.startswith(AVATAR_MAGIC[m.group(1)]):
-            raise AppError(422, "INVALID_INPUT", "사진 형식이 아님 (JPEG·PNG·WebP)")
+            raise AppError(422, "INVALID_INPUT", "사진 형식이 아니에요 (JPEG·PNG·WebP)")
     user_repo.set_avatar(db, user, image)
     db.commit()
     return user_out(user)

@@ -9,7 +9,7 @@ from .common import Camel
 def _clean_name(v: str) -> str:
     v = v.strip()
     if not 1 <= len(v) <= 30:
-        raise ValueError("장소 이름은 1~30자")
+        raise ValueError("장소 이름은 1~30자로 입력해 주세요")
     return v
 
 

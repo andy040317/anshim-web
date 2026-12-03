@@ -13,7 +13,7 @@ import { requestHeadingPermission } from '../lib/heading';
 // 지도 레이어 버튼 (유흥주점은 지도에 표시하지 않음: 위험도 계산과 경로 카드 근거에만 사용)
 const LAYER_LABEL = { cctv: 'CCTV', bell: '비상벨', lamp: '보안등', police: '지구대·파출소', fire: '119안전센터', store: '편의점' };
 
-const NO_POS_MSG = '현재 위치 없음. 출발지를 검색하거나 지도에서 선택';
+const NO_POS_MSG = '현재 위치를 알 수 없어요. 출발지를 검색하거나 지도에서 골라 주세요';
 
 export default function MainScreen() {
   const app = useApp();
@@ -141,8 +141,8 @@ export default function MainScreen() {
                 <h2>안전시설 표시</h2>
                 {/* 문구는 구현설계서 7.5.5: 현재 위치 없음 / 안전시설 조회 실패 */}
                 {noPos && <small>{NO_POS_MSG}</small>}
-                {app.facError ? <small className="st-err">안전시설 정보를 불러오지 못함</small>
-                  : !app.facVersion && <small>안전시설 데이터 불러오는 중…</small>}
+                {app.facError ? <small className="st-err">안전시설 정보를 불러오지 못했어요</small>
+                  : !app.facVersion && <small>안전시설 데이터를 불러오는 중이에요</small>}
               </div>
               {/* 앱 시계의 지금 시각 기준: 심야 / 야간 / 주간 (경로 비교 화면과 같은 표시) */}
               <TimePill night={nowTime.dark} text={nowTime.label} />

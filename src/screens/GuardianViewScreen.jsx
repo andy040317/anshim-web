@@ -44,11 +44,11 @@ export default function GuardianViewScreen() {
 
   if (!active) {
     // 서버 410 응답의 상태·종료 사유와 같은 문구 (구현설계서 7.5.12)
-    const why = !s ? '잘못된 링크. 링크 주소 확인 필요'
-      : s.status === 'expired' ? '공유 시간(60분)이 지나 링크 만료'
-      : s.reason === 'arrived' ? '사용자가 목적지에 도착해 공유 종료'
-      : s.reason === 'sos' ? (s.type === 'sos' ? '긴급 상황 종료 · 공유 종료' : '긴급(SOS) 공유로 바뀌어 이 링크는 종료됨')
-      : '사용자가 공유를 종료함';
+    const why = !s ? '잘못된 링크예요. 링크 주소를 확인해 주세요'
+      : s.status === 'expired' ? '공유 시간(60분)이 지나 링크가 만료됐어요'
+      : s.reason === 'arrived' ? '목적지에 도착해 공유가 끝났어요'
+      : s.reason === 'sos' ? (s.type === 'sos' ? '긴급 상황이 끝나 공유도 끝났어요' : '긴급(SOS) 공유로 바뀌어 이 링크는 닫혔어요')
+      : '사용자가 공유를 끝냈어요';
     return (
       <div className="screen">
         {banner}
@@ -99,7 +99,7 @@ export default function GuardianViewScreen() {
               {delayed && (
                 <div className="banner banner-amber" role="status">
                   <Icon name="clock" size={22} />
-                  <div className="grow"><b>위치 수신 지연 · 마지막 위치 {fmtClock(s.last.at, true)}</b><small>링크는 아직 열려 있음</small></div>
+                  <div className="grow"><b>위치가 늦게 오고 있어요 · 마지막 위치 {fmtClock(s.last.at, true)}</b><small>링크는 아직 열려 있어요</small></div>
                 </div>
               )}
               <p className="gv-line"><b>마지막 수신 {fmtClock(s.last.at, true)}</b><span>{lagSec}초 전</span></p>
@@ -110,10 +110,10 @@ export default function GuardianViewScreen() {
             <div className="stat">
               <span>{remain !== null ? '도착 예정' : s.expiresAt ? '링크 만료' : '공유'}</span>
               <b>{remain !== null ? fmtClock(now + (remain / WALK_MPS) * 1000) : s.expiresAt ? fmtClock(s.expiresAt) : '종료 시까지 공유'}</b>
-              <small>{remain !== null ? '남은 거리 ' + fmtDist(remain) : '그 전에 끝날 수 있음'}</small>
+              <small>{remain !== null ? '남은 거리 ' + fmtDist(remain) : '그 전에 끝날 수 있어요'}</small>
             </div>
           </div>
-          <p className="small muted">로그인 없이 링크로 여는 화면 · {name}님이 도착하거나 공유를 끝내면 바로 닫힘{s.expiresAt ? ' (만료 ' + fmtClock(s.expiresAt) + ')' : ''}</p>
+          <p className="small muted">로그인 없이 링크로 여는 화면 · {name}님이 도착하거나 공유를 끝내면 바로 닫혀요{s.expiresAt ? ' (만료 ' + fmtClock(s.expiresAt) + ')' : ''}</p>
         </DragSheet>
       </div>
       {sosNow && sosAlert && <SosAlert name={name} onClose={() => setSosAlert(false)} />}

@@ -344,7 +344,7 @@ export default function SosFlow() {
                     <Icon name="map" size={16} />카카오맵 길찾기
                   </a>
                 )}
-                <p className="small muted">카카오맵 앱이 있으면 앱에서 열림. 이 화면으로 돌아와도 SOS는 계속 실행 중</p>
+                <p className="small muted">돌아와도 SOS는 계속 실행 중</p>
               </div>
             )}
           </section>

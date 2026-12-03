@@ -29,7 +29,7 @@ def check_id(id: str = Query(max_length=50), db: Session = Depends(get_db)):
     except ValueError as e:
         raise AppError(422, "INVALID_INPUT", str(e)) from None
     if not auth_service.is_id_available(db, login_id):
-        raise AppError(409, "ID_DUPLICATED", "이미 사용 중인 아이디")
+        raise AppError(409, "ID_DUPLICATED", "이미 사용 중인 아이디예요")
     return {"available": True}
 
 

@@ -25,9 +25,9 @@ export default function FindAccountScreen() {
     e.preventDefault();
     const email = f.email.trim();
     const er = {};
-    if (tab === 'pw' && !f.id.trim()) er.id = '아이디 입력 필요';
-    if (!email) er.email = '가입할 때 쓴 이메일 입력 필요';
-    else if (!EMAIL_RE.test(email)) er.email = '이메일 형식이 아님';
+    if (tab === 'pw' && !f.id.trim()) er.id = '아이디를 입력해 주세요';
+    if (!email) er.email = '가입할 때 쓴 이메일을 입력해 주세요';
+    else if (!EMAIL_RE.test(email)) er.email = '이메일 형식이 아니에요';
     setErrs(er);
     setFormErr('');
     if (Object.keys(er).length) return;
@@ -60,7 +60,7 @@ export default function FindAccountScreen() {
           ) : (
             <form className="stack" onSubmit={submit} noValidate>
               <p className="muted small">
-                {tab === 'id' ? '가입할 때 등록한 이메일로 아이디 발송' : '아이디와 이메일이 맞으면 이메일로 임시 비밀번호 발송'}
+                {tab === 'id' ? '가입할 때 등록한 이메일로 아이디를 보내 드려요' : '아이디와 이메일이 맞으면 이메일로 임시 비밀번호를 보내 드려요'}
               </p>
               {tab === 'pw' && (
                 <Field id="find-id" label="아이디" value={f.id} onChange={v => setF(p => ({ ...p, id: v.toLowerCase() }))}

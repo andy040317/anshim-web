@@ -63,7 +63,7 @@ export default function AvatarSheet({ onClose }) {
     setBusy(true); setErr('');
     cropToDataUrl(src, area)
       .then(url => app.setAvatar(url))
-      .then(() => { app.showToast('프로필 사진 저장 완료'); onClose(); })
+      .then(() => { app.showToast('프로필 사진을 저장했어요'); onClose(); })
       .catch(e => setErr(e.message))
       .finally(() => setBusy(false));
   };

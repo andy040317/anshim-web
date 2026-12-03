@@ -48,7 +48,7 @@ uvicorn app.main:app --reload     # 서버 켜기. --reload = 코드를 고치�
 
 **문제 해결**
 - `.venv\Scripts\activate` 에서 "스크립트를 실행할 수 없습니다" 오류 (Windows PowerShell): `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` 를 한 번 입력하고 `Y` 를 누른 뒤 다시 시도
-- 프론트에서 "서버 연결 실패": 서버 터미널이 켜져 있는지, `.env` 의 주소가 `http://localhost:8000` 인지 확인
+- 프론트에서 "서버에 연결하지 못했어요": 서버 터미널이 켜져 있는지, `.env` 의 주소가 `http://localhost:8000` 인지 확인
 - 프론트 주소가 `http://localhost:5173` 이 아니면: `backend/.env` 의 `CORS_ORIGINS` 에 그 주소를 넣고 서버 다시 시작
 
 ## 2. 설정 (backend/.env)

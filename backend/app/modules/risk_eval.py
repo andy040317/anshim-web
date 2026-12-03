@@ -58,7 +58,7 @@ class RiskData:
         if self._meta is None:
             path = self.dir / "meta.json"
             if not path.exists():
-                raise RiskDataMissing(f"위험도 데이터 없음: {path}")
+                raise RiskDataMissing(f"위험도 데이터가 없어요: {path}")
             m = json.loads(path.read_text(encoding="utf-8"))
             m["tileSet"] = set(m["tiles"])
             self._meta = m

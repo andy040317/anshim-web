@@ -17,9 +17,9 @@ def out(f: Favorite) -> FavoriteOut:
 def _owned(db: Session, user: User, fav_id: int) -> Favorite:
     f = favorite_repo.get(db, fav_id)
     if f is None:
-        raise AppError(404, "NOT_FOUND", "이미 삭제된 장소")
+        raise AppError(404, "NOT_FOUND", "이미 삭제된 장소예요")
     if f.user_id != user.login_id:
-        raise AppError(403, "FORBIDDEN", "다른 사용자의 장소")
+        raise AppError(403, "FORBIDDEN", "다른 사용자의 장소예요")
     return f
 
 
@@ -37,7 +37,7 @@ def add_place(db: Session, user: User, data: FavoriteIn) -> FavoriteOut:
         f = favorite_repo.insert(db, user.login_id, "home", data.name, data.addr, data.lat, data.lng, 0)
     else:
         if favorite_repo.count_favs(db, user.login_id) >= MAX_FAVS:
-            raise AppError(422, "INVALID_INPUT", f"즐겨찾기는 {MAX_FAVS}곳까지 저장 가능")
+            raise AppError(422, "INVALID_INPUT", f"즐겨찾기는 {MAX_FAVS}곳까지 저장할 수 있어요")
         f = favorite_repo.insert(db, user.login_id, "fav", data.name, data.addr, data.lat, data.lng,
                                  favorite_repo.next_sort(db, user.login_id))
     db.commit()
@@ -61,7 +61,7 @@ def reorder(db: Session, user: User, ids: list[int]) -> list[FavoriteOut]:
     mine = [f for f in favorite_repo.list_by_user(db, user.login_id) if f.kind == "fav"]
     by_id = {f.id: f for f in mine}
     if any(i not in by_id for i in ids):
-        raise AppError(404, "NOT_FOUND", "목록에 없는 장소가 있음")
+        raise AppError(404, "NOT_FOUND", "목록에 없는 장소가 있어요")
     ordered = [by_id[i] for i in dict.fromkeys(ids)] + [f for f in mine if f.id not in ids]
     for i, f in enumerate(ordered):
         f.sort = i

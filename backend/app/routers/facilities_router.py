@@ -24,9 +24,9 @@ def list_facilities(min_lat: float = Query(alias="minLat"), max_lat: float = Que
                     user: User = Depends(current_user), db: Session = Depends(get_db)):
     want = [t.strip() for t in types.split(",") if t.strip()] if types else list(TYPES)
     if not want or any(t not in TYPES for t in want):
-        raise AppError(422, "INVALID_INPUT", "시설 종류 오류")
+        raise AppError(422, "INVALID_INPUT", "시설 종류가 올바르지 않아요")
     if not (min_lat < max_lat and min_lng < max_lng):
-        raise AppError(422, "INVALID_INPUT", "지도 범위 오류")
+        raise AppError(422, "INVALID_INPUT", "지도 범위가 올바르지 않아요")
     # 넓게 보면 수만 곳이라 응답 검사를 건너뛰고 바로 보냄 (모양은 FacilitiesOut 과 같음)
     return JSONResponse({"items": facility_service.list_facilities(db, want, (min_lat, max_lat, min_lng, max_lng))})
 

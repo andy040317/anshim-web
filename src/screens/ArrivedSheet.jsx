@@ -14,9 +14,9 @@ export default function ArrivedSheet() {
       <div className="sheet-hero">
         <span className="big-ic good"><Icon name="check" size={28} /></span>
         <h2>{g ? g.dest.name : '목적지'} 도착</h2>
-        <p className="muted">목적지 도착 · 안내 종료</p>
+        <p className="muted">목적지에 도착해 안내를 끝냈어요</p>
       </div>
-      {ended && <p className="note-box">보호자 위치공유도 종료됨</p>}
+      {ended && <p className="note-box">보호자 위치공유도 끝났어요</p>}
       {g && (
         <div className="stat-grid two">
           <div className="stat"><span>걸은 거리</span><b>{fmtDist(g.total)}</b></div>

@@ -81,11 +81,11 @@ def test_입력값_검사(client):
     r = client.get("/auth/check-id", params={"id": "AB"})
     assert r.status_code == 422 and r.json()["code"] == "INVALID_INPUT"
     r = client.post("/auth/signup", json={**SIGNUP, "pw": "short"})
-    assert r.status_code == 422 and r.json()["message"] == "비밀번호는 8자 이상, 영문과 숫자 포함"
+    assert r.status_code == 422 and r.json()["message"] == "비밀번호는 8자 이상, 영문과 숫자를 넣어 주세요"
     assert r.json()["detail"][0]["loc"] == ["body", "pw"]   # 앱이 해당 입력란 아래에 문구를 띄움
     assert "short" not in r.text                              # 입력값(비밀번호)을 응답에 다시 싣지 않음
     r = client.post("/auth/signup", json={**SIGNUP, "email": "not-email"})
-    assert r.status_code == 422 and r.json()["message"] == "이메일 형식이 아님"
+    assert r.status_code == 422 and r.json()["message"] == "이메일 형식이 아니에요"
     assert client.post("/auth/signup", json={**SIGNUP, "id": "a" * 21}).status_code == 422  # 20자 초과
     # 긴 비밀번호(72바이트 넘음)도 가입·로그인 가능 (SHA-256 으로 줄여서 bcrypt)
     long_pw = "가" * 60 + "a1"
@@ -99,7 +99,7 @@ def test_로그인_실패(client):
     for body in ({"id": "demo", "pw": "wrong1234"}, {"id": "nobody", "pw": "safe1234"}):
         r = client.post("/auth/login", json=body)
         assert r.status_code == 401
-        assert r.json() == {"code": "UNAUTHORIZED", "message": "아이디 또는 비밀번호가 맞지 않음"}
+        assert r.json() == {"code": "UNAUTHORIZED", "message": "아이디 또는 비밀번호가 맞지 않아요"}
 
 
 def test_위치_동의_저장(client):

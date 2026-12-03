@@ -21,7 +21,7 @@ function searchPlaces(word) {
           .map(d => ({ id: d.id, name: d.place_name, addr: d.road_address_name || d.address_name, lat: Number(d.y), lng: Number(d.x), cat: d.category_group_name }))
           .filter(inDaegu)); // 대구 밖 결과는 제외
       } else if (status === S.ZERO_RESULT) resolve([]);
-      else reject({ message: '장소 검색 실패. 잠시 후 다시 시도' }); // 지도 로드 실패와 다른 문구 (구현설계서 7.5.7)
+      else reject({ message: '장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요' }); // 지도 로드 실패와 다른 문구 (구현설계서 7.5.7)
     }, { bounds: daegu, size: 15 });
   }));
 }
@@ -48,8 +48,8 @@ export default function SearchScreen() {
   }, [q]);
 
   const pick = p => {
-    if (mode === 'start') { app.setStartPick(p); app.go('main'); app.showToast('출발지 설정 완료'); return; }
-    if (!app.routeStart()) { app.setDestPick(p); app.go('main'); app.showToast('목적지 설정 완료 · 출발지도 선택 필요'); return; }
+    if (mode === 'start') { app.setStartPick(p); app.go('main'); app.showToast('출발지를 정했어요'); return; }
+    if (!app.routeStart()) { app.setDestPick(p); app.go('main'); app.showToast('목적지를 정했어요 · 출발지도 골라 주세요'); return; }
     app.requestRoutes(p);
   };
   const useMyPos = () => { app.setStartPick(null); app.go('main'); };
@@ -85,15 +85,15 @@ export default function SearchScreen() {
                 ))}
               </>
             )}
-            <p className="small muted" style={{ padding: '12px var(--gr) 0 var(--gl)' }}>장소 이름이나 주소를 입력해 검색</p>
+            <p className="small muted" style={{ padding: '12px var(--gr) 0 var(--gl)' }}>장소 이름이나 주소를 입력해 검색해 주세요</p>
             <p className="list-head">최근 목적지</p>
             {app.recent.length ? app.recent.map(p => (
               <button key={p.name + p.lat} className="place" onClick={() => pick(p)}>
                 <span className="pic"><Icon name="clock" size={18} /></span>
                 <span><b>{p.name}</b><small>{p.addr}</small></span>
               </button>
-            )) : <p className="small muted" style={{ padding: '0 var(--gr) 0 var(--gl)' }}>아직 없음 · 장소를 검색하거나 지도를 눌러 선택</p>}
-            <button className="place" onClick={() => { app.go('main'); app.showToast('지도에서 원하는 위치 터치'); }}>
+            )) : <p className="small muted" style={{ padding: '0 var(--gr) 0 var(--gl)' }}>아직 없어요 · 장소를 검색하거나 지도를 눌러 골라 주세요</p>}
+            <button className="place" onClick={() => { app.go('main'); app.showToast('지도에서 원하는 위치를 눌러 주세요'); }}>
               <span className="pic"><Icon name="map" size={18} /></span>
               <span><b>지도에서 직접 고르기</b><small>대구 안 아무 곳이나 눌러서 선택</small></span>
             </button>
@@ -101,10 +101,10 @@ export default function SearchScreen() {
         )}
 
         {word && <p className="list-head">검색 결과</p>}
-        {word && res.status === 'loading' && <div className="state-msg"><span className="spinner" aria-hidden="true" /><span>검색하는 중…</span></div>}
+        {word && res.status === 'loading' && <div className="state-msg"><span className="spinner" aria-hidden="true" /><span>검색하는 중이에요</span></div>}
         {word && res.status === 'error' && <div className="state-msg"><Icon name="alert" size={28} /><b>{res.error.message}</b></div>}
         {word && res.status === 'done' && !res.list.length && (
-          <div className="state-msg"><Icon name="search" size={28} /><b>‘{word}’ 검색 결과 없음. 다른 이름이나 주소로 검색</b></div>
+          <div className="state-msg"><Icon name="search" size={28} /><b>‘{word}’ 검색 결과가 없어요. 다른 이름이나 주소로 검색해 주세요</b></div>
         )}
         {word && res.status === 'done' && res.list.map(p => (
           <button key={p.id} className="place" onClick={() => pick(p)}>

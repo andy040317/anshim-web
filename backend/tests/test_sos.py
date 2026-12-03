@@ -65,7 +65,7 @@ def test_일반_공유_중이면_같은_링크를_긴급_공유로_바꿈(client
     assert client.post(f"/sos/{sos['id']}/end", headers=h).status_code == 204
     r = client.get("/shares/" + normal["token"])
     assert r.status_code == 410 and r.json()["reason"] == "sos" and r.json()["type"] == "sos"
-    assert r.json()["message"] == "긴급 상황 종료 · 공유 종료"
+    assert r.json()["message"] == "긴급 상황이 끝나 공유도 끝났어요"
 
 
 def test_일반_공유가_끝난_뒤면_긴급_공유를_새로_만듦(client):

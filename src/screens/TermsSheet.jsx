@@ -12,7 +12,7 @@ export default function TermsSheet({ kind, onClose }) {
       {t.sections.map(s => (
         <section key={s.title} className="terms-sec">
           <h3>{s.title}</h3>
-          <p className={s.body ? '' : 'todo'}>{s.body || '내용 준비 중'}</p>
+          <p className={s.body ? '' : 'todo'}>{s.body || '내용을 준비하고 있어요'}</p>
         </section>
       ))}
       <button type="button" className="btn btn-primary" onClick={onClose}>확인</button>

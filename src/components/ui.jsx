@@ -59,7 +59,7 @@ export function useSlow(active, ms = 5000) {
 export function SlowHint({ active }) {
   const slow = useSlow(active);
   if (!USE_SERVER || !slow) return null;
-  return <p className="slow-hint" role="status">서버 깨우는 중. 오래 쉬었다가 처음 접속하면 1분쯤 걸림</p>;
+  return <p className="slow-hint" role="status">서버를 깨우는 중이에요. 오래 쉬었다가 처음 접속하면 1분쯤 걸려요</p>;
 }
 
 // 화면 위쪽 제목 줄
@@ -273,7 +273,7 @@ export function Switch({ checked, onChange, label, hint, disabled }) {
 
 // 글자 복사 버튼 (복사가 막힌 환경이면 안내)
 //   doneMsg·failMsg: 화면마다 다른 문구가 필요할 때 (예: 위치공유 링크는 "링크 복사됨", 구현설계서 7.5.11)
-export function CopyButton({ text, label = '복사', doneMsg = '복사 완료', failMsg = '복사 실패. 글자를 길게 눌러 직접 복사' }) {
+export function CopyButton({ text, label = '복사', doneMsg = '복사했어요', failMsg = '복사하지 못했어요. 글자를 길게 눌러 직접 복사해 주세요' }) {
   const app = useApp();
   const fail = () => app.showToast(failMsg);
   const copy = () => {

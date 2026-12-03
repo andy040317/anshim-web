@@ -14,5 +14,5 @@ router = APIRouter(tags=["상태"])
 @router.get("/health")
 def health(db: Session = Depends(get_db)):
     if not health_service.check_db(db):
-        raise AppError(503, "DB_DOWN", "DB 응답 없음", ok=False)
+        raise AppError(503, "DB_DOWN", "DB 응답이 없어요", ok=False)
     return {"ok": True}

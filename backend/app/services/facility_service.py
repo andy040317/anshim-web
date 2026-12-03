@@ -47,7 +47,7 @@ def find_shelters(db: Session, lat: float, lng: float) -> list[dict]:
     """대피 후보 최대 3곳 (없으면 빈 목록). 3km 를 둘러싼 사각형으로 먼저 거른 뒤 거리 계산"""
     p = {"lat": lat, "lng": lng}
     if not in_daegu(p, C.DAEGU_BOUNDS):
-        raise AppError(422, "OUT_OF_AREA", "서비스 지역(대구) 밖 위치")
+        raise AppError(422, "OUT_OF_AREA", "서비스 지역(대구) 밖 위치예요")
     d_lat = SHELTER_RADIUS_M / 111320
     d_lng = SHELTER_RADIUS_M / (111320 * math.cos(lat * math.pi / 180))
     rows = facility_repo.list_in_bbox(db, SHELTER_TYPES, lat - d_lat, lat + d_lat, lng - d_lng, lng + d_lng)

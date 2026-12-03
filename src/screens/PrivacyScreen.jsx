@@ -32,7 +32,7 @@ function EditSheet({ field, onClose }) {
     if (!isNick && !t) { setErr('이름을 입력해 주세요'); return; }
     setBusy(true); setErr('');
     app.updateProfile({ [field]: t })
-      .then(() => { app.showToast(isNick ? (t ? '닉네임 변경 완료' : '닉네임 삭제 완료') : '이름 변경 완료'); onClose(); })
+      .then(() => { app.showToast(isNick ? (t ? '닉네임을 바꿨어요' : '닉네임을 지웠어요') : '이름을 바꿨어요'); onClose(); })
       .catch(x => setErr(x.message))
       .finally(() => setBusy(false));
   };
@@ -67,7 +67,7 @@ function EmailSheet({ onClose }) {
     run(app.sendEmailCode(e), r => { setStep('code'); app.showToast(r && r.devCode ? '시연용 인증번호 ' + r.devCode + ' (실제 서비스는 메일로 보냄)' : '인증번호를 보냈어요. 메일함을 확인해 주세요'); });
   };
   const verify = () => run(app.verifyEmailCode(email.trim().toLowerCase(), code.trim()), () => setStep('verified'));
-  const save = () => run(app.updateProfile({ email: email.trim().toLowerCase() }), () => { app.showToast('이메일 변경 완료'); onClose(); });
+  const save = () => run(app.updateProfile({ email: email.trim().toLowerCase() }), () => { app.showToast('이메일을 바꿨어요'); onClose(); });
   return (
     <Sheet label="이메일 변경" onClose={busy ? undefined : onClose}>
       <h2>이메일 변경</h2>
@@ -76,7 +76,7 @@ function EmailSheet({ onClose }) {
         placeholder="name@example.com" right={<button type="button" className="btn btn-secondary btn-sm" disabled={busy || !email.trim()} onClick={send}>{step === 'email' ? '인증번호 받기' : '다시 받기'}</button>} />
       {step !== 'email' && (
         <Field id="new-email-code" label="인증번호 6자리" inputMode="numeric" value={code} onChange={setCode} maxLength={6}
-          msg={step === 'verified' ? '인증 완료' : ''} msgKind="ok"
+          msg={step === 'verified' ? '인증을 마쳤어요' : ''} msgKind="ok"
           right={<button type="button" className="btn btn-secondary btn-sm" disabled={busy || code.trim().length !== 6 || step === 'verified'} onClick={verify}>확인</button>} />
       )}
       {err && <p className="form-error" role="alert"><Icon name="alert" size={16} />{err}</p>}
@@ -104,19 +104,19 @@ export default function PrivacyScreen() {
   const delRec = () => {
     setConfirm(null);
     app.deleteRecords()
-      .then(() => { app.showToast('끝난 기록 삭제 완료'); loadRec(); })
+      .then(() => { app.showToast('끝난 기록을 지웠어요'); loadRec(); })
       .catch(e => app.showToast(e.message));
   };
   const delAvatar = () => {
     setConfirm(null);
-    app.setAvatar(null).then(() => app.showToast('프로필 사진 삭제 완료')).catch(e => app.showToast(e.message));
+    app.setAvatar(null).then(() => app.showToast('프로필 사진을 지웠어요')).catch(e => app.showToast(e.message));
   };
   // 위치 동의 (내 정보 화면과 같은 동작: 철회하면 진행 중인 위치공유도 종료)
   const toggleConsent = () => {
     const next = denied;
     setConfirm(null);
     app.changeConsent(next)
-      .then(() => app.showToast(next ? '위치 사용 동의 완료' : '위치 동의 철회 · 위치 추적과 공유 중단'))
+      .then(() => app.showToast(next ? '위치 사용에 동의했어요' : '위치 동의를 철회했어요 · 위치 추적과 공유를 멈췄어요'))
       .catch(e => app.showToast(e.message));
   };
   // 위치공유와 SOS 기록을 시각순으로 한 목록에
@@ -144,7 +144,7 @@ export default function PrivacyScreen() {
             </div>
             {confirm === 'avatar' && (
               <div className="set-row" role="alertdialog" aria-label="사진 삭제 확인">
-                <div className="grow"><b>프로필 사진 삭제?</b></div>
+                <div className="grow"><b>프로필 사진을 지울까요?</b></div>
                 <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
                 <button className="btn btn-danger btn-sm" onClick={delAvatar}>삭제</button>
               </div>
@@ -167,12 +167,12 @@ export default function PrivacyScreen() {
           <section className="set-group" aria-label="위치 동의">
             <h2 className="sec-label">위치 동의</h2>
             <div className="set-row">
-              <div className="grow"><b>위치 정보 사용</b><small>{denied ? '동의 안 함 · 출발지 직접 선택' : app.consent ? '동의함 · 안내·공유 종료 시 삭제' : '아직 고르지 않음'}</small></div>
+              <div className="grow"><b>위치 정보 사용</b><small>{denied ? '동의하지 않았어요 · 출발지를 직접 골라요' : app.consent ? '동의했어요 · 안내·공유가 끝나면 위치를 지워요' : '아직 고르지 않았어요'}</small></div>
               <button className="btn btn-ghost btn-sm" onClick={denied ? toggleConsent : () => setConfirm('consent')}>{denied ? '동의하기' : '동의 철회'}</button>
             </div>
             {confirm === 'consent' && (
               <div className="set-row" role="alertdialog" aria-label="위치 동의 끄기 확인">
-                <div className="grow"><b>동의를 끄면 진행 중인 위치공유가 종료됨</b></div>
+                <div className="grow"><b>동의를 끄면 진행 중인 위치공유가 끝나요</b></div>
                 <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
                 <button className="btn btn-danger btn-sm" onClick={toggleConsent}>끄기</button>
               </div>
@@ -193,12 +193,12 @@ export default function PrivacyScreen() {
             ))}
             {items.length > 0 && (confirm === 'records' ? (
               <div className="set-row" role="alertdialog" aria-label="기록 삭제 확인">
-                <div className="grow"><b>끝난 기록을 모두 삭제?</b><small>진행 중인 위치공유·SOS는 그대로예요</small></div>
+                <div className="grow"><b>끝난 기록을 모두 지울까요?</b><small>진행 중인 위치공유·SOS는 그대로예요</small></div>
                 <button className="btn btn-ghost btn-sm" onClick={() => setConfirm(null)}>취소</button>
                 <button className="btn btn-danger btn-sm" onClick={delRec}>삭제</button>
               </div>
             ) : (
-              <div className="set-row"><div className="grow small muted">위치공유는 끝난 지 7일, SOS는 30일 뒤 자동 삭제</div>
+              <div className="set-row"><div className="grow small muted">위치공유는 끝난 지 7일, SOS는 30일 뒤 자동으로 지워져요</div>
                 <button className="btn btn-ghost btn-sm" onClick={() => setConfirm('records')}>기록 삭제</button></div>
             ))}
           </section>

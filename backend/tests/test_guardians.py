@@ -1,4 +1,4 @@
-"""보호자 관리 테스트 (FR-09, SR-02: 다른 사용자의 보호자 정보 접근 차단, 구현설계서 3.8.7)"""
+"""보호자 관리 테스트 (FR-09, SR-02: 다른 사용자의 보호자예요 정보 접근 차단, 구현설계서 3.8.7)"""
 from .conftest import add_guardian, join
 
 
@@ -18,7 +18,7 @@ def test_번호_형식_검사(client):
     assert client.post("/guardians", json={"name": "친구", "phone": "01012345678"}, headers=h).status_code == 201  # 하이픈 없이도 됨
     for bad in ("0212345678", "010-123-45", "010-1234-56789"):
         r = client.post("/guardians", json={"name": "친구", "phone": bad}, headers=h)
-        assert r.status_code == 422 and r.json()["message"] == "휴대전화 번호 형식이 아님 (예: 010-1234-5678)"
+        assert r.status_code == 422 and r.json()["message"] == "휴대전화 번호 형식이 아니에요 (예: 010-1234-5678)"
 
 
 def test_같은_번호는_중복_등록_불가(client):

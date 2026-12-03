@@ -29,15 +29,15 @@ export default function GuardianScreen() {
   const save = e => {
     e.preventDefault();
     const er = {};
-    if (!form.name.trim() || form.name.trim().length > 20) er.name = '보호자 이름 입력 필요 (20자 이내)';
-    if (!/^01[016789]\d{7,8}$/.test(form.phone.replace(/\D/g, ''))) er.phone = '휴대전화 번호 형식이 아님 (예: 010-1234-5678)';
-    if (!form.agree) er.agree = '보호자 동의 확인 필요';
+    if (!form.name.trim() || form.name.trim().length > 20) er.name = '보호자 이름을 입력해 주세요 (20자 이내)';
+    if (!/^01[016789]\d{7,8}$/.test(form.phone.replace(/\D/g, ''))) er.phone = '휴대전화 번호 형식이 아니에요 (예: 010-1234-5678)';
+    if (!form.agree) er.agree = '보호자 동의 확인이 필요해요';
     setErrs(er);
     if (Object.keys(er).length) return;
     setBusy(true);
     const data = { id: form.id, name: form.name.trim(), phone: form.phone, receive: form.receive };
     (form.id ? app.updateGuardian(data) : app.addGuardian(data))
-      .then(() => { app.showToast(form.id ? '보호자 정보 수정 완료' : '보호자 등록 완료'); setForm(null); })
+      .then(() => { app.showToast(form.id ? '보호자 정보를 바꿨어요' : '보호자를 등록했어요'); setForm(null); })
       .catch(x => {
         // 수정하려던 보호자가 이미 없음(404) → 목록으로 돌아가 새로 고침
         if (x.status === 404) { app.showToast(x.message); setForm(null); reload(); return; }
@@ -46,14 +46,14 @@ export default function GuardianScreen() {
       .finally(() => setBusy(false));
   };
   const del = g => app.removeGuardian(g.id)
-    .then(() => { app.showToast(g.name + '님 보호자 삭제 완료'); setConfirmDel(null); })
+    .then(() => { app.showToast(g.name + '님을 보호자에서 삭제했어요'); setConfirmDel(null); })
     .catch(x => { app.showToast(x.message); setConfirmDel(null); if (x.status === 404) reload(); });
 
   return (
     <div className="screen">
       <TopBar
         title={form ? (form.id ? '보호자 정보 수정' : '보호자 등록') : '보호자 관리'}
-        sub="보호자 연락처는 위치공유와 SOS 알림에만 사용"
+        sub="보호자 연락처는 위치공유와 SOS 알림에만 써요"
         onBack={form ? () => setForm(null) : null}
         right={!form && app.guardians.length > 0 && <button className="btn btn-primary btn-sm" onClick={openNew}><Icon name="plus" size={16} />등록</button>}
       />
@@ -65,7 +65,7 @@ export default function GuardianScreen() {
               onChange={v => setForm(f => ({ ...f, phone: formatPhone(v) }))} placeholder="010-0000-0000" msg={errs.phone} msgKind="err" />
             <label className="check" htmlFor="g-agree">
               <input id="g-agree" type="checkbox" checked={form.agree} onChange={e => setForm(f => ({ ...f, agree: e.target.checked }))} />
-              <span>보호자에게 위치공유·SOS 연락 목적을 알리고 동의를 받음
+              <span>보호자에게 위치공유·SOS 연락 목적을 알리고 동의를 받았어요
                 {errs.agree && <span className="field-msg err" style={{ display: 'block' }}>{errs.agree}</span>}</span>
             </label>
             <label className="check" htmlFor="g-receive">
@@ -93,13 +93,13 @@ export default function GuardianScreen() {
             )}
             {loadErr && (
               <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
-                <p className="form-error" role="alert"><Icon name="alert" size={16} />보호자 목록을 불러오지 못함</p>
+                <p className="form-error" role="alert"><Icon name="alert" size={16} />보호자 목록을 불러오지 못했어요</p>
                 <button className="btn btn-secondary btn-sm" onClick={reload}>다시 시도</button>
               </div>
             )}
             {app.guardians.length === 0 ? (
               <div className="empty stack" style={{ alignItems: 'center' }}>
-                <span>등록된 보호자 없음. 보호자를 등록하면 위치공유와 SOS 알림 가능</span>
+                <span>등록된 보호자가 없어요. 보호자를 등록하면 위치공유와 SOS 알림을 쓸 수 있어요</span>
                 <button className="btn btn-primary btn-sm" onClick={openNew}><Icon name="plus" size={16} />보호자 등록</button>
               </div>
             ) : (
@@ -113,7 +113,7 @@ export default function GuardianScreen() {
                     </label>
                     <span className="g-avatar" aria-hidden="true">{g.name.slice(0, 1)}</span>
                     <div className="grow"><b>{g.name}</b>
-                      {confirmDel === g.id ? <small>{g.name} 보호자 삭제? 이후 위치공유·SOS 대상에서 빠짐</small> : <small className="mono">{formatPhone(g.phone)}</small>}</div>
+                      {confirmDel === g.id ? <small>{g.name} 보호자를 삭제할까요? 위치공유·SOS 대상에서 빠져요</small> : <small className="mono">{formatPhone(g.phone)}</small>}</div>
                     {confirmDel === g.id ? (
                       <>
                         <button className="btn btn-danger btn-sm" onClick={() => del(g)}>삭제</button>
@@ -132,10 +132,10 @@ export default function GuardianScreen() {
             <div className="note-box">
               <b style={{ color: 'var(--text)' }}>보호자 정보 사용 범위</b>
               <ul className="dot-list">
-                <li>체크한 보호자만 위치를 받음 (일반 위치공유·SOS 모두)</li>
+                <li>체크한 보호자만 위치를 받아요 (일반 위치공유·SOS 모두)</li>
                 <li>안내 중 위치공유 링크를 문자로 보낼 때</li>
                 <li>SOS를 실행했을 때 긴급 위치공유</li>
-                <li>내가 등록한 보호자 정보만 조회·수정 가능</li>
+                <li>내가 등록한 보호자 정보만 보고 고칠 수 있어요</li>
               </ul>
             </div>
           </div>

@@ -4,7 +4,7 @@ import { KAKAO_KEY } from '../config';
 
 // 지금 접속한 주소를 그대로 보여줌 (PC: http://localhost:5173, 배포: https://○○.vercel.app)
 const SETUP_HINT =
-  '카카오 디벨로퍼스에서 ① JavaScript 키 ② 도메인 ' + window.location.origin + ' 등록 ③ 카카오맵 사용 설정 ON 확인';
+  '카카오 디벨로퍼스에서 ① JavaScript 키 ② 도메인 ' + window.location.origin + ' 등록 ③ 카카오맵 사용 설정 ON을 확인해 주세요';
 
 let promise = null;
 
@@ -16,11 +16,11 @@ export function loadKakaoMap() {
   promise = new Promise((resolve, reject) => {
     if (!KAKAO_KEY || KAKAO_KEY.includes('여기에')) {
       // 배포 사이트에서 이 문구가 나오면: Vercel 프로젝트 Settings → Environment Variables 에 키를 넣고 Redeploy
-      reject(new Error('카카오 키 없음. PC는 .env 파일, 배포 사이트는 Vercel Environment Variables에 VITE_KAKAO_JS_KEY 입력 필요'));
+      reject(new Error('카카오 키가 없어요. PC는 .env 파일, 배포 사이트는 Vercel Environment Variables에 VITE_KAKAO_JS_KEY를 넣어 주세요'));
       return;
     }
     // 10초 안에 준비되지 않으면 설정 문제로 보고 안내
-    const timer = setTimeout(() => reject(new Error('지도 준비 실패. ' + SETUP_HINT)), 10000);
+    const timer = setTimeout(() => reject(new Error('지도를 준비하지 못했어요. ' + SETUP_HINT)), 10000);
     const script = document.createElement('script');
     // autoload=false: 스크립트를 받은 뒤 kakao.maps.load()로 직접 시작
     // libraries=services: 장소 검색·주소 변환 기능 포함
@@ -28,14 +28,14 @@ export function loadKakaoMap() {
     script.onload = () => {
       if (!window.kakao || !window.kakao.maps) {
         clearTimeout(timer);
-        reject(new Error('카카오 지도 스크립트 오류. ' + SETUP_HINT));
+        reject(new Error('카카오 지도 스크립트에 오류가 있어요. ' + SETUP_HINT));
         return;
       }
       window.kakao.maps.load(() => { clearTimeout(timer); resolve(window.kakao); });
     };
     script.onerror = () => {
       clearTimeout(timer);
-      reject(new Error('카카오 지도 스크립트 수신 실패. 인터넷 연결과 키 확인 필요'));
+      reject(new Error('카카오 지도 스크립트를 받지 못했어요. 인터넷 연결과 키를 확인해 주세요'));
     };
     document.head.appendChild(script);
   }).catch(err => {
