@@ -232,6 +232,11 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .fab-type{flex-direction:column;gap:1px;font-size:10px;font-weight:600;line-height:1}
 .sos-btn{width:72px;height:72px;border-radius:36px;border:0;background:var(--danger);color:var(--white);font-size:20px;font-weight:700;letter-spacing:1px;box-shadow:0 0 0 6px rgba(208,38,47,.28),0 6px 16px rgba(0,0,0,.45)}
 .sos-btn:hover{background:var(--danger-hover)}
+/* "현재 위치로" 버튼: 손으로 지도를 옮겨 따라가기가 멈췄을 때만 보임 (ui.jsx RecenterButton) */
+.recenter-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--accent-text);font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap}
+.map-tools{display:flex;justify-content:flex-end;align-items:flex-end;gap:8px;padding:0 var(--gr) 0 var(--gl);pointer-events:none}
+.map-tools>*{pointer-events:auto}
+.map-tools .grow{flex:1}
 /* 끌어서 올리고 내리는 시트 (ui.jsx 의 DragSheet) */
 .dsheet-wrap{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;flex-direction:column;gap:12px;pointer-events:none;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .dsheet-wrap.dragging{transition:none} /* 끄는 동안에는 손가락을 바로 따라가게 */
@@ -385,6 +390,10 @@ textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 
 /* 보호자 링크 화면 (/s/{token}, GuardianLinkPage) */
 .gl-top{display:flex;align-items:center;gap:6px;min-height:40px;flex-shrink:0;padding:4px var(--gr) 4px var(--gl);border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--text-2)}
 .gl-sos{display:flex;align-items:center;gap:8px;min-height:40px;flex-shrink:0;padding:6px var(--gr) 6px var(--gl);background:var(--danger);color:#fff;font-size:14px;font-weight:700}
+/* 보호자 조회 화면 시트의 윗줄 (접혀 있어도 보임): 경고 + 마지막 수신 시각 */
+.gv-peek{display:flex;flex-direction:column;gap:10px}
+.gv-line{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:15px}
+.gv-line span{font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
 .gv-card{background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:14px var(--gr) calc(16px + var(--sb)) var(--gl);display:flex;flex-direction:column;gap:12px}
 .banner-danger{background:var(--danger-soft);border:1px solid var(--danger);color:var(--text)}
 .banner.banner-danger small{color:var(--danger-text)}
@@ -496,6 +505,11 @@ body{margin:0}
 .pin-user .pin-halo{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:rgba(46,139,240,.25);animation:halo 2s ease-out infinite}
 .pin-user.stale .pin-dot{background:#8A94A6}
 .pin-user.stale .pin-halo{display:none}
+/* 바라보는 방향 빛 (아이폰 지도처럼): 점에서 위쪽으로 퍼지는 부채꼴을 방향만큼 돌림 (KakaoMap.jsx applyHeading) */
+.pin-user .pin-beam{display:none;position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;
+  background:radial-gradient(circle closest-side,rgba(46,139,240,.7),rgba(46,139,240,.32) 55%,rgba(46,139,240,0));clip-path:polygon(50% 50%,18% 0,82% 0);transition:transform .2s linear}
+.pin-user.has-heading .pin-beam{display:block}
+.pin-user.stale .pin-beam{display:none}
 @keyframes halo{from{transform:scale(.4);opacity:.7}to{transform:scale(1.2);opacity:0}}
 .pin-start{width:18px;height:18px;border-radius:50%;background:#2E8BF0;border:3px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 /* 목적지 = 빨간 핀, 지도에서 고른 위치 = 빨간 깃발 (그림은 KakaoMap.jsx 의 DEST_SVG·FLAG_SVG) */
@@ -540,8 +554,14 @@ body{margin:0}
 .guide-mode{display:flex;gap:6px;margin-top:10px}
 
 /* ── SOS 지도 + 대피 후보 (SosFlow) ── */
-.sos-map{position:relative;flex:0 0 38%;min-height:200px;overflow:hidden;background:var(--map-ground);border-bottom:1px solid var(--sos-line)}
-.sos-map-msg{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;padding:10px 12px;border-radius:10px;background:rgba(26,11,14,.88);font-size:13px}
+.sos-map{flex:1;min-height:0}
+.sos-map-msg{position:absolute;left:12px;right:12px;top:12px;z-index:3;padding:10px 12px;border-radius:10px;background:rgba(26,11,14,.88);font-size:13px}
+/* SOS 화면의 올렸다 내렸다 하는 시트: SOS 화면 색 */
+.dsheet.sos{background:var(--sos-bg);border-top-color:var(--sos-line)}
+.dsheet.sos .dsheet-handle::before{background:var(--sos-line)}
+.sos-peek{display:flex;flex-direction:column;gap:4px;word-break:keep-all}
+.sos-peek p{display:flex;align-items:center;gap:6px}
+.sos-peek svg{flex-shrink:0}
 button.shelter{width:100%;background:none;border:0;border-top:1px solid var(--sos-line);border-radius:10px;color:inherit;text-align:left;font:inherit;cursor:pointer;padding:8px 6px}
 .sos-card h3+button.shelter{border-top:0}
 button.shelter.sel{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--danger-text)}

@@ -4,10 +4,11 @@
 // 410(종료·만료)·404(잘못된 링크)가 오면 조회를 멈추고 위치 없이 이유만 보여줌
 // 사용자가 일반 위치공유 중에 SOS 를 누르면 서버가 같은 링크를 긴급 공유로 바꿈 → 다음 조회(5초 안)에 type=sos 를 받아
 // 화면 전체 경고 창을 한 번 띄우고, 탭 제목을 [긴급]으로 바꾼 뒤 빨간 띠 + 지도로 보여줌
+// 지도를 크게 두고 정보는 올렸다 내렸다 하는 시트(DragSheet)에 넣음. 손으로 지도를 옮기면 따라가기를 멈추고 "현재 위치로" 버튼
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
-import { SosAlert } from '../components/ui';
+import { SosAlert, DragSheet, RecenterButton } from '../components/ui';
 import { request } from '../lib/api';
 import { loadKakaoMap } from '../lib/loadKakaoMap';
 import { fmtClock } from '../lib/geo';
@@ -46,6 +47,7 @@ export default function GuardianLinkPage({ token }) {
   const wasSosRef = useRef(false);
   const [sosAlert, setSosAlert] = useState(false); // SOS 경고 창 표시 중
   const sosSeenRef = useRef(false);                 // 경고 창은 처음 SOS 를 받았을 때 한 번만
+  const [paused, setPaused] = useState(false);      // 손으로 지도를 옮겨 따라가기를 멈춤
 
   // 탭 제목: SOS 중이면 [긴급] 을 붙여서 다른 탭에 있어도 보이게
   const sosNow = !!data && data.type === 'sos';
@@ -93,7 +95,7 @@ export default function GuardianLinkPage({ token }) {
   const hasPos = !!pos;
   const mapView = useMemo(() => {
     const pts = [pos, dest].filter(Boolean);
-    return pts.length ? { type: pts.length > 1 ? 'fit' : 'center', pts, p: pts[0], level: 4, pad: { top: 40, bottom: 260, left: 40, right: 40 }, key: 'gl' } : null;
+    return pts.length ? { type: pts.length > 1 ? 'fit' : 'center', pts, p: pts[0], level: 4, pad: { top: 40, bottom: 200, left: 40, right: 40 }, key: 'gl' } : null;
   }, [hasPos]);
 
   const head = (
@@ -163,43 +165,48 @@ export default function GuardianLinkPage({ token }) {
           </div>
         ) : (
           <KakaoMap view={mapView} routes={routePts ? [{ pts: routePts, color: COLORS.safe, width: 6, opacity: 0.85 }] : []}
-            user={pos} userStale={delayed} dest={dest} follow label={data.name + '님의 마지막 위치 지도'} />
+            user={pos} userStale={delayed} dest={dest} follow={!paused} followPad={{ bottom: 160 }} onUserMove={() => setPaused(true)} label={data.name + '님의 마지막 위치 지도'} />
         )}
-        <div className="map-bottom">
-          <section className="gv-card" aria-label="위치 수신 정보">
-            {netErr && (
-              <div className="banner banner-amber" role="status">
-                <Icon name="alert" size={22} />
-                <div className="grow"><b>연결 끊김 · 다시 연결 중</b><small>마지막으로 받은 내용 표시</small></div>
-              </div>
-            )}
-            {!last && (
-              <div className="banner banner-amber" role="status">
-                <Icon name="clock" size={22} />
-                <div className="grow"><b>아직 위치를 받지 못함. 잠시 기다리기</b></div>
-              </div>
-            )}
-            {delayed && (
-              <div className="banner banner-amber" role="status">
-                <Icon name="clock" size={22} />
-                <div className="grow"><b>위치 수신 지연 · 마지막 위치 {fmtClock(last.at, true)}</b><small>링크는 아직 열려 있음</small></div>
-              </div>
-            )}
-            <div className="stat-grid two">
-              <div className="stat">
-                <span>마지막 수신</span>
-                <b>{last ? fmtClock(last.at, true) : '-'}</b>
-                <small>{last ? lagSec + '초 전' : '아직 없음'}</small>
-              </div>
-              <div className="stat">
-                <span>공유</span>
-                <b>{sos || leftMin === null ? '종료 시까지 공유' : leftMin + '분 남음'}</b>
-                <small>{sos || leftMin === null ? '상황이 끝나면 닫힘' : '도착하면 바로 닫힘'}</small>
-              </div>
+        <DragSheet label="위치 수신 정보"
+          above={paused && <div className="map-tools"><RecenterButton onClick={() => setPaused(false)} /></div>}
+          peek={
+            // 접혀 있어도 보이는 것: 경고(연결 끊김·위치 없음·수신 지연) + 마지막 수신 시각
+            <div className="gv-peek">
+              {netErr && (
+                <div className="banner banner-amber" role="status">
+                  <Icon name="alert" size={22} />
+                  <div className="grow"><b>연결 끊김 · 다시 연결 중</b><small>마지막으로 받은 내용 표시</small></div>
+                </div>
+              )}
+              {!last && (
+                <div className="banner banner-amber" role="status">
+                  <Icon name="clock" size={22} />
+                  <div className="grow"><b>아직 위치를 받지 못함. 잠시 기다리기</b></div>
+                </div>
+              )}
+              {delayed && (
+                <div className="banner banner-amber" role="status">
+                  <Icon name="clock" size={22} />
+                  <div className="grow"><b>위치 수신 지연 · 마지막 위치 {fmtClock(last.at, true)}</b><small>링크는 아직 열려 있음</small></div>
+                </div>
+              )}
+              {last && <p className="gv-line"><b>마지막 수신 {fmtClock(last.at, true)}</b><span>{lagSec}초 전</span></p>}
             </div>
-            <p className="small muted">위치는 {data.name}님이 앱을 켜 두었을 때 5초마다 갱신</p>
-          </section>
-        </div>
+          }>
+          <div className="stat-grid two">
+            <div className="stat">
+              <span>마지막 수신</span>
+              <b>{last ? fmtClock(last.at, true) : '-'}</b>
+              <small>{last ? lagSec + '초 전' : '아직 없음'}</small>
+            </div>
+            <div className="stat">
+              <span>공유</span>
+              <b>{sos || leftMin === null ? '종료 시까지 공유' : leftMin + '분 남음'}</b>
+              <small>{sos || leftMin === null ? '상황이 끝나면 닫힘' : '도착하면 바로 닫힘'}</small>
+            </div>
+          </div>
+          <p className="small muted">위치는 {data.name}님이 앱을 켜 두었을 때 5초마다 갱신</p>
+        </DragSheet>
       </div>
       {sos && sosAlert && <SosAlert name={data.name} onClose={() => setSosAlert(false)} />}
     </div>

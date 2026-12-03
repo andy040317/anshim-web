@@ -6,6 +6,7 @@ import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { riskLevel } from '../lib/router';
 import { timeInfo } from '../lib/risk';
+import { requestHeadingPermission } from '../lib/heading';
 import { fmtDist, walkMin } from '../lib/geo';
 import { COLORS, DETOUR_LIMIT, RISK_GAP, DARK_RUN_MAX_M } from '../config';
 
@@ -125,7 +126,11 @@ export default function RouteCompareScreen() {
   const sel = ready ? t.routes.find(r => r.id === t.selectedId) : null;
   const base = ready ? t.routes.find(r => r.id === 'fast') : null;
   const names = app.guardians.map(g => g.name).join(', ');
-  const onStart = () => { if (app.consent === false) { setNeedPerm(true); return; } app.startGuide(withShare); };
+  const onStart = () => {
+    if (app.consent === false) { setNeedPerm(true); return; }
+    requestHeadingPermission(); // 아이폰: 안내 지도에 바라보는 방향을 표시하려면 버튼을 누른 순간 허락을 받아야 함
+    app.startGuide(withShare);
+  };
   const allowPerm = () => app.changeConsent(true) // 서버에도 동의 저장 (App.jsx)
     .then(() => { setNeedPerm(false); app.showToast('위치 권한 허용 완료 · 안내 시작 가능'); })
     .catch(e => app.showToast(e.message));

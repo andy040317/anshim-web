@@ -119,10 +119,12 @@ export function Sheet({ label, onClose, children, dim = true }) {
 //   snaps    : 멈추는 높이 목록 (낮은 것부터). 'peek' = 윗줄만, 'full' = 내용 전부, 숫자 = 그 높이(px)
 //              ['peek', 'full'] → 2단계(접힘·펼침),  ['peek', 320, 'full'] → 3단계(접힘·반쯤·펼침)
 //   maxRatio : 끝까지 올렸을 때 지도 높이의 몇 %까지 덮을지. 내용이 더 길면 시트 안에서 스크롤
+//   initial  : 처음 멈춰 있을 단계 번호 (기본 0 = 가장 낮음). 예: SOS 화면은 처음부터 반쯤 올려서 보여줌
+//   className: 시트에 붙일 class (예: 'sos' → SOS 화면 색)
 const FLICK_SPEED = 0.4; // 이보다 빠르게(px/ms) 튕기면 가까운 단계 대신 튕긴 방향의 다음 단계로
 const DRAG_START_PX = 6; // 이만큼은 움직여야 '끌기'로 봄 (그보다 적으면 '누름')
 
-export function DragSheet({ label, peek, children, above, snaps = ['peek', 'full'], maxRatio = 0.7 }) {
+export function DragSheet({ label, peek, children, above, snaps = ['peek', 'full'], maxRatio = 0.7, initial = 0, className = '' }) {
   const wrapRef = useRef(null);   // 시트 + above 를 감싼 상자 (통째로 위아래로 움직임)
   const sheetRef = useRef(null);  // 시트
   const headRef = useRef(null);   // 손잡이 + 윗줄 = 끄는 곳
@@ -132,7 +134,7 @@ export function DragSheet({ label, peek, children, above, snaps = ['peek', 'full
   const justDragged = useRef(false); // 방금 끌었으면 이어서 오는 '누름'을 무시하기 위한 표시
   const bodyId = useId();
   const [size, setSize] = useState({ peek: 0, full: 0 }); // 잰 높이(px): 윗줄만 / 내용 전부
-  const [index, setIndex] = useState(0);    // 지금 멈춰 있는 단계 (0 = 가장 낮음)
+  const [index, setIndex] = useState(initial); // 지금 멈춰 있는 단계 (0 = 가장 낮음)
   const [dragH, setDragH] = useState(null); // 끄는 중의 시트 높이 (끌지 않을 때는 null)
 
   // 시트 높이 재기: 처음 그릴 때 + 내용이나 화면 크기가 바뀔 때마다
@@ -217,7 +219,7 @@ export function DragSheet({ label, peek, children, above, snaps = ['peek', 'full
     // translateY: 시트를 (전체 높이 - 보이는 높이)만큼 아래로 내려서 나머지를 지도 영역 밖으로 숨김
     <div ref={wrapRef} className={'dsheet-wrap' + (dragH !== null ? ' dragging' : '')} style={{ transform: `translateY(${size.full - shown}px)` }}>
       {above}
-      <section ref={sheetRef} className="dsheet" aria-label={label} style={{ height: size.full || undefined }}>
+      <section ref={sheetRef} className={'dsheet' + (className ? ' ' + className : '')} aria-label={label} style={{ height: size.full || undefined }}>
         <div ref={headRef} className="dsheet-head" onClick={onHeadClick}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
           <button type="button" className="dsheet-handle" aria-controls={bodyId} aria-expanded={bodyHidden ? 'false' : 'true'}
@@ -229,6 +231,23 @@ export function DragSheet({ label, peek, children, above, snaps = ['peek', 'full
         </div>
       </section>
     </div>
+  );
+}
+
+// "현재 위치로" 버튼: 손으로 지도를 옮겨서 따라가기가 멈췄을 때 띄움. 누르면 다시 내 위치를 따라감
+export function RecenterButton({ onClick, label = '현재 위치로' }) {
+  return <button type="button" className="recenter-btn" onClick={onClick}><Icon name="locate" size={18} />{label}</button>;
+}
+
+// 지도 종류 전환 버튼 (일반 ↔ 위성). 버튼 글자는 '누르면 바뀔 지도'를 보여줌. 메인·SOS 화면이 함께 씀
+export function MapTypeButton() {
+  const app = useApp();
+  const satellite = app.mapType === 'hybrid';
+  return (
+    <button className="fab fab-type" aria-label={satellite ? '일반 지도로 보기' : '위성 지도로 보기'} aria-pressed={satellite ? 'true' : 'false'}
+      onClick={() => app.setMapType(satellite ? 'roadmap' : 'hybrid')}>
+      <Icon name={satellite ? 'map' : 'layers'} size={18} /><span>{satellite ? '일반' : '위성'}</span>
+    </button>
   );
 }
 

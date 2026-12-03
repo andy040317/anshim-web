@@ -501,7 +501,8 @@ export default function App({ onReset }) {
         const resumed = lastFixRef.current !== null && at - lastFixRef.current > GPS_STALE_MS;
         lastFixRef.current = at;
         setGpsInfo({ lastFixAt: Date.now(), acc: Math.round(p.coords.accuracy), error: '' });
-        setMyPos({ ...pos, source: 'gps' });
+        // heading·speed: GPS 진행 방향(도)과 속도(m/s). 걷는 중이면 지도의 내 위치 방향 표시에 씀 (멈춰 있으면 null)
+        setMyPos({ ...pos, source: 'gps', heading: p.coords.heading, speed: p.coords.speed });
         // 안내 중이면: 도착 먼저, 그다음 이탈, 그다음 진행 거리 (FR-08, 구현설계서 6.6 판정 순서)
         setGuide(g => {
           if (!g || g.mode !== 'gps' || g.arrived) return g;

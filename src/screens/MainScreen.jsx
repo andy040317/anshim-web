@@ -3,11 +3,12 @@
 // (출발지 주변 시설 통계는 넣지 않음: 안전장소는 가는 길 위에서만 의미가 있음)
 import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
-import { TabBar, TimePill, DragSheet } from '../components/ui';
+import { TabBar, TimePill, DragSheet, MapTypeButton } from '../components/ui';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { DAEGU_CENTER } from '../config';
 import { timeInfo } from '../lib/risk';
+import { requestHeadingPermission } from '../lib/heading';
 
 // 지도 레이어 버튼 (유흥주점은 지도에 표시하지 않음: 위험도 계산과 경로 카드 근거에만 사용)
 const LAYER_LABEL = { cctv: 'CCTV', bell: '비상벨', lamp: '보안등', police: '지구대·파출소', fire: '119안전센터', store: '편의점' };
@@ -20,7 +21,6 @@ export default function MainScreen() {
   const start = app.routeStart();           // 고른 출발지 또는 내 위치
   const dest = app.destPick;
   const [view, setView] = useState(null);
-  const satellite = app.mapType === 'hybrid'; // 지도 종류는 앱 전체가 같이 씀 (App.jsx의 mapType)
 
   // 출발·도착이 바뀌면 지도를 그에 맞춰 옮김
   useEffect(() => {
@@ -52,6 +52,7 @@ export default function MainScreen() {
   // 현재 위치가 없으면(동의 거부·권한 꺼짐) 출발지를 직접 고르게 안내 (구현설계서 7.5.5)
   const noPos = !app.startPick && (denied || !app.myPos);
   const myCenter = () => {
+    requestHeadingPermission(); // 아이폰: 바라보는 방향 표시 허락 (버튼을 누른 순간에만 물을 수 있음, 한 번 허락하면 다시 묻지 않음)
     const p = app.myPos || app.startPick;
     if (!p) { app.showToast(NO_POS_MSG); return; }
     setView({ type: 'center', p, level: 4, key: 'me' + Date.now() });
@@ -61,6 +62,7 @@ export default function MainScreen() {
     <div className="screen">
       <div className="map-area">
         <KakaoMap view={view} user={denied ? null : app.myPos} userStale={app.demo.gpsLost} start={app.startPick} dest={dest} pick={pick}
+          showHeading course={app.myPos}
           layers={app.layers} facVersion={app.facVersion} onMapClick={app.openPick} label="대구 안전시설 지도"
           mapType={app.mapType} />
 
@@ -113,11 +115,8 @@ export default function MainScreen() {
             // 시트 위에 붙어서 시트와 같이 움직이는 버튼 줄
             <div className="fab-row">
               <div className="fab-col">
-                {/* 일반/위성 전환 버튼: 버튼 글자는 '누르면 바뀔 지도'를 보여줌 */}
-                <button className="fab fab-type" aria-label={satellite ? '일반 지도로 보기' : '위성 지도로 보기'} aria-pressed={satellite ? 'true' : 'false'}
-                  onClick={() => app.setMapType(satellite ? 'roadmap' : 'hybrid')}>
-                  <Icon name={satellite ? 'map' : 'layers'} size={18} /><span>{satellite ? '일반' : '위성'}</span>
-                </button>
+                {/* 일반/위성 전환 버튼: 지도 종류는 앱 전체가 같이 씀 (App.jsx의 mapType) */}
+                <MapTypeButton />
                 <button className="fab" aria-label="내 위치로 이동" onClick={myCenter}><Icon name="locate" size={22} /></button>
               </div>
               <button className="sos-btn" aria-label="SOS 긴급 도움 요청" onClick={app.startSos}>SOS</button>

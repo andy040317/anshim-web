@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../AppContext';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
-import { TopBar } from '../components/ui';
+import { TopBar, RecenterButton } from '../components/ui';
 import { pointAlong, fmtDist, fmtMin, fmtClock } from '../lib/geo';
 import { nextManeuver } from '../lib/router';
 import { placesAlong, aheadList, darkRunsAlong } from '../lib/guideInfo';
@@ -21,6 +21,8 @@ export default function GuideScreen() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false); // 앞쪽 시설 목록 펼침
   const [confirm, setConfirm] = useState(null); // 확인 창: 'end'(안내 종료) / 'stop'(공유 중지)
+  // 손으로 지도를 옮기면 내 위치 따라가기를 멈추고 "현재 위치로" 버튼을 띄움 (누르면 다시 따라감)
+  const [paused, setPaused] = useState(false);
   const view = useMemo(() => (g ? { type: 'fit', pts: g.route.pts.filter((_, i) => i % 3 === 0).concat([g.route.pts[g.route.pts.length - 1]]), pad: { top: 240, bottom: 250, left: 40, right: 40 }, key: 'guide-' + g.key } : null), [g && g.key]);
   // 경로를 따라 지나는 시설: 경로가 바뀔 때(재탐색 포함)와 시설 데이터가 늘었을 때만 다시 계산
   const places = useMemo(() => (g ? placesAlong(g.route.pts) : []), [g && g.key, app.facVersion]);
@@ -84,7 +86,8 @@ export default function GuideScreen() {
       <div className="map-area">
         {/* layers: 메인 화면 시트에서 켜 둔 시설 종류를 그대로 따라감 (기본 6종 전부) */}
         <KakaoMap view={view} routes={routes} user={pos} userStale={userStale} dest={g.dest} marks={marks}
-          layers={app.layers} facVersion={app.facVersion} follow mapType={app.mapType} label="안내 중인 경로 지도" />
+          layers={app.layers} facVersion={app.facVersion} follow={!paused} followPad={{ top: 240, bottom: 260 }} onUserMove={() => setPaused(true)}
+          showHeading course={gps ? app.myPos : null} mapType={app.mapType} label="안내 중인 경로 지도" />
         <div className="float-top">
           <section className="turn-card card" aria-live="polite">
             <div className="turn-top">
@@ -141,6 +144,7 @@ export default function GuideScreen() {
           )}
         </div>
         <div className="map-bottom">
+          {paused && <div className="map-tools"><RecenterButton onClick={() => setPaused(false)} /></div>}
           {/* 화면 낭독기용: 거리 숫자가 바뀔 때마다 읽지 않도록, 어두운 길에 들어가고 나올 때만 바뀌는 문장 */}
           <span className="sr-only" aria-live="polite">{darkNow ? '어두운 길 지나는 중' : darkNext ? '앞에 어두운 길 있음' : ''}</span>
           {(top || darkNow || darkNext) && (
