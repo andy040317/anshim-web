@@ -1,21 +1,29 @@
 // 경로 비교 (UIR-US-02 / FR-04·05): 최단 경로 vs 안전 경로, 위험도와 근거 표시
-import { useMemo, useState } from 'react';
+// 화면 구성 (네이버 구조 + 카카오 카드 + 구글·애플 말풍선)
+//   - 지도를 크게: 경로마다 걸리는 시간을 말풍선으로 표시 (누르면 그 경로 선택)
+//   - 아래: 옆으로 넘기는 경로 카드 (다음 카드가 살짝 보임). 넘기면 그 경로가 선택됨
+//   - "안내 시작" 버튼은 맨 아래 고정
+// 색: 안전 경로 = 파랑, 최단 경로 = 회색
+// 위험도 숫자·용어 설명·각주는 카드의 ⓘ 를 누르면 뜨는 설명 창(RiskInfoSheet)에 둠
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../AppContext';
-import { TopBar, TimePill } from '../components/ui';
+import { TopBar, TimePill, Sheet } from '../components/ui';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { riskLevel } from '../lib/router';
 import { timeInfo } from '../lib/risk';
 import { requestHeadingPermission } from '../lib/heading';
-import { fmtDist, walkMin } from '../lib/geo';
+import { koError } from '../lib/errors';
+import { fmtDist, walkMin, pathLength, pointAlong, projectOnPath } from '../lib/geo';
 import { COLORS, DETOUR_LIMIT, RISK_GAP, DARK_RUN_MAX_M } from '../config';
 
-// 경로가 하나만 나올 때 이유별 안내 문구 (router.js findRoutes 의 reason). 문구는 구현설계서 7.5.8절, 숫자는 config.js
+// 경로가 하나만 나올 때: 카드에는 짧은 칩, 자세한 이유는 ⓘ 설명 창에 (router.js findRoutes 의 reason, 숫자는 config.js)
+const SINGLE_CHIP = { noAlt: '최단 경로와 같은 길', smallDiff: '최단 경로와 같은 길', tooLong: '다른 길은 너무 멂', tooDark: '다른 길은 어두운 길이 김' };
 const SINGLE_MSG = {
-  noAlt: '다른 후보 경로가 없어 최단 경로만 표시',
-  tooLong: '더 안전한 경로는 최단 경로보다 ' + (1 + DETOUR_LIMIT) + '배 넘게 멀어 제외',
-  tooDark: '다른 후보는 어두운 길이 ' + DARK_RUN_MAX_M + 'm 넘게 이어져 제외',
-  smallDiff: '최단 경로와 위험도 차이가 작아(' + RISK_GAP + '점 미만) 최단 경로만 표시',
+  noAlt: '다른 후보 경로가 없어 최단 경로만 보여줘요.',
+  tooLong: '다른 경로는 최단 경로보다 ' + (1 + DETOUR_LIMIT) + '배 넘게 멀어서 뺐어요.',
+  tooDark: '다른 후보는 어두운 길이 ' + DARK_RUN_MAX_M + 'm 넘게 이어져서 뺐어요.',
+  smallDiff: '다른 후보와 위험도 차이가 ' + RISK_GAP + '점보다 작아 최단 경로만 보여줘요.',
 };
 
 // 경로 카드 칩 항목
@@ -24,15 +32,15 @@ const SINGLE_MSG = {
 //   tone: 경로가 하나뿐일 때(비교 대상 없음) 쓰는 원래 색
 const METRICS = [
   { key: 'barZoneM', better: 'low', icon: 'moon', tone: 'chip-amber',
-    text: v => (v > 0 ? '심야 유흥업소 밀집 구간 ' + fmtDist(v) + ' 통과' : '심야 유흥업소 밀집 구간 없음') },
-  // 범죄 잦은 구간 = 범죄주의 등급 7 이상인 길을 지나는 길이 (아래 설명 줄 참고)
-  { key: 'crimeHighM', better: 'low', tone: 'chip-amber', text: v => (v > 0 ? '범죄 잦은 구간 ' + fmtDist(v) + ' 지남' : '범죄 잦은 구간 없음') },
+    text: v => (v > 0 ? '심야 유흥업소 밀집 구간 ' + fmtDist(v) : '심야 유흥업소 밀집 구간 없음') },
+  // 범죄 잦은 구간 = 범죄주의 등급 7 이상인 길을 지나는 길이 (ⓘ 설명 창에 용어 설명)
+  { key: 'crimeHighM', better: 'low', tone: 'chip-amber', text: v => (v > 0 ? '범죄 잦은 구간 ' + fmtDist(v) : '범죄 잦은 구간 없음') },
   // 어두운 길: 보안등·CCTV·비상벨 없는 골목급 길이 가장 길게 이어지는 길이 (어두운 시간에만 값이 있음)
   { key: 'darkRunM', better: 'low', min: 100, icon: 'moon', tone: 'chip-amber',
-    text: v => (v >= 100 ? '어두운 길 최대 ' + fmtDist(v) + ' 연속' : '긴 어두운 길 없음') },
-  { key: 'cameras', better: 'high', always: true, text: v => 'CCTV ' + v + '대 경유' },
+    text: v => (v >= 100 ? '어두운 길 최대 ' + fmtDist(v) : '긴 어두운 길 없음') },
+  { key: 'cameras', better: 'high', always: true, text: v => 'CCTV ' + v + '대' },
   { key: 'bell', better: 'high', text: v => '비상벨 ' + v + '개' },
-  { key: 'lampPct', better: 'high', always: true, text: v => '보안등 구간 ' + v + '%' },
+  { key: 'lampPct', better: 'high', always: true, text: v => '보안등 ' + v + '%' },
   { key: 'alleyPct', better: 'low', always: true, tone: 'chip-muted', text: v => '골목길 ' + v + '%' },
 ];
 
@@ -43,29 +51,55 @@ function compare(m, r, other) {
   return (m.better === 'low' ? -d : d) > 0 ? 1 : -1;
 }
 
-function RouteCard({ r, sel, base, other, onPick }) {
+// 0~23시 → '오전 7시' / '오후 2시' (지도 위 시간 기준 표시)
+export function hourText(h) {
+  if (h < 12) return '오전 ' + (h === 0 ? 12 : h) + '시';
+  return '오후 ' + (h === 12 ? 12 : h - 12) + '시';
+}
+
+// 말풍선 놓을 자리: 다른 경로와 가장 멀리 떨어진 점 (두 경로가 갈라지는 곳이 보이게). 경로가 하나면 가운데
+function bubbleSpot(r, other) {
+  if (!other) { const p = pointAlong(r.pts, pathLength(r.pts) / 2); return { lat: p.lat, lng: p.lng }; }
+  const step = Math.max(1, Math.floor(r.pts.length / 60)); // 점이 많으면 솎아서 검사
+  let best = r.pts[Math.floor(r.pts.length / 2)], bestOff = -1;
+  for (let i = 0; i < r.pts.length; i += step) {
+    const off = projectOnPath(other.pts, r.pts[i]).off;
+    if (off > bestOff) { bestOff = off; best = r.pts[i]; }
+  }
+  return { lat: best.lat, lng: best.lng };
+}
+
+function RouteCard({ r, sel, base, other, single, onPick, onInfo, cardRef }) {
   const lv = riskLevel(r.risk);
   const mins = walkMin(r.len);
   const baseMin = base ? walkMin(base.len) : mins;
-  const isFast = r.id === 'fast';
+  const isFast = r.id !== 'safe';
   const tone = isFast ? 'chip-muted' : 'chip-accent';
+  // 카드 안에 ⓘ 버튼이 있어서 카드 자체는 button 이 아닌 radio 역할의 div (button 안에 button 은 쓸 수 없음)
+  const onKey = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } };
   return (
-    <button className={'route-card' + (sel ? ' sel' : '')} aria-pressed={sel ? 'true' : 'false'} onClick={onPick}
-      style={{ '--rc': isFast ? 'var(--amber)' : 'var(--accent)' }}>
+    <div ref={cardRef} className={'route-card' + (sel ? ' sel' : '')} role="radio" aria-checked={sel ? 'true' : 'false'} tabIndex={0}
+      onClick={onPick} onKeyDown={onKey} style={{ '--rc': isFast ? 'var(--route-fast)' : 'var(--accent)' }}>
       <span className="rc-head">
-        <span className={'rc-swatch' + (isFast ? ' dotted' : '')} />
+        <span className="rc-swatch" />
         <span className="rc-name">{r.name}</span>
-        <span className="rc-radio" aria-hidden="true" />
+        {single && <span className="chip chip-muted">{single}</span>}
       </span>
       <span className="rc-main">
         <b>{mins}분</b><span>{fmtDist(r.len)}</span>
-        {r.detour > 0 && <span className="tone-amber">+{fmtDist(r.detour)}{mins > baseMin ? ' · +' + (mins - baseMin) + '분' : ''} 우회</span>}
-        {isFast && <span>기준 경로</span>}
+        {r.detour > 0 && <span className="tone-amber">+{fmtDist(r.detour)}{mins > baseMin ? ' · +' + (mins - baseMin) + '분' : ''}</span>}
       </span>
       {/* 안전 경로로 고른 이유 (예: 평균 위험도 3점 낮음 / 범죄 잦은 구간 1.9km 적음) */}
       {r.why && <span className="rc-why"><Icon name="shield" size={14} />{r.why}</span>}
       <span className="rc-risk">
-        <span className="rc-risk-top"><span>상대 위험도</span><b className={'tone-' + lv.tone}>{r.risk} · {lv.label}</b></span>
+        <span className="rc-risk-top">
+          <span className="rc-risk-label">위험도
+            <button type="button" className="info-btn" aria-label="위험도 설명 보기" onClick={e => { e.stopPropagation(); onInfo(); }}>
+              <Icon name="info" size={15} />
+            </button>
+          </span>
+          <b className={'tone-' + lv.tone}>{lv.label}</b>
+        </span>
         <span className="bar"><span className={'bg-' + lv.tone} style={{ width: Math.max(4, r.risk) + '%' }} /></span>
       </span>
       <span className="rc-chips">
@@ -74,7 +108,7 @@ function RouteCard({ r, sel, base, other, onPick }) {
           // 두 경로 모두 0이면 숨김 (CCTV·보안등·골목은 항상 표시)
           const shown = x => x && x[m.key] >= (m.min || 1);
           if (!m.always && !shown(r) && !shown(other)) return null;
-          // 비교 대상이 있으면 ✓(더 나음, 초록) / ✕(더 나쁨, 빨강), 없으면 원래 색
+          // 비교 대상이 있으면 ✓(더 나음, 초록) / ✕(더 나쁨, 빨강), 없으면 원래 색 (기호 뜻은 ⓘ 설명 창에)
           const c = other ? compare(m, r, other) : null;
           const cls = c === null ? (m.tone || tone) : c > 0 ? 'chip-good' : c < 0 ? 'chip-danger' : 'chip-muted';
           return (
@@ -88,9 +122,35 @@ function RouteCard({ r, sel, base, other, onPick }) {
           );
         })}
       </span>
-      {/* 위험도 자료가 없는 구간이 조금이라도 있으면 안내 (구현설계서 7.5.8절) */}
-      {r.matchedPct < 100 && <span className="small muted">위험도 자료가 없는 구간 {100 - r.matchedPct}%는 시간대 평균값으로 계산</span>}
-    </button>
+    </div>
+  );
+}
+
+// ⓘ 위험도 설명 창: 위험도 숫자, 시간 기준, 경로가 하나뿐인 이유, 용어·기호 설명, 각주
+function RiskInfoSheet({ t, onClose }) {
+  const ti = timeInfo(t.hour);
+  const lacking = t.routes.filter(r => r.matchedPct < 100);
+  return (
+    <Sheet label="위험도 설명" onClose={onClose}>
+      <h2>위험도 설명</h2>
+      <p className="risk-note">위험도는 두 경로를 비교한 값이에요. 실제 안전을 보장하지는 않아요.</p>
+      <ul className="risk-nums">
+        {t.routes.map(r => (
+          <li key={r.id}><span className="rc-swatch" style={{ '--rc': r.id === 'safe' ? 'var(--accent)' : 'var(--route-fast)' }} />
+            <span className="grow">{r.name}</span><b className="num">{r.risk}</b><span className="muted small">{riskLevel(r.risk).label}</span></li>
+        ))}
+      </ul>
+      <ul className="dot-list small muted">
+        <li>0~100 사이 값이고, 낮을수록 위험 요소가 적은 길이에요</li>
+        <li>{hourText(t.hour)} 기준 · {ti.desc}</li>
+        {t.routes[0].single && SINGLE_MSG[t.reason] && <li>{SINGLE_MSG[t.reason]}</li>}
+        {lacking.map(r => <li key={r.id}>{r.name}: 위험도 자료가 없는 구간 {100 - r.matchedPct}%는 시간대 평균값으로 계산했어요</li>)}
+        <li>범죄 잦은 구간: 생활안전지도 범죄주의 등급 7 이상인 길 (등급 숫자가 클수록 범죄가 잦은 곳)</li>
+        <li>골목길: 큰길·중간 길이 아닌 좁은 길의 비율</li>
+        {t.routes.length === 2 && <li><span className="tone-good">✓</span> 다른 경로보다 나음 · <span className="tone-danger">✕</span> 다른 경로보다 나쁨</li>}
+      </ul>
+      <button className="btn btn-primary" onClick={onClose}>확인</button>
+    </Sheet>
   );
 }
 
@@ -98,26 +158,63 @@ export default function RouteCompareScreen() {
   const app = useApp();
   const t = app.trip;
   const [needPerm, setNeedPerm] = useState(false);
+  const [info, setInfo] = useState(false);     // ⓘ 위험도 설명 창
   const ready = !!t && t.status === 'ready';
+  const stripRef = useRef(null);               // 옆으로 넘기는 카드 줄
+  const cardRefs = useRef({});                 // 경로 id → 카드
+  const scrollTimer = useRef(null);
 
-  // 지도에 그릴 선: 선택한 경로를 맨 위에
+  // 지도에 그릴 선: 선택한 경로를 맨 위에, 안전 경로 = 파랑, 최단 경로 = 회색
   const mapRoutes = useMemo(() => {
     if (!ready) return [];
     return [...t.routes]
       .sort((a, b) => (a.id === t.selectedId) - (b.id === t.selectedId))
-      .map(r => ({ pts: r.pts, color: r.id === 'fast' ? COLORS.fast : COLORS.safe, dotted: r.id === 'fast', width: r.id === 'fast' ? 5 : 6, opacity: r.id === t.selectedId ? 1 : 0.5 }));
+      .map(r => ({ pts: r.pts, color: r.id === 'safe' ? COLORS.safe : COLORS.fast, width: r.id === t.selectedId ? 7 : 5, opacity: r.id === t.selectedId ? 1 : 0.55 }));
   }, [ready, t && t.routes, t && t.selectedId]);
   const view = useMemo(() => {
     if (!t) return null;
     const pts = ready ? t.routes.flatMap(r => [r.pts[0], ...r.pts.filter((_, i) => i % 5 === 0), r.pts[r.pts.length - 1]]) : [t.start, t.dest];
-    return { type: 'fit', pts, pad: { top: 50, bottom: 40, left: 30, right: 30 }, key: 'routes-' + t.status + (ready ? t.routes.length : '') };
+    return { type: 'fit', pts, pad: { top: 70, bottom: 40, left: 50, right: 50 }, key: 'routes-' + t.status + (ready ? t.routes.length : '') };
   }, [t && t.status, t && t.routes]);
+  // 경로마다 시간 말풍선 (두 경로가 갈라지는 곳에)
+  const spots = useMemo(() => {
+    if (!ready) return [];
+    return t.routes.map(r => bubbleSpot(r, t.routes.find(x => x.id !== r.id)));
+  }, [ready, t && t.routes]);
+  const bubbles = ready ? t.routes.map((r, i) => ({ ...spots[i], text: walkMin(r.len) + '분', tone: r.id === 'safe' ? 'safe' : 'fast', selected: r.id === t.selectedId })) : null;
+
+  // 고른 경로의 카드가 보이게 카드 줄을 옮김 (말풍선을 눌러 고른 경우)
+  const select = id => app.setTrip(x => ({ ...x, selectedId: id }));
+  useEffect(() => {
+    if (!ready) return;
+    const strip = stripRef.current, card = cardRefs.current[t.selectedId];
+    if (!strip || !card) return;
+    const left = card.offsetLeft - (strip.clientWidth - card.offsetWidth) / 2;
+    if (Math.abs(strip.scrollLeft - left) > 4) strip.scrollTo({ left, behavior: 'smooth' });
+  }, [ready, t && t.selectedId]);
+  // 손으로 카드를 넘기면, 멈춘 뒤 가운데에 온 카드의 경로를 고름
+  const onStripScroll = () => {
+    clearTimeout(scrollTimer.current);
+    scrollTimer.current = setTimeout(() => {
+      const strip = stripRef.current;
+      if (!strip || !ready) return;
+      const mid = strip.scrollLeft + strip.clientWidth / 2;
+      let best = null, bestD = Infinity;
+      t.routes.forEach(r => {
+        const c = cardRefs.current[r.id];
+        if (!c) return;
+        const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+        if (d < bestD) { bestD = d; best = r.id; }
+      });
+      if (best && best !== t.selectedId) select(best);
+    }, 120);
+  };
 
   const toSearch = () => { app.setSearchMode('dest'); app.go('search'); };
   if (!t) return (
     <div className="screen">
       <TopBar title="경로 비교" onBack={() => app.go('main')} />
-      <div className="state-msg"><b>목적지 먼저 선택 필요</b><button className="btn btn-primary btn-sm" onClick={toSearch}>목적지 검색</button></div>
+      <div className="state-msg"><b>목적지를 먼저 골라 주세요</b><button className="btn btn-primary btn-sm" onClick={toSearch}>목적지 검색</button></div>
     </div>
   );
 
@@ -140,29 +237,33 @@ export default function RouteCompareScreen() {
   const allowPerm = () => app.changeConsent(true) // 서버에도 동의 저장 (App.jsx)
     .then(() => { setNeedPerm(false); app.showToast('위치 권한 허용 완료 · 안내 시작 가능'); })
     .catch(e => app.showToast(e.message));
-  const errTitle = { NETWORK: '서버 연결 실패', OUT_OF_AREA: '서비스 지역 밖', TOO_CLOSE: '이미 목적지 근처' }[t.error && t.error.code] || '경로 생성 실패';
+  const errTitle = { NETWORK: '서버 연결 실패', OUT_OF_AREA: '서비스 지역 밖', TOO_CLOSE: '이미 목적지 근처' }[t.error && t.error.code] || '경로를 만들지 못했어요';
+  const ti = timeInfo(t.hour);
+  const single = ready && t.routes[0].single && t.engine === 'osrm' ? (SINGLE_CHIP[t.reason] || SINGLE_CHIP.smallDiff) : null;
 
   return (
     <div className="screen">
       <TopBar title="경로 비교" sub={startName + ' → ' + t.dest.name} onBack={() => app.go('main')} />
-      <div className="scroll">
-        <div className="route-map">
-          {/* layers: 메인 화면 시트에서 켜 둔 시설 종류를 그대로 따라감 (기본 6종 전부) */}
-          <KakaoMap view={view} routes={mapRoutes} start={t.start} dest={t.dest} layers={app.layers} facVersion={app.facVersion} mapType={app.mapType} label="후보 경로 지도" />
-          <TimePill night={timeInfo(t.hour).dark} text={t.hour + '시 출발 · ' + timeInfo(t.hour).label} />
-        </div>
+      <div className="map-area rc-map">
+        {/* layers: 메인 화면 시트에서 켜 둔 시설 종류를 그대로 따라감 */}
+        <KakaoMap view={view} routes={mapRoutes} start={t.start} dest={t.dest} layers={app.layers} facVersion={app.facVersion} mapType={app.mapType}
+          bubbles={bubbles} onBubbleClick={i => select(t.routes[i].id)} label="후보 경로 지도" />
+        {/* 위험도를 계산한 시각: 해(낮)·달(어두운 시간) + '오후 2시 기준' */}
+        <TimePill night={ti.dark} text={hourText(t.hour) + ' 기준'} />
+      </div>
 
+      <div className="rc-panel">
         {t.status === 'loading' && (
           <div className="state-msg">
             <span className="spinner" aria-hidden="true" />
-            <b>안전한 길 찾는 중</b>
+            <b>경로 찾는 중</b>
           </div>
         )}
         {t.status === 'error' && (
           <div className="state-msg">
             <Icon name="alert" size={28} />
             <b>{errTitle}</b>
-            <span>{t.error.message}</span>
+            <span>{koError(t.error.message)}</span>
             <div className="btn-row" style={{ width: '100%' }}>
               <button className="btn btn-primary btn-sm" onClick={() => app.requestRoutes(t.dest, { start: t.start, hour: t.hour })}>다시 시도</button>
               <button className="btn btn-ghost btn-sm" onClick={toSearch}>다른 목적지 검색</button>
@@ -171,26 +272,19 @@ export default function RouteCompareScreen() {
         )}
         {ready && (
           <>
-            <div className="route-list">
-              {t.engine === 'straight' && (
-                <p className="banner banner-amber" role="status"><Icon name="alert" size={20} />
-                  <span className="grow"><b>경로 서버 연결 실패 · 목적지 방향(직선)으로 안내</b>{t.engineError && <small>{t.engineError}</small>}</span></p>
-              )}
-              {/* 경로가 하나뿐인 이유를 원인별로 안내 (자세한 후보 정보는 시연 도구 > API 기록) */}
-              {t.routes[0].single && t.engine === 'osrm' && <p className="note-box">{SINGLE_MSG[t.reason] || SINGLE_MSG.smallDiff}</p>}
-              {/* 두 경로를 비교할 때만: 칩 기호 설명 */}
-              {t.routes.length === 2 && <p className="cmp-legend"><span className="tone-good">✓ 다른 경로보다 나음</span><span className="tone-danger">✕ 다른 경로보다 나쁨</span></p>}
+            {t.engine === 'straight' && (
+              <p className="banner banner-amber rc-banner" role="status"><Icon name="alert" size={20} />
+                <span className="grow"><b>경로 서버에 연결하지 못해 목적지 방향(직선)으로 안내해요</b>{t.engineError && <small>{koError(t.engineError)}</small>}</span></p>
+            )}
+            {/* 옆으로 넘기는 경로 카드 (다음 카드가 살짝 보임) */}
+            <div className={'rc-strip' + (t.routes.length === 1 ? ' one' : '')} ref={stripRef} onScroll={onStripScroll} role="radiogroup" aria-label="경로 선택">
               {t.routes.map(r => (
-                <RouteCard key={r.id} r={r} sel={r.id === t.selectedId} base={base}
+                <RouteCard key={r.id} r={r} sel={r.id === t.selectedId} base={base} single={single}
                   other={t.routes.length === 2 ? t.routes.find(x => x.id !== r.id) : null}
-                  onPick={() => app.setTrip(x => ({ ...x, selectedId: r.id }))} />
+                  cardRef={el => { cardRefs.current[r.id] = el; }}
+                  onPick={() => select(r.id)} onInfo={() => setInfo(true)} />
               ))}
             </div>
-            {/* 칩 용어 설명 */}
-            <p className="disclaimer"><Icon name="info" size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-              범죄 잦은 구간: 생활안전지도 범죄주의 등급 7 이상인 길 (등급 숫자가 클수록 범죄가 잦은 곳) · 골목길: 큰길·중간 길이 아닌 좁은 길의 비율</p>
-            <p className="disclaimer"><Icon name="info" size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-              위험도는 경로끼리 비교하기 위한 값이며 실제 안전을 보장하지 않음</p>
             <div className="route-foot">
               <div className="share-opt">
                 <label className="check" htmlFor="with-share">
@@ -215,6 +309,7 @@ export default function RouteCompareScreen() {
           </>
         )}
       </div>
+      {info && ready && <RiskInfoSheet t={t} onClose={() => setInfo(false)} />}
     </div>
   );
 }

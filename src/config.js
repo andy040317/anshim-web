@@ -86,7 +86,8 @@ export const DAEGU_CENTER = { lat: 35.8714, lng: 128.6014 };
 export const DEMO_LOCATION = { lat: 35.871, lng: 128.5941, name: '시연 위치 (대구 중구 중앙로역 근처)' };
 
 // 지도에 그리는 색 (카카오맵은 CSS 변수를 못 읽어서 색을 직접 적음)
-export const COLORS = { safe: '#2E8BF0', fast: '#E8901A', passed: '#8A94A6', casing: '#FFFFFF', deviate: '#E8901A' };
+//   경로 비교: 안전 경로 = 파랑(safe), 최단 경로 = 회색(fast)
+export const COLORS = { safe: '#2E8BF0', fast: '#7B8494', passed: '#8A94A6', casing: '#FFFFFF', deviate: '#E8901A' };
 
 // 안전시설 확대 단계별 표시: 지도 레벨이 이 값 이하(= 이만큼 확대)일 때만 그 종류를 그림
 //   카카오맵 레벨은 1(가장 가까이)~14(가장 멀리). 메인 지도는 대구 전체 8, 내 위치 중심 4

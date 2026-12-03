@@ -22,7 +22,7 @@ export const META = {
   search: { group: '경로', title: '장소 검색', ids: ['UC-02', 'FR-03', 'OR-02'], comp: 'SearchScreen', parts: ['SearchInput', 'PlaceList'],
     apis: [['EXT', '카카오 장소검색', '대구 안에서 키워드로 장소 찾기']] },
   routes: { group: '경로', title: '경로 비교', ids: ['UC-02', 'FR-04', 'FR-05', 'FR-06', 'UIR-US-02'], comp: 'RouteCompareScreen',
-    parts: ['KakaoMap', 'RouteCard', 'RiskMeter', 'ShareOption'],
+    parts: ['KakaoMap', 'RouteBubble', 'RouteCardStrip', 'RiskInfoSheet', 'ShareOption'],
     apis: [['POST', '/routes', '출발·도착·출발 시각 → 최단 경로·안전 경로와 사유 (서버가 OSRM·위험도 계산, 3초 목표)', 'ok'], ['EXT', 'OSRM 도보 경로', '후보 경로 (서버가 부름. 서버 주소가 없으면 브라우저가 공개 서버 호출)']] },
   guide: { group: '경로', title: '안내 중', ids: ['UC-03·04', 'FR-07', 'FR-08', 'SIR-02'], comp: 'GuideScreen',
     parts: ['KakaoMap', 'TurnCard', 'GuideModeChip', 'GpsBanner', 'DeviationBanner', 'ShareStatus', 'SosButton'],
