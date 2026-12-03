@@ -117,7 +117,7 @@ export default function SignupScreen() {
   const codeKind = mail.msg ? mail.kind : expired ? 'err' : '';
 
   return (
-    <div className="screen">
+    <div className="screen plain">
       <TopBar title="회원가입" onBack={() => app.go('login')} />
       <div className="scroll pad">
         <form className="stack" onSubmit={submit} noValidate>

@@ -56,7 +56,7 @@ export default function SearchScreen() {
 
   const word = q.trim();
   return (
-    <div className="screen">
+    <div className="screen plain">
       <div className="search-top">
         <button className="icon-btn" aria-label="뒤로 가기" onClick={() => app.go('main')}><Icon name="back" size={22} /></button>
         <label htmlFor="search-q" className="sr-only">{mode === 'start' ? '출발지 검색' : '목적지 검색'}</label>

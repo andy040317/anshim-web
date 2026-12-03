@@ -87,6 +87,7 @@ export const DEMO_LOCATION = { lat: 35.871, lng: 128.5941, name: '시연 위치 
 
 // 지도에 그리는 색 (카카오맵은 CSS 변수를 못 읽어서 색을 직접 적음)
 //   경로 비교: 안전 경로 = 파랑(safe), 최단 경로 = 회색(fast)
+// safe = styles.css 의 --blue-500 (지도 선은 카카오 지도에 색 값을 직접 넘겨야 해서 여기에 같은 값을 둠)
 export const COLORS = { safe: '#2E8BF0', fast: '#7B8494', passed: '#8A94A6', casing: '#FFFFFF', deviate: '#E8901A' };
 
 // 안전시설 확대 단계별 표시: 지도 레벨이 이 값 이하(= 이만큼 확대)일 때만 그 종류를 그림

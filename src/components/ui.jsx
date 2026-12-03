@@ -252,14 +252,15 @@ export function MapTypeButton() {
 }
 
 // 프로필 사진 동그라미: 사진이 있으면 사진, 없으면 기본 사람 그림 (지도의 내 위치 핀과 같은 그림·색, KakaoMap.jsx PERSON_SVG)
+//   색은 styles.css 의 .person-bg(파랑 50)·.person-fg(파랑 400)
 export function Avatar({ user, size = 40 }) {
   return (
     <span className="g-avatar avatar" style={{ width: size, height: size }} aria-hidden="true">
       {user && user.avatar ? <img src={user.avatar} alt="" /> : (
         <svg viewBox="0 0 40 40" width="100%" height="100%">
-          <rect width="40" height="40" fill="#DCEBFC" />
-          <circle cx="20" cy="15.5" r="7.5" fill="#6AA8F2" />
-          <path d="M5 40c0-9 6.7-14.5 15-14.5S35 31 35 40z" fill="#6AA8F2" />
+          <rect className="person-bg" width="40" height="40" />
+          <circle className="person-fg" cx="20" cy="15.5" r="7.5" />
+          <path className="person-fg" d="M5 40c0-9 6.7-14.5 15-14.5S35 31 35 40z" />
         </svg>
       )}
     </span>

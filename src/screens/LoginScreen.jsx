@@ -26,7 +26,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="screen">
+    <div className="screen plain">
       {/* login-scroll + login-body: 내용 전체를 화면 세로 가운데에 둠 (화면이 작으면 위에서부터 스크롤) */}
       <div className="scroll pad login-scroll">
         <div className="login-body">
