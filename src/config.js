@@ -87,3 +87,10 @@ export const DEMO_LOCATION = { lat: 35.871, lng: 128.5941, name: '시연 위치 
 
 // 지도에 그리는 색 (카카오맵은 CSS 변수를 못 읽어서 색을 직접 적음)
 export const COLORS = { safe: '#2E8BF0', fast: '#E8901A', passed: '#8A94A6', casing: '#FFFFFF', deviate: '#E8901A' };
+
+// 안전시설 확대 단계별 표시: 지도 레벨이 이 값 이하(= 이만큼 확대)일 때만 그 종류를 그림
+//   카카오맵 레벨은 1(가장 가까이)~14(가장 멀리). 메인 지도는 대구 전체 8, 내 위치 중심 4
+//   멀리(6 이상): 지구대·파출소, 119 / 중간(4~5): + 편의점, 비상벨 / 가까이(3 이하): + CCTV, 보안등
+export const FAC_SHOW_LEVEL = { police: 9, fire: 9, store: 5, bell: 5, cctv: 3, lamp: 3 };
+// 대구 경계선: 대구 밖을 덮는 회색 반투명 + 테두리 (데이터: public/data/daegu_outline.json, scripts/make_daegu_outline.py)
+export const DAEGU_MASK = { line: '#6B7684', lineWeight: 2, fill: '#6B7684', fillOpacity: 0.32 };

@@ -100,10 +100,11 @@ export function TabBar({ current }) {
 }
 
 // 아래에서 올라오는 시트
-export function Sheet({ label, onClose, children }) {
+//   dim={false}: 뒤 화면을 어둡게 가리지 않음 (지도에서 고른 위치 시트처럼, 시트를 띄운 채 지도를 다시 누를 수 있게)
+export function Sheet({ label, onClose, children, dim = true }) {
   return (
-    <div className="scrim" onClick={e => { if (e.target === e.currentTarget && onClose) onClose(); }}>
-      <section className="sheet" role="dialog" aria-modal="true" aria-label={label}>
+    <div className={'scrim' + (dim ? '' : ' clear')} onClick={e => { if (dim && e.target === e.currentTarget && onClose) onClose(); }}>
+      <section className="sheet" role="dialog" aria-modal={dim ? 'true' : 'false'} aria-label={label}>
         <div className="sheet-handle" />
         {children}
       </section>
