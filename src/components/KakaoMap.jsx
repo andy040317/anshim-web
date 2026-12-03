@@ -4,6 +4,7 @@
 //             user={내위치} start={출발} dest={도착} pick={지도에서 고른 위치} routes={[{ pts, color, dotted, width, opacity }]}
 //             layers={{ cctv: true, bell: true, lamp: true, fire: true, police: true, store: true }} facVersion={app.facVersion}
 //             marks={[{ lat, lng, label: '1', kind: 'store', selected }]} onMarkClick={i => ...}
+//             bubbles={[{ lat, lng, text: '12분', tone: 'safe' | 'fast', selected }]} onBubbleClick={i => ...}
 //             onMapClick={p => ...} follow onUserMove={() => ...} showHeading course={{ heading, speed }} mapType="roadmap" />
 // follow: 내 위치(user)가 화면 가장자리로 가면 따라감. 손으로 지도를 끌면 onUserMove 를 부름
 //   followPad={{ top, bottom }}: 위·아래 카드나 시트에 가려지는 높이(px). 따라갈 때 가려지지 않는 부분의 가운데에 내 위치를 둠
@@ -63,7 +64,7 @@ const ringSign = ring => {
 };
 
 export default function KakaoMap({ view, user, userStale, start, dest, pick, routes = [], layers, facVersion, marks, onMarkClick, onMapClick, follow,
-  followPad, onUserMove, showHeading, course, label, mapType = 'roadmap' }) {
+  followPad, onUserMove, showHeading, course, bubbles, onBubbleClick, label, mapType = 'roadmap' }) {
   const markClickRef = useRef(onMarkClick);
   markClickRef.current = onMarkClick;
   const userMoveRef = useRef(onUserMove);
@@ -343,6 +344,27 @@ export default function KakaoMap({ view, user, userStale, start, dest, pick, rou
       markOverlays.current.push(o);
     });
   }, [ready, marksKey]);
+
+  // 8) 경로 위 말풍선 (경로 비교: 경로마다 걸리는 시간). 누르면 그 경로를 고름
+  const bubbleClickRef = useRef(onBubbleClick);
+  bubbleClickRef.current = onBubbleClick;
+  const bubbleOverlays = useRef([]);
+  const bubblesKey = bubbles ? bubbles.map(b => b.lat + ',' + b.lng + b.text + b.tone + (b.selected ? '*' : '')).join('|') : '';
+  useEffect(() => {
+    if (!ready) return;
+    const kakao = kakaoRef.current, map = mapRef.current;
+    bubbleOverlays.current.forEach(o => o.setMap(null));
+    bubbleOverlays.current = [];
+    (bubbles || []).forEach((b, i) => {
+      const node = el('route-bubble rb-' + (b.tone || 'safe') + (b.selected ? ' sel' : ''));
+      node.textContent = b.text;
+      node.addEventListener('click', e => { e.stopPropagation(); if (bubbleClickRef.current) bubbleClickRef.current(i); });
+      // 말풍선 아래 꼬리 끝이 경로 위 그 점 (yAnchor 1). 고른 경로의 말풍선을 위에
+      const o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(b.lat, b.lng), content: node, xAnchor: 0.5, yAnchor: 1, zIndex: b.selected ? 14 : 13, clickable: true });
+      o.setMap(map);
+      bubbleOverlays.current.push(o);
+    });
+  }, [ready, bubblesKey]);
 
   return (
     <div className="kmap" role="region" aria-label={label || '지도'}>
