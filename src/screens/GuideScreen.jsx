@@ -197,7 +197,8 @@ export default function GuideScreen() {
                 <button className="btn btn-ghost btn-sm" onClick={() => setConfirm('stop')}>공유 중지</button>
               </div>
             ) : (
-              <button className="share-row" onClick={() => app.setSheet('share')}>
+              // 위치를 받을 보호자(체크한 보호자)가 없으면 보호자 화면에서 고르고 → [완료]로 돌아오면 위치공유 시작 창이 열림
+              <button className="share-row" onClick={() => (app.receivers.length ? app.setSheet('share') : app.openGuardianPick('guide'))}>
                 <span className="share-ic"><Icon name="link" size={18} /></span>
                 <div className="grow"><b>보호자에게 위치 공유하기</b><small>{app.share ? (app.share.status === 'expired' ? '공유 시간(' + SHARE_EXPIRE_MIN + '분)이 지나 위치공유 종료' : '이전 공유 종료') : '링크를 만들어 문자로 보내기'}</small></div>
                 <Icon name="plus" size={18} />

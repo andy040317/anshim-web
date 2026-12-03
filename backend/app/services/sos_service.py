@@ -1,5 +1,6 @@
 """S5 긴급 규칙 (구현설계서 3.8.9)
-보호자가 없으면 no_guardian 으로 기록만, 있으면 SOS 공유를 만듦 (위치 동의 확인 없이, 만료 없음)
+위치 받기를 체크한 보호자가 없으면 no_guardian 으로 기록만, 있으면 그 보호자들에게 SOS 공유를 만듦 (위치 동의 확인 없이, 만료 없음)
+체크한 보호자가 없어 공유를 못 했으면, SOS 화면에서 보호자를 골라 share_sos 로 긴급 공유를 붙임 (그 보호자는 위치 받기도 체크됨)
 일반 공유 중이면 새로 만들지 않고 그 공유를 SOS 공유로 바꿈 (같은 링크 → 보호자 화면이 바로 긴급 화면으로)
 진행 중인 SOS 가 있으면 새로 만들지 않고 그것을 돌려줌 (응답 유실 뒤 다시 보내도 중복 없음)
 purge_old: 오래된 기록 정리 (jobs/purge_old.py 가 하루 한 번 부름)
@@ -12,8 +13,8 @@ from ..core import config
 from ..core.errors import AppError
 from ..models import User, now_utc
 from ..repositories import email_code_repo, guardian_repo, route_repo, session_repo, share_repo, sos_repo
-from ..schemas import SosIn, SosOut
-from . import share_service
+from ..schemas import LatLng, ShareOut, SosIn, SosOut
+from . import guardian_service, share_service
 
 SHARE_KEEP = timedelta(days=7)    # 종료·만료된 공유
 SOS_KEEP = timedelta(days=30)     # 종료된 SOS
@@ -33,7 +34,7 @@ def start_sos(db: Session, user: User, data: SosIn) -> tuple[SosOut, bool]:
     if data.pos is not None:
         located_at = datetime.fromtimestamp(data.located_at / 1000, tz=timezone.utc) if data.located_at else now
 
-    guardians = guardian_repo.list_by_user(db, user.login_id)
+    guardians = guardian_repo.list_receivers(db, user.login_id)  # 위치 받기를 체크한 보호자만
     share, token = None, None
     if guardians:
         active = share_service.active_shares(db, user.login_id)
@@ -45,15 +46,15 @@ def start_sos(db: Session, user: User, data: SosIn) -> tuple[SosOut, bool]:
             for extra in active[1:]:  # 한 사람당 공유는 하나뿐이지만, 혹시 남은 것이 있으면 끝냄
                 share_service.close(db, extra, "sos")
         else:
-            # 공유 중이 아니면 등록된 보호자 모두에게 새 긴급 공유를 만듦
+            # 공유 중이 아니면 위치 받기를 체크한 보호자 모두에게 새 긴급 공유를 만듦
             share, token = share_service.open_share(db, user, "sos", guardians, data.pos)
             if data.pos is not None:
                 share.last_at = located_at
         status = "shared"
     else:
-        for s in share_service.active_shares(db, user.login_id):  # 보호자가 없어도 진행 중인 일반 공유는 SOS 로 끝냄
+        for s in share_service.active_shares(db, user.login_id):  # 받을 보호자가 없어도 진행 중인 일반 공유는 SOS 로 끝냄
             share_service.close(db, s, "sos")
-        status = "no_guardian"  # 보호자가 없어도 SOS·신고 문안은 진행
+        status = "no_guardian"  # 받을 보호자가 없어도 SOS·신고 문안은 진행 (SOS 화면에서 골라 share_sos 로 공유 가능)
     ev = sos_repo.insert(db, user.login_id, share.id if share else None,
                          data.pos.lat if data.pos else None, data.pos.lng if data.pos else None,
                          located_at, data.stale, status, now)
@@ -61,13 +62,42 @@ def start_sos(db: Session, user: User, data: SosIn) -> tuple[SosOut, bool]:
     return SosOut(id=ev.id, share_status=status, share=share_service.share_out(share, token) if share else None), True
 
 
-def end_sos(db: Session, user: User, sos_id: int):
-    """종료 시각 기록, 연결된 SOS 공유를 reason=sos 로 종료"""
+def _my_sos(db: Session, user: User, sos_id: int):
+    """내 SOS 기록 하나 (없음 → 404, 남의 것 → 403)"""
     ev = sos_repo.get(db, sos_id)
     if ev is None:
         raise AppError(404, "NOT_FOUND", "SOS 기록 없음")
     if ev.user_id != user.login_id:
         raise AppError(403, "FORBIDDEN", "다른 사용자의 SOS")
+    return ev
+
+
+def share_sos(db: Session, user: User, sos_id: int, guardian_ids: list[int]) -> ShareOut:
+    """진행 중인 SOS 에 긴급 공유 붙이기 (위치 받기를 체크한 보호자가 없어 SOS 때 공유를 못 한 경우)
+    SOS 화면에서 고른 보호자에게 새 긴급 공유를 만들고 SOS 기록에 연결 → 상황 종료 때 함께 끝남
+    고른 보호자는 위치 받기도 체크함 (다음 SOS 부터는 바로 공유). 이미 긴급 공유 중이면 409"""
+    ev = _my_sos(db, user, sos_id)
+    if ev.ended_at is not None:
+        raise AppError(409, "SOS_ENDED", "이미 종료된 SOS")
+    if ev.share is not None and ev.share.status == "active":
+        raise AppError(409, "SHARE_ACTIVE", "이미 긴급 공유 중")
+    ids = sorted(set(guardian_ids))
+    if not ids:
+        raise AppError(422, "INVALID_INPUT", "공유할 보호자 1명 이상 선택 필요")
+    guardians = [guardian_service.get_owned(db, user.login_id, gid) for gid in ids]  # 없는 번호 404, 남의 보호자 403
+    guardian_repo.set_receive(db, guardians)
+    pos = LatLng(lat=ev.lat, lng=ev.lng) if ev.lat is not None else None
+    share, token = share_service.open_share(db, user, "sos", guardians, pos)
+    if pos is not None:
+        share.last_at = ev.located_at or now_utc()
+    sos_repo.attach_share(db, ev, share.id)
+    db.commit()
+    return share_service.share_out(share, token)
+
+
+def end_sos(db: Session, user: User, sos_id: int):
+    """종료 시각 기록, 연결된 SOS 공유를 reason=sos 로 종료"""
+    ev = _my_sos(db, user, sos_id)
     if ev.ended_at is None:
         sos_repo.mark_ended(db, ev, now_utc())
     if ev.share is not None and ev.share.type == "sos":

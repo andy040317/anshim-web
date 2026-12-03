@@ -10,6 +10,7 @@ from .common import PHONE_RE, Camel
 class GuardianIn(Camel):
     name: str
     phone: str
+    receive: bool | None = None  # 위치 받기 체크. 등록 때 비우면 체크(True), 수정 때 비우면 그대로
 
     @field_validator("name")
     @classmethod
@@ -32,3 +33,4 @@ class GuardianOut(Camel):
     id: int
     name: str
     phone: str           # 숫자만 10~11자리
+    receive: bool        # 위치 받기 체크 (체크한 보호자만 위치공유·SOS 긴급 공유를 받음)

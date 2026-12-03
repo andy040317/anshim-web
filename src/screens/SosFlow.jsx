@@ -3,6 +3,9 @@
 // 실행 중 화면은 지도를 크게 두고, 내용은 올렸다 내렸다 하는 시트(DragSheet)에 넣음 (처음엔 반쯤 올라온 상태)
 //   - 손으로 지도를 옮기면 내 위치 따라가기를 멈추고 "현재 위치로" 버튼을 띄움
 //   - 메인 화면처럼 일반/위성 지도 전환 버튼
+// 위치 받기를 체크한 보호자가 없어 긴급 공유를 못 했으면(sos.noReceivers): SOS 화면을 떠나지 않고
+//   "보호자 긴급 공유" 카드를 시트 맨 위로 올려 보호자를 골라 [긴급 공유 보내기] (보호자가 아예 없으면 그 자리에서 추가)
+//   여기서 고른 보호자는 보호자 화면의 위치 받기에도 체크됨 → 다음 SOS 부터는 바로 공유
 //   - 내 위치(실제 GPS면 실시간으로 움직임) + 가까운 대피 후보 3곳(번호 표시)
 //   - 후보를 누르면 그곳까지 도보 경로를 그리고 남은 거리를 알려줌
 //   - '카카오맵으로 길찾기' 버튼: 카카오맵(앱이 있으면 앱)에서 도보 길찾기를 엶
@@ -16,6 +19,7 @@ import { fmtClock, fmtDist, fmtMin, distM, pathLength, projectOnPath } from '../
 import { FAC_NAME } from '../lib/facilities';
 import { SOS_CANCEL_SEC, SOS_SMS_TO, COLORS, ARRIVE_M, OFF_ROUTE_M, USE_SERVER } from '../config';
 import { isPhone, smsHref, shareMessage } from '../lib/shareSend';
+import { formatPhone } from '../lib/phone';
 
 const REFRESH_M = 100; // 처음 찾은 곳에서 100m 넘게 움직이면 대피 후보를 다시 찾음
 
@@ -63,6 +67,12 @@ export default function SosFlow() {
   const [shelterError, setShelterError] = useState(''); // 대피 후보 조회 실패 문구
   const reqRef = useRef('');                    // 마지막으로 요청한 경로 (늦게 온 옛 응답 무시용)
   const [paused, setPaused] = useState(false);  // 손으로 지도를 옮겨 내 위치 따라가기를 멈춤
+  // SOS 화면에서 보호자 고르기 (체크한 보호자가 없을 때)
+  const [picks, setPicks] = useState([]);       // 고른 보호자 id
+  const [gForm, setGForm] = useState({ name: '', phone: '', agree: false }); // 보호자가 아예 없을 때 추가 칸
+  const [pickBusy, setPickBusy] = useState(false);
+  const [pickErr, setPickErr] = useState('');
+  const [sentHere, setSentHere] = useState(false); // 이 화면에서 골라 보냄 → 문자로 보내기 버튼이 보이게 카드를 계속 맨 위에 둠
   const name = app.me ? app.me.name : '사용자';
   const phase = s ? s.phase : null;
 
@@ -76,6 +86,7 @@ export default function SosFlow() {
   useEffect(() => {
     if (phase !== 'active') {
       setCands([]); setBase(null); setSel(null); setRoute(null); setConfirmEnd(false); setShelterError(''); reqRef.current = '';
+      setPicks([]); setGForm({ name: '', phone: '', agree: false }); setPickErr(''); setSentHere(false);
       return;
     }
     setReport(buildReport(name, s.pos, s.at, s.stale, ''));
@@ -165,11 +176,35 @@ export default function SosFlow() {
   // 2) 실행 중
   const sh = app.share && app.share.status === 'active' && app.share.type === 'sos' ? app.share : null;
   const targets = sh ? app.guardians.filter(g => sh.guardianIds.includes(g.id)) : [];
+  // 위치를 받을 보호자가 없어 공유를 못 함 → 이 화면에서 고르게 함 (서버 연결 실패는 아래 '다시 시도'가 먼저)
+  const needPick = !!s.noReceivers && !sh && !s.serverFailed;
+  const shareTop = needPick || sentHere; // 보호자 긴급 공유 카드를 시트 맨 위에 둠
   let shareState;
   if (s.serverFailed || s.shareFailed) shareState = ['st-err', '서버 연결 실패 · 보호자 공유 안 됨. 신고 문안은 준비 완료'];
   else if (sh) shareState = ['st-ok', '보호자 ' + sh.guardianIds.length + '명에게 긴급 공유 중'];
+  else if (needPick) shareState = ['st-err', '보호자 긴급 공유 안 됨 · 받을 보호자를 골라 보내기'];
   else if (!app.guardians.length) shareState = ['muted', '등록된 보호자 없음 · 공유 안 함. 신고 문안은 준비 완료'];
   else shareState = ['muted', '보호자 공유 시작 중…'];
+  // 보호자가 아예 없을 때: 이름·번호·동의만 받아 바로 추가 (위치 받기 체크된 상태) → 고른 목록에 넣음
+  const addHere = () => {
+    const name = gForm.name.trim();
+    if (!name || name.length > 20) { setPickErr('보호자 이름을 입력해 주세요 (20자 이내)'); return; }
+    if (!/^01[016789]\d{7,8}$/.test(gForm.phone.replace(/\D/g, ''))) { setPickErr('휴대전화 번호 형식이 아니에요 (예: 010-1234-5678)'); return; }
+    if (!gForm.agree) { setPickErr('보호자 동의 확인이 필요해요'); return; }
+    setPickBusy(true); setPickErr('');
+    app.addGuardian({ name, phone: gForm.phone, receive: true })
+      .then(n => { setPicks(p => [...p, n.id]); setGForm({ name: '', phone: '', agree: false }); })
+      .catch(e => setPickErr(e.message))
+      .finally(() => setPickBusy(false));
+  };
+  // 고른 보호자에게 긴급 공유 만들기 → 바로 아래에 문자로 보내기 버튼 묶음이 나옴
+  const sendHere = () => {
+    setPickBusy(true); setPickErr('');
+    app.sendSosShare(picks)
+      .then(() => setSentHere(true))
+      .catch(e => setPickErr(e.message))
+      .finally(() => setPickBusy(false));
+  };
   // 보호자 링크 보내기 (구현설계서 1.5: 서버는 링크만 만들고 사용자가 문자 앱·공유 창·복사로 보냄)
   const send = sh && sh.token ? shareMessage(sh, name) : null;
   // 일반 위치공유 중에 SOS 를 눌렀으면 같은 링크가 긴급 공유로 바뀜 → 그 링크를 받은 보호자는 다시 보낼 필요 없음
@@ -196,6 +231,57 @@ export default function SosFlow() {
     reached = distM(pos, sel) <= ARRIVE_M;
   }
   const selText = sel ? shelterText(sel) : null;
+
+  // 보호자 긴급 공유 카드: 평소에는 아래쪽, 받을 보호자를 골라야 할 때(과 고른 뒤)는 시트 맨 위
+  const shareCard = (
+    <section className={'sos-card' + (needPick ? ' sos-pick-card' : '')} aria-label="보호자 긴급 공유">
+      <h3>보호자 긴급 공유</h3>
+      {/* 고르는 중에는 상태 줄 대신 아래 안내 문구 (같은 내용이 시트 윗줄에도 있음) */}
+      {!needPick && <p className={'small ' + shareState[0]}>{shareState[1]}</p>}
+      {needPick && (app.guardians.length ? (
+        <>
+          <p className="small">위치를 받을 보호자를 골라 주세요</p>
+          <div className="sos-picks" role="group" aria-label="긴급 공유를 받을 보호자">
+            {app.guardians.map(g => (
+              <label key={g.id} className="sos-pick" htmlFor={'sos-pick-' + g.id}>
+                <input id={'sos-pick-' + g.id} type="checkbox" checked={picks.includes(g.id)}
+                  onChange={e => setPicks(p => (e.target.checked ? [...p, g.id] : p.filter(x => x !== g.id)))} />
+                <span className="grow"><b>{g.name}</b><small className="mono">{formatPhone(g.phone)}</small></span>
+              </label>
+            ))}
+          </div>
+          <button className="btn btn-danger" disabled={!picks.length || pickBusy || (USE_SERVER && !s.serverId)} onClick={sendHere}>
+            {pickBusy ? '보내는 중…' : '긴급 공유 보내기'}</button>
+        </>
+      ) : (
+        <>
+          <p className="small">등록된 보호자가 없어요. 추가하면 바로 보낼 수 있어요</p>
+          <Field id="sos-g-name" label="이름" value={gForm.name} maxLength={20} placeholder="예: 친구" onChange={v => setGForm(f => ({ ...f, name: v }))} />
+          <Field id="sos-g-phone" label="휴대폰 번호" type="tel" inputMode="numeric" value={gForm.phone} placeholder="010-0000-0000"
+            onChange={v => setGForm(f => ({ ...f, phone: formatPhone(v) }))} />
+          <label className="check" htmlFor="sos-g-agree">
+            <input id="sos-g-agree" type="checkbox" checked={gForm.agree} onChange={e => setGForm(f => ({ ...f, agree: e.target.checked }))} />
+            <span>보호자에게 위치공유·SOS 연락 목적을 알리고 동의를 받음</span>
+          </label>
+          <button className="btn btn-line" disabled={pickBusy} onClick={addHere}>{pickBusy ? '추가하는 중…' : '보호자 추가'}</button>
+        </>
+      ))}
+      {needPick && pickErr && <p className="small st-err" role="alert">{pickErr}</p>}
+      {sh && targets.length > 0 && <p className="small muted">{targets.map(g => g.name).join(', ')}</p>}
+      {(s.serverFailed || s.shareFailed) && USE_SERVER && (
+        <button className="btn btn-line btn-sm" disabled={s.sending} onClick={app.retrySos}>{s.sending ? '다시 보내는 중…' : '다시 시도'}</button>
+      )}
+      {send && (
+        <>
+          {switched
+            ? <p className="small st-ok">{hadLink.length ? hadLink.map(g => g.name).join(', ') + '에게 ' : '이미 '}보낸 위치공유 링크도 긴급 화면으로 바뀜 · 링크가 없는 보호자에게만 보내기</p>
+            : <p className="small">보호자에게 링크를 보내야 위치를 볼 수 있음</p>}
+          {/* 문자로 보내기(큰 버튼) · 카카오톡 등 다른 앱 · 복사 (위치공유 시트와 같은 버튼 묶음) */}
+          <SendLinkButtons send={send} phones={smsPhones} title="안심귀갓길 긴급 위치공유" sos />
+        </>
+      )}
+    </section>
+  );
 
   return (
     <div className="sos-layer" role="dialog" aria-modal="true" aria-label="SOS 실행 중">
@@ -225,6 +311,7 @@ export default function SosFlow() {
                 : pos ? '가까운 대피 후보 찾는 중' : '위치 확인 후 대피 후보 표시'}</p>
             </div>
           }>
+          {shareTop && shareCard}
           <section className="sos-card" aria-label="가까운 대피 후보">
             <h3>가까운 대피 후보 · 눌러서 길 찾기</h3>
             {cands.length ? cands.map((f, i) => {
@@ -282,23 +369,7 @@ export default function SosFlow() {
               </>
             )}
           </section>
-          <section className="sos-card" aria-label="보호자 긴급 공유">
-            <h3>보호자 긴급 공유</h3>
-            <p className={'small ' + shareState[0]}>{shareState[1]}</p>
-            {sh && targets.length > 0 && <p className="small muted">{targets.map(g => g.name).join(', ')}</p>}
-            {(s.serverFailed || s.shareFailed) && USE_SERVER && (
-              <button className="btn btn-line btn-sm" disabled={s.sending} onClick={app.retrySos}>{s.sending ? '다시 보내는 중…' : '다시 시도'}</button>
-            )}
-            {send && (
-              <>
-                {switched
-                  ? <p className="small st-ok">{hadLink.length ? hadLink.map(g => g.name).join(', ') + '에게 ' : '이미 '}보낸 위치공유 링크도 긴급 화면으로 바뀜 · 링크가 없는 보호자에게만 보내기</p>
-                  : <p className="small">보호자에게 링크를 보내야 위치를 볼 수 있음</p>}
-                {/* 문자로 보내기(큰 버튼) · 카카오톡 등 다른 앱 · 복사 (위치공유 시트와 같은 버튼 묶음) */}
-                <SendLinkButtons send={send} phones={smsPhones} title="안심귀갓길 긴급 위치공유" sos />
-              </>
-            )}
-          </section>
+          {!shareTop && shareCard}
           <section className="sos-card" aria-label="112 신고 문안">
             <h3>112 신고 문안</h3>
             <label htmlFor="sos-report" className="sr-only">112 신고 문안</label>

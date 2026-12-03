@@ -64,7 +64,12 @@ export default function App({ onReset }) {
   const [demo, setDemo] = useState({ hour: null, clockOffset: 0, commError: false, routeFail: false, gpsLost: false, gpsLostAt: null, speed: 1, shareDelay: false, idStrip: false, guideMode: 'auto' });
   const [gpsInfo, setGpsInfo] = useState({ lastFixAt: null, acc: null, error: '' }); // 실시간 위치 수신 상태
   // 보호자 목록: 서버 연결 때는 로그인 후 서버에서 받아옴, 가짜 API 때는 직접 등록 (처음엔 비어 있음)
+  //   g.receive: 위치 받기 체크. 체크한 보호자(receivers)만 일반 위치공유·SOS 긴급 공유를 받음 (보호자 화면에서 한 번만 고름)
   const [guardians, setGuardians] = useState([]);
+  const receivers = guardians.filter(g => g.receive !== false);
+  // 받을 보호자 고르기: 체크된 보호자가 없을 때 공유를 켜면 보호자 화면으로 보냄 → [완료]를 누르면 원래 화면으로
+  //   { from: 'routes' | 'guide' | 그 밖의 화면 이름 }
+  const [guardianPick, setGuardianPick] = useState(null);
   const [myPos, setMyPos] = useState(null);           // 내 위치 { lat, lng, source: 'gps' | 'demo' }
   const [startPick, setStartPick] = useState(null);   // 직접 고른 출발지 (없으면 내 위치)
   const [destPick, setDestPick] = useState(null);     // 고른 목적지
@@ -320,7 +325,7 @@ export default function App({ onReset }) {
     (USE_SERVER ? srv('POST', '/auth/logout', undefined, { status: 204, allow401: true }) : call('POST', '/auth/logout', () => true)).catch(() => {});
     loggedInRef.current = false;
     if (USE_SERVER) setGuardians([]);
-    setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null); setScreen('login');
+    setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null); setGuardianPick(null); setScreen('login');
   };
 
   // 회원 탈퇴: 비밀번호 확인 후 계정·보호자·공유·SOS 기록 삭제 (서버 DELETE /users/me)
@@ -340,7 +345,7 @@ export default function App({ onReset }) {
       loggedInRef.current = false;
       setGuardians([]); setShare(null); setConsent(null);
       setMe(null); setGuide(null); setTrip(null); setSos(null); setSheet(null);
-      setStartPick(null); setDestPick(null);
+      setStartPick(null); setDestPick(null); setGuardianPick(null);
       setScreen('login');
       showToast('탈퇴 완료');
     });
@@ -429,7 +434,8 @@ export default function App({ onReset }) {
     setGuide({ key: Date.now(), route: { pts: r.pts, steps: r.steps, engine: r.engine, darkRuns: r.darkRuns }, total: pathLength(r.pts), d: 0, offCount: 0, deviated: false, devPos: null, arrived: false, routeName: r.name, dest: trip.dest, mode: resolveMode(demo.guideMode), prefer: r.id === 'safe' ? 'safe' : 'shortest', rerouting: false, rerouteFailed: false });
     setScreen('guide');
     // 공유가 실패해도 안내는 계속하되, 실패했다는 건 알려 줌 (예: 서버에 위치 동의가 저장되지 않은 경우)
-    if (withShare && guardians.length) createShare(guardians.map(g => g.id), 'normal').catch(e => showToast('위치공유 시작 실패. ' + e.message));
+    // 받는 사람: 보호자 화면에서 위치 받기를 체크한 보호자
+    if (withShare && receivers.length) createShare(receivers.map(g => g.id), 'normal').catch(e => showToast('위치공유 시작 실패. ' + e.message));
   };
   const endGuide = () => {
     if (share && share.status === 'active' && share.type === 'normal') endShare('user');
@@ -556,21 +562,45 @@ export default function App({ onReset }) {
   const loadGuardians = () => (USE_SERVER
     ? srv('GET', '/guardians', undefined, { note: '내 보호자 목록' }).then(list => { setGuardians(list); return list; })
     : call('GET', '/guardians', () => guardians, { note: '내 보호자 목록' }));
+  // 새 보호자는 위치 받기가 체크된 상태로 시작 (등록 창에서 풀면 receive: false)
   const addGuardian = g => (USE_SERVER
-    ? srv('POST', '/guardians', { name: g.name, phone: g.phone }, { status: 201 }).then(n => { setGuardians(l => [...l, n]); return n; })
+    ? srv('POST', '/guardians', { name: g.name, phone: g.phone, receive: g.receive !== false }, { status: 201 }).then(n => { setGuardians(l => [...l, n]); return n; })
     : call('POST', '/guardians', () => {
       // 진짜 서버와 같게: 숫자만 저장, 같은 번호는 409
       const phone = g.phone.replace(/\D/g, '');
       if (guardians.some(x => x.phone === phone)) fail(409, 'GUARDIAN_DUPLICATED', '이미 등록된 연락처');
-      const n = { ...g, phone, id: Date.now() }; setGuardians(l => [...l, n]); return n;
+      const n = { name: g.name, phone, receive: g.receive !== false, id: Date.now() }; setGuardians(l => [...l, n]); return n;
     }, { status: 201 }));
+  // 이름·번호·위치 받기 체크 수정 (receive 를 빼면 체크는 그대로)
   const updateGuardian = g => (USE_SERVER
-    ? srv('PUT', '/guardians/' + g.id, { name: g.name, phone: g.phone }).then(n => { setGuardians(l => l.map(x => (x.id === n.id ? n : x))); return n; })
+    ? srv('PUT', '/guardians/' + g.id, { name: g.name, phone: g.phone, receive: g.receive }).then(n => { setGuardians(l => l.map(x => (x.id === n.id ? n : x))); return n; })
     : call('PUT', '/guardians/' + g.id, () => {
       const phone = g.phone.replace(/\D/g, '');
       if (guardians.some(x => x.id !== g.id && x.phone === phone)) fail(409, 'GUARDIAN_DUPLICATED', '이미 등록된 연락처');
-      const n = { ...g, phone }; setGuardians(l => l.map(x => (x.id === g.id ? n : x))); return n;
+      const old = guardians.find(x => x.id === g.id) || {};
+      const n = { id: g.id, name: g.name, phone, receive: g.receive === undefined ? old.receive !== false : g.receive };
+      setGuardians(l => l.map(x => (x.id === g.id ? n : x))); return n;
     }));
+  // 보호자 화면의 체크 상자: 위치 받기 켜기·끄기 (다음 공유부터 적용, 진행 중인 공유는 그대로)
+  //   누르자마자 화면에 반영하고 서버에 저장. 저장에 실패하면 원래대로 되돌림
+  const setGuardianReceive = (g, on) => {
+    const put = v => setGuardians(l => l.map(x => (x.id === g.id ? { ...x, receive: v } : x)));
+    put(on);
+    return updateGuardian({ ...g, receive: on }).catch(e => { put(!on); throw e; });
+  };
+  // 받을 보호자 고르기 시작 (체크된 보호자가 없을 때 공유를 켜면): 보호자 화면으로 이동
+  const openGuardianPick = from => { setGuardianPick({ from }); setSheet(null); setScreen('guardians'); };
+  // 보호자 화면의 [완료]: 원래 화면으로 돌아감. 고른 경로·안내 상태는 그대로
+  //   경로 비교에서 왔으면 '출발하면서 위치 공유'를 켠 상태로, 안내 중에 왔으면 위치공유 시작 창을 연 상태로
+  //   아무도 체크하지 않았으면 공유는 꺼진 상태로 둠
+  const finishGuardianPick = () => {
+    const from = guardianPick ? guardianPick.from : 'main';
+    const any = receivers.length > 0;
+    setGuardianPick(null);
+    if (from === 'routes') setTrip(t => t && ({ ...t, withShare: any }));
+    setScreen(from === 'guide' && !guide ? 'main' : from);
+    if (from === 'guide' && guide && any) setSheet('share');
+  };
   const removeGuardian = id => (USE_SERVER
     ? srv('DELETE', '/guardians/' + id).then(() => { setGuardians(l => l.filter(x => x.id !== id)); return true; })
     : call('DELETE', '/guardians/' + id, () => { setGuardians(l => l.filter(x => x.id !== id)); return true; }));
@@ -677,14 +707,26 @@ export default function App({ onReset }) {
     const stale = demoRef.current.gpsLost;
     const at = stale ? demoRef.current.gpsLostAt || clock() : clock();
     const pos = posRef.current;
-    setSos(s => ({ ...s, phase: 'active', id: makeToken(6), pos, at, stale, alarm: true, shareFailed: false, serverFailed: false }));
+    // noReceivers: 위치 받기를 체크한 보호자가 없어 긴급 공유를 못 함 → SOS 화면 안에서 보호자를 골라 보내게 함 (SosFlow)
+    setSos(s => ({ ...s, phase: 'active', id: makeToken(6), pos, at, stale, alarm: true, shareFailed: false, serverFailed: false, noReceivers: !receivers.length }));
     if (USE_SERVER) { postSos({ pos, at, stale }); return; }
     call('POST', '/sos', () => true, { status: 201, note: 'SOS 시작' }).catch(() => {});
-    // 가짜 API 도 서버와 같게: 일반 공유 중이면 같은 링크를 긴급 공유로 바꾸고(보호자 전체), 아니면 새 긴급 공유
-    const allIds = guardians.map(g => g.id);
-    if (guardians.length && share && share.status === 'active') setShare(s => ({ ...toSosShare(s, allIds), last: { pos: pos || s.last.pos, at } }));
-    else if (guardians.length) createShare(allIds, 'sos').catch(() => setSos(s => s && ({ ...s, shareFailed: true })));
+    // 가짜 API 도 서버와 같게: 일반 공유 중이면 같은 링크를 긴급 공유로 바꾸고(위치 받기를 체크한 보호자), 아니면 새 긴급 공유
+    const ids = receivers.map(g => g.id);
+    if (ids.length && share && share.status === 'active') setShare(s => ({ ...toSosShare(s, ids), last: { pos: pos || s.last.pos, at } }));
+    else if (ids.length) createShare(ids, 'sos').catch(() => setSos(s => s && ({ ...s, shareFailed: true })));
     else if (share && share.status === 'active') setShare(s => ({ ...s, status: 'ended', reason: 'sos' }));
+  };
+  // SOS 화면에서 고른 보호자에게 긴급 공유 보내기 (위치 받기를 체크한 보호자가 없어 SOS 때 공유를 못 한 경우)
+  //   서버: POST /sos/{id}/share → SOS 기록에 연결되어 상황 종료 때 함께 끝남. 고른 보호자는 위치 받기도 체크됨
+  const sendSosShare = ids => {
+    const markReceive = () => setGuardians(l => l.map(g => (ids.includes(g.id) ? { ...g, receive: true } : g)));
+    if (USE_SERVER) {
+      if (!sos || !sos.serverId) return Promise.reject({ message: '서버 연결 실패. 다시 시도해 주세요' });
+      return srv('POST', '/sos/' + sos.serverId + '/share', { guardianIds: ids }, { status: 201, note: 'SOS 화면에서 고른 보호자에게 긴급 공유' })
+        .then(r => { setShare(fromServerShare(r)); markReceive(); setSos(x => x && ({ ...x, shareFailed: false })); });
+    }
+    return createShare(ids, 'sos').then(() => { markReceive(); setSos(x => x && ({ ...x, shareFailed: false })); });
   };
   useEffect(() => {
     if (!sos || sos.phase !== 'countdown') return;
@@ -726,8 +768,8 @@ export default function App({ onReset }) {
     if (key === 'guardianView') {
       // 보호자 화면은 위치공유 링크가 있어야 볼 수 있음
       if (shareActive) { setViewAs('guardian'); return; }
-      if (!guardians.length) { setViewAs('user'); setScreen('guardians'); showToast('보호자 먼저 등록 필요'); return; }
-      createShare(guardians.map(g => g.id), 'normal')
+      if (!receivers.length) { setViewAs('user'); setScreen('guardians'); showToast('위치를 받을 보호자 먼저 등록·선택 필요'); return; }
+      createShare(receivers.map(g => g.id), 'normal')
         .then(() => setViewAs('guardian'))
         .catch(e => showToast(e.message)); // 예: 위치 동의를 안 했으면 공유를 만들 수 없음
       return;
@@ -759,14 +801,15 @@ export default function App({ onReset }) {
 
   const metaKey = viewAs === 'guardian' ? 'guardianView' : sos ? 'sos' : sheet === 'share' ? 'shareSheet' : sheet === 'pick' ? 'pickSheet' : screen;
   const ctx = {
-    users, me, screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, setDemoHour, guardians, loadGuardians, gpsInfo, setGuideMode,
+    users, me, screen, go: setScreen, prefillId, consent, changeConsent, demo, setDemo, setDemoHour, guardians, receivers, loadGuardians, gpsInfo, setGuideMode,
     myPos, locate, startPick, setStartPick, destPick, setDestPick, pickPoint, openPick, choosePlace, searchMode, setSearchMode, recent,
     trip, setTrip, guide, share, sos, setSos, sheet, setSheet, toast, showToast, logs, setLogs, viewAs, setViewAs, layers, setLayers, mapType, setMapType,
     panelOpen, setPanelOpen, panelTab, setPanelTab, metaKey, kakaoState, facVersion, ensureFacilities, findShelters, routeToShelter,
     findId, resetPassword,
     clock, clockText: fmtClock(clock()), call, pushLog,
     login, checkId, signup, sendEmailCode, verifyEmailCode, decideConsent, logout, deleteAccount, endSosForWithdraw, changePassword, findTab, openFind, requestRoutes, routeStart, startGuide, endGuide, triggerDeviation, reroute, skipToArrival,
-    addGuardian, updateGuardian, removeGuardian, createShare, endShare, expireShare, startSos, cancelSos, endSos, retrySos, facError,
+    addGuardian, updateGuardian, removeGuardian, setGuardianReceive, guardianPick, openGuardianPick, finishGuardianPick, sendSosShare,
+    createShare, endShare, expireShare, startSos, cancelSos, endSos, retrySos, facError,
     currentPos, jumpTo, reset: onReset,
   };
   const Screen = SCREENS[screen] || MainScreen;

@@ -306,6 +306,11 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .disclaimer{display:flex;gap:6px;padding:12px var(--gr) 0 var(--gl);font-size:12px;color:var(--text-3)}
 .route-foot{display:flex;flex-direction:column;gap:10px;padding:12px var(--gr) calc(20px + var(--sb)) var(--gl)}
 .route-list .note-box{margin:0}
+/* 출발하면서 위치 공유 + 받는 사람 줄 */
+.share-opt{display:flex;flex-direction:column}
+.share-opt .check{padding-top:4px}
+.share-opt>p{padding-left:30px;margin-top:-6px}
+.share-opt .link-btn{min-height:32px;font-size:12px}
 
 /* 안내 중 */
 .turn-card{box-shadow:0 8px 24px rgba(0,0,0,.35)}
@@ -365,6 +370,12 @@ button.next-fac{height:36px;font:inherit;font-size:12px;cursor:pointer}
 .g-item .grow{flex:1;min-width:0}
 .g-item b{display:block;font-size:15px}
 .g-item small{font-size:12.5px;color:var(--text-2)}
+/* 보호자 위치 받기 체크 상자 */
+.g-check{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-4px -4px -4px -8px;flex-shrink:0;cursor:pointer}
+.g-check input{width:22px;height:22px;margin:0;accent-color:var(--accent);cursor:pointer}
+/* 받을 보호자 고르기 안내 (보호자 화면 위쪽) */
+.pick-banner{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:14px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--text)}
+.pick-banner .grow{flex:1;min-width:0;font-size:14px}
 .g-avatar{width:40px;height:40px;border-radius:20px;background:var(--accent-soft);color:var(--accent-text);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
 .dot-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
 .dot-list li{position:relative;padding-left:14px}
@@ -376,6 +387,11 @@ button.next-fac{height:36px;font:inherit;font-size:12px;cursor:pointer}
 .pick .grow{flex:1;min-width:0}
 .pick b{display:block;font-size:14px}
 .pick small{font-size:12px;color:var(--text-2)}
+/* 위치공유 시작 창의 받는 사람 줄 */
+.recv-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.recv-row .grow{flex:1;min-width:0}
+.recv-row b{display:block;font-size:14px}
+.recv-row small{display:block;font-size:12px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 textarea.input.msg{font-size:16px} /* 16px 미만이면 아이폰 자동 확대 */
 /* 보호자 링크 보내기 버튼 묶음 (SendLinkButtons): 큰 버튼 1개 + 작은 버튼 + 보낼 내용 미리보기 */
 .send-link{display:flex;flex-direction:column;gap:8px}
@@ -559,6 +575,14 @@ body{margin:0}
 /* SOS 화면의 올렸다 내렸다 하는 시트: SOS 화면 색 */
 .dsheet.sos{background:var(--sos-bg);border-top-color:var(--sos-line)}
 .dsheet.sos .dsheet-handle::before{background:var(--sos-line)}
+/* SOS 화면에서 보호자 고르기: 급할 때 누르기 쉽게 한 줄 52px */
+.sos-picks{display:flex;flex-direction:column;gap:8px}
+.sos-pick{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border-radius:12px;background:var(--sos-bg);border:1px solid var(--sos-line);cursor:pointer}
+.sos-pick input{width:22px;height:22px;margin:0;accent-color:var(--danger);flex-shrink:0}
+.sos-pick .grow{flex:1;min-width:0}
+.sos-pick b{display:block;font-size:15px}
+.sos-pick small{font-size:12px;color:var(--text-2)}
+.sos-pick-card{border-color:var(--danger)}
 .sos-peek{display:flex;flex-direction:column;gap:4px;word-break:keep-all}
 .sos-peek p{display:flex;align-items:center;gap:6px}
 .sos-peek svg{flex-shrink:0}

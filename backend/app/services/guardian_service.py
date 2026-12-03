@@ -13,7 +13,7 @@ MAX_GUARDIANS = 20  # 한 공유에 고를 수 있는 보호자 수(20명)와 �
 
 
 def out(g: Guardian) -> GuardianOut:
-    return GuardianOut(id=g.id, name=g.name, phone=g.phone)
+    return GuardianOut(id=g.id, name=g.name, phone=g.phone, receive=g.receive is not False)
 
 
 def normalize_phone(phone: str) -> str:
@@ -46,23 +46,25 @@ def list_guardians(db: Session, user_id: str) -> list[GuardianOut]:
     return [out(g) for g in guardian_repo.list_by_user(db, user_id)]
 
 
-def add_guardian(db: Session, user_id: str, name: str, phone: str) -> GuardianOut:
+def add_guardian(db: Session, user_id: str, name: str, phone: str, receive: bool | None = None) -> GuardianOut:
+    """새 보호자는 위치 받기가 체크된 상태로 시작 (등록 창에서 풀었으면 receive=False)"""
     phone = normalize_phone(phone)
     if guardian_repo.count_by_user(db, user_id) >= MAX_GUARDIANS:
         raise AppError(422, "INVALID_INPUT", f"보호자는 {MAX_GUARDIANS}명까지 등록 가능")
     if guardian_repo.exists_phone(db, user_id, phone):
         raise AppError(409, "GUARDIAN_DUPLICATED", "이미 등록된 연락처")
-    g = guardian_repo.insert(db, user_id, name, phone)
+    g = guardian_repo.insert(db, user_id, name, phone, receive is not False)
     _commit_or_duplicate(db)
     return out(g)
 
 
-def update_guardian(db: Session, user_id: str, guardian_id: int, name: str, phone: str) -> GuardianOut:
+def update_guardian(db: Session, user_id: str, guardian_id: int, name: str, phone: str, receive: bool | None = None) -> GuardianOut:
+    """이름·번호 수정, 위치 받기 체크 바꾸기 (체크를 바꾸면 다음 공유부터 적용. 진행 중인 공유는 그대로)"""
     phone = normalize_phone(phone)
     g = get_owned(db, user_id, guardian_id)
     if guardian_repo.exists_phone(db, user_id, phone, exclude_id=g.id):
         raise AppError(409, "GUARDIAN_DUPLICATED", "이미 등록된 연락처")
-    g = guardian_repo.update(db, g.id, name, phone)
+    g = guardian_repo.update(db, g.id, name, phone, receive)
     _commit_or_duplicate(db)
     return out(g)
 

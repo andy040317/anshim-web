@@ -14,7 +14,7 @@ from . import models  # noqa: F401  (models 를 불러와야 테이블 정의가
 from .core import errors
 from .core.config import CORS_ORIGINS, DATA_DIR, FACILITY_SEED
 from .core.db import Base, engine, schema_engine
-from .core.db_schema import drop_old_schema
+from .core.db_schema import add_missing_columns, drop_old_schema
 from .modules.facility_seed import seed_in_background
 from .routers import (auth_router, facilities_router, guardians_router, health_router, routes_router, shares_router,
                       sos_router, users_router)
@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
     # 예전 구조(3단계 전)가 남아 있으면 먼저 지움 (core/db_schema.py). 다음에 구조를 바꿀 때는 마이그레이션 도구(Alembic) 도입 권장
     eng = schema_engine()
     drop_old_schema(eng)
+    add_missing_columns(eng)  # 있는 테이블에 새 칸 붙이기 (예: 보호자 '위치 받기')
     Base.metadata.create_all(eng)
     if eng is not engine:
         eng.dispose()  # 테이블 만들기용 연결은 다 썼으니 닫음

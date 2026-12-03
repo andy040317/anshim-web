@@ -18,16 +18,30 @@ def get(db: Session, guardian_id: int) -> Guardian | None:
     return db.get(Guardian, guardian_id)
 
 
-def insert(db: Session, user_id: str, name: str, phone: str) -> Guardian:
-    g = Guardian(user_id=user_id, name=name, phone=phone)
+def list_receivers(db: Session, user_id: str) -> list[Guardian]:
+    """위치 받기를 체크한 보호자만 (SOS 긴급 공유 대상)"""
+    return db.scalars(select(Guardian).where(Guardian.user_id == user_id, Guardian.receive.is_(True)).order_by(Guardian.id)).all()
+
+
+def insert(db: Session, user_id: str, name: str, phone: str, receive: bool = True) -> Guardian:
+    g = Guardian(user_id=user_id, name=name, phone=phone, receive=receive)
     db.add(g)
     return g
 
 
-def update(db: Session, guardian_id: int, name: str, phone: str) -> Guardian:
+def update(db: Session, guardian_id: int, name: str, phone: str, receive: bool | None = None) -> Guardian:
+    """receive 가 None 이면 위치 받기 체크는 그대로 둠"""
     g = db.get(Guardian, guardian_id)
     g.name, g.phone = name, phone
+    if receive is not None:
+        g.receive = receive
     return g
+
+
+def set_receive(db: Session, guardians: list[Guardian]):
+    """이 보호자들의 위치 받기를 체크 (SOS 화면에서 고른 보호자)"""
+    for g in guardians:
+        g.receive = True
 
 
 def delete(db: Session, guardian_id: int):

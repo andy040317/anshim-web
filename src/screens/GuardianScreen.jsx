@@ -1,4 +1,6 @@
 // 보호자 관리 (UC-05 / FR-09): 등록·수정·삭제, 연락처 형식 검사, 이용 목적 동의. 문구는 구현설계서 7.5.10
+// 위치 받기 체크: 보호자마다 체크 상자. 체크한 보호자만 일반 위치공유·SOS 긴급 공유를 받음 (서버에 저장, 다른 기기에서도 같음)
+//   체크된 보호자가 없을 때 공유를 켜면 이 화면으로 옴(app.guardianPick) → 위쪽 안내와 [완료] → 원래 화면으로
 import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
 import { formatPhone } from '../lib/phone'; // 숫자만 입력해도 010-1234-5678 모양으로 바꿔줌
@@ -17,8 +19,13 @@ export default function GuardianScreen() {
   const reload = () => { setLoadErr(false); app.loadGuardians().catch(() => setLoadErr(true)); };
   useEffect(reload, []);
 
-  const openNew = () => { setForm({ name: '', phone: '', agree: false }); setErrs({}); };
-  const openEdit = g => { setForm({ ...g, phone: formatPhone(g.phone), agree: true }); setErrs({}); };
+  // 새 보호자는 위치 받기가 체크된 상태로 시작 (등록 창에서 풀 수 있음)
+  const openNew = () => { setForm({ name: '', phone: '', agree: false, receive: true }); setErrs({}); };
+  const openEdit = g => { setForm({ ...g, phone: formatPhone(g.phone), agree: true, receive: g.receive !== false }); setErrs({}); };
+  // 체크 상자를 누르면 바로 서버에 저장 (실패하면 알림, 목록은 그대로)
+  const toggleReceive = (g, on) => app.setGuardianReceive(g, on).catch(x => app.showToast(x.message));
+  const picking = !!app.guardianPick;
+  const noReceiver = app.guardians.length > 0 && app.receivers.length === 0;
   const save = e => {
     e.preventDefault();
     const er = {};
@@ -28,7 +35,7 @@ export default function GuardianScreen() {
     setErrs(er);
     if (Object.keys(er).length) return;
     setBusy(true);
-    const data = { id: form.id, name: form.name.trim(), phone: form.phone };
+    const data = { id: form.id, name: form.name.trim(), phone: form.phone, receive: form.receive };
     (form.id ? app.updateGuardian(data) : app.addGuardian(data))
       .then(() => { app.showToast(form.id ? '보호자 정보 수정 완료' : '보호자 등록 완료'); setForm(null); })
       .catch(x => {
@@ -61,6 +68,10 @@ export default function GuardianScreen() {
               <span>보호자에게 위치공유·SOS 연락 목적을 알리고 동의를 받음
                 {errs.agree && <span className="field-msg err" style={{ display: 'block' }}>{errs.agree}</span>}</span>
             </label>
+            <label className="check" htmlFor="g-receive">
+              <input id="g-receive" type="checkbox" checked={form.receive} onChange={e => setForm(f => ({ ...f, receive: e.target.checked }))} />
+              <span>위치 받기<span className="field-msg" style={{ display: 'block' }}>체크한 보호자만 위치공유와 SOS 때 위치를 받아요</span></span>
+            </label>
             {errs.form && <p className="form-error" role="alert"><Icon name="alert" size={16} />{errs.form}</p>}
             <div className="btn-row">
               <button type="button" className="btn btn-ghost" onClick={() => setForm(null)}>취소</button>
@@ -69,6 +80,17 @@ export default function GuardianScreen() {
           </form>
         ) : (
           <div className="stack">
+            {/* 받을 보호자 고르기 (경로 비교·안내 중에 공유를 켰는데 체크된 보호자가 없을 때) */}
+            {picking && (
+              <div className="pick-banner" role="status">
+                <b className="grow">위치를 받을 보호자를 골라 주세요</b>
+                <button className="btn btn-primary btn-sm" onClick={app.finishGuardianPick}>완료</button>
+              </div>
+            )}
+            {noReceiver && (
+              <p className="banner banner-amber" role="status"><Icon name="alert" size={20} />
+                <span className="grow"><b>SOS 때 위치를 받을 보호자가 없어요</b><small>위치를 받을 보호자를 체크해 주세요</small></span></p>
+            )}
             {loadErr && (
               <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
                 <p className="form-error" role="alert"><Icon name="alert" size={16} />보호자 목록을 불러오지 못함</p>
@@ -84,6 +106,11 @@ export default function GuardianScreen() {
               <ul className="g-list">
                 {app.guardians.map(g => (
                   <li key={g.id} className="g-item">
+                    {/* 위치 받기 체크 상자 (누르기 쉽게 44px 영역) */}
+                    <label className="g-check" htmlFor={'recv-' + g.id}>
+                      <input id={'recv-' + g.id} type="checkbox" checked={g.receive !== false} onChange={e => toggleReceive(g, e.target.checked)}
+                        aria-label={g.name + ' 위치 받기'} />
+                    </label>
                     <span className="g-avatar" aria-hidden="true">{g.name.slice(0, 1)}</span>
                     <div className="grow"><b>{g.name}</b>
                       {confirmDel === g.id ? <small>{g.name} 보호자 삭제? 이후 위치공유·SOS 대상에서 빠짐</small> : <small className="mono">{formatPhone(g.phone)}</small>}</div>
@@ -105,6 +132,7 @@ export default function GuardianScreen() {
             <div className="note-box">
               <b style={{ color: 'var(--text)' }}>보호자 정보 사용 범위</b>
               <ul className="dot-list">
+                <li>체크한 보호자만 위치를 받음 (일반 위치공유·SOS 모두)</li>
                 <li>안내 중 위치공유 링크를 문자로 보낼 때</li>
                 <li>SOS를 실행했을 때 긴급 위치공유</li>
                 <li>내가 등록한 보호자 정보만 조회·수정 가능</li>
@@ -113,7 +141,8 @@ export default function GuardianScreen() {
           </div>
         )}
       </div>
-      {!form && <TabBar current="guardians" />}
+      {/* 받을 보호자를 고르는 중에는 [완료]로만 돌아가게 아래 탭을 숨김 */}
+      {!form && !picking && <TabBar current="guardians" />}
     </div>
   );
 }
