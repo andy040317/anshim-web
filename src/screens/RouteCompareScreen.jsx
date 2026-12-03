@@ -1,14 +1,15 @@
 // 경로 비교 (UIR-US-02 / FR-04·05): 최단 경로 vs 안전 경로, 위험도와 근거 표시
 // 화면 구성 (네이버 구조 + 카카오 카드 + 구글·애플 말풍선)
-//   - 지도를 크게: 경로마다 걸리는 시간을 말풍선으로 표시 (누르면 그 경로 선택)
-//   - 아래: 옆으로 넘기는 경로 카드 (한 장씩, 아래 점으로 몇 번째인지 표시). 넘기면 그 경로가 선택됨
-//     PC: 마우스로 끌어서 넘기기 + ‹ › 버튼
-//   - "안내 시작" 버튼은 맨 아래 고정
+//   - 지도를 크게: 제목 줄 없이 지도 위에 '‹ 출발 → 도착' 버튼만 띄움. 경로마다 걸리는 시간을 말풍선으로 표시 (누르면 그 경로 선택)
+//   - 아래: 끌어 올리는 시트(DragSheet) 안에 옆으로 넘기는 경로 카드 (한 장씩)
+//     처음에는 카드 윗부분(시간·위험도)까지만 보이고, 끌어 올리면 칩(CCTV·보안등 등)까지 보임. 끝까지 내리면 점만 남음
+//     시트 윗줄의 점 = 몇 번째 카드인지. PC: 마우스로 카드 끌어서 넘기기 + ‹ › 버튼
+//   - 맨 아래 고정: 위치 공유 한 줄 + "안내 시작" 버튼
 // 색: 안전 경로 = 파랑, 최단 경로 = 회색
 // 위험도 숫자·용어 설명·각주는 카드의 ⓘ 를 누르면 뜨는 설명 창(RiskInfoSheet)에 둠
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../AppContext';
-import { TopBar, TimePill, Sheet } from '../components/ui';
+import { TopBar, TimePill, Sheet, DragSheet } from '../components/ui';
 import Icon from '../components/Icon';
 import KakaoMap from '../components/KakaoMap';
 import { riskLevel } from '../lib/router';
@@ -175,7 +176,7 @@ export default function RouteCompareScreen() {
   const view = useMemo(() => {
     if (!t) return null;
     const pts = ready ? t.routes.flatMap(r => [r.pts[0], ...r.pts.filter((_, i) => i % 5 === 0), r.pts[r.pts.length - 1]]) : [t.start, t.dest];
-    return { type: 'fit', pts, pad: { top: 70, bottom: 40, left: 50, right: 50 }, key: 'routes-' + t.status + (ready ? t.routes.length : '') };
+    return { type: 'fit', pts, pad: { top: 70, bottom: 250, left: 50, right: 50 }, key: 'routes-' + t.status + (ready ? t.routes.length : '') };
   }, [t && t.status, t && t.routes]);
   // 경로마다 시간 말풍선 (두 경로가 갈라지는 곳에)
   const spots = useMemo(() => {
@@ -229,6 +230,20 @@ export default function RouteCompareScreen() {
   };
   const onClickCapture = e => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } };
 
+  // 시트의 처음 높이: 카드의 위험도 막대까지 보이는 높이 (경로마다 '고른 이유' 줄이 있어서 가장 긴 카드 기준)
+  //   카드가 아직 없을 때(찾는 중·오류)는 220px
+  const [compactH, setCompactH] = useState(220);
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!ready || !strip) return;
+    const sheet = strip.closest('.dsheet');
+    if (!sheet) return;
+    const top = sheet.getBoundingClientRect().top;
+    let h = 0;
+    strip.querySelectorAll('.rc-risk').forEach(el => { h = Math.max(h, el.getBoundingClientRect().bottom - top); });
+    if (h > 0) setCompactH(Math.round(h + 6));
+  }, [ready, t && t.routes]);
+
   // 손으로 카드를 넘기면, 멈춘 뒤 가운데에 온 카드의 경로를 고름
   const onStripScroll = () => {
     if (drag.current) return; // 마우스로 끄는 중에는 고르지 않음
@@ -279,42 +294,60 @@ export default function RouteCompareScreen() {
   const ti = timeInfo(t.hour);
   const single = ready && t.routes[0].single && t.engine === 'osrm' ? (SINGLE_CHIP[t.reason] || SINGLE_CHIP.smallDiff) : null;
 
+  // 시트 윗줄: 몇 번째 카드인지 점으로 표시 (누르면 그 카드로). ‹ › 버튼은 마우스를 쓰는 기기에서만 보임 (styles.css)
+  //   점은 누를 때 시트가 접히거나 펼쳐지지 않게 stopPropagation (DragSheet 윗줄 누름 = 시트 한 단계 올리기)
+  const idx = ready ? t.routes.findIndex(r => r.id === t.selectedId) : -1;
+  const pager = ready && t.routes.length > 1 ? (
+    <div className="rc-pager">
+      <button type="button" className={'rc-arrow' + (idx <= 0 ? ' hide' : '')} aria-label="이전 경로" onClick={() => select(t.routes[idx - 1].id)}><Icon name="back" size={18} /></button>
+      <span className="rc-dots" aria-hidden="true">
+        {t.routes.map((r, i) => <span key={r.id} className={'rc-dot' + (i === idx ? ' on' : '')} onClick={e => { e.stopPropagation(); select(r.id); }} />)}
+      </span>
+      <button type="button" className={'rc-arrow' + (idx >= t.routes.length - 1 ? ' hide' : '')} aria-label="다음 경로" onClick={() => select(t.routes[idx + 1].id)}><Icon name="chevron-right" size={18} /></button>
+    </div>
+  ) : null;
+
   return (
     <div className="screen">
-      <TopBar title="경로 비교" sub={startName + ' → ' + t.dest.name} onBack={() => app.go('main')} />
+      <h1 className="sr-only">경로 비교</h1>
       <div className="map-area rc-map">
         {/* layers: 메인 화면 시트에서 켜 둔 시설 종류를 그대로 따라감 */}
         <KakaoMap view={view} routes={mapRoutes} start={t.start} dest={t.dest} layers={app.layers} facVersion={app.facVersion} mapType={app.mapType}
           bubbles={bubbles} onBubbleClick={i => select(t.routes[i].id)} label="후보 경로 지도" />
-        {/* 위험도를 계산한 시각: 해(낮)·달(어두운 시간) + '오후 2시 기준' */}
-        <TimePill night={ti.dark} text={hourText(t.hour) + ' 기준'} />
-      </div>
+        {/* 맨 위 (제목 줄 대신 지도 위에 떠 있음): 뒤로 가기 + 출발 → 도착, 위험도를 계산한 시각 */}
+        <div className="rc-float">
+          <button type="button" className="rc-back" onClick={() => app.go('main')}>
+            <Icon name="back" size={20} /><span className="sr-only">뒤로 가기 · </span>
+            <span className="rc-trip">{startName} → {t.dest.name}</span>
+          </button>
+          {/* 해(낮)·달(어두운 시간) + '오후 2시 기준' */}
+          <TimePill night={ti.dark} text={hourText(t.hour) + ' 기준'} />
+        </div>
 
-      <div className="rc-panel">
-        {t.status === 'loading' && (
-          <div className="state-msg">
-            <span className="spinner" aria-hidden="true" />
-            <b>경로 찾는 중</b>
-          </div>
-        )}
-        {t.status === 'error' && (
-          <div className="state-msg">
-            <Icon name="alert" size={28} />
-            <b>{errTitle}</b>
-            <span>{koError(t.error.message)}</span>
-            <div className="btn-row" style={{ width: '100%' }}>
-              <button className="btn btn-primary btn-sm" onClick={() => app.requestRoutes(t.dest, { start: t.start, hour: t.hour })}>다시 시도</button>
-              <button className="btn btn-ghost btn-sm" onClick={toSearch}>다른 목적지 검색</button>
+        <DragSheet label="경로 카드" className="rc-sheet" peek={pager} snaps={['peek', compactH, 'full']} initial={1} maxRatio={0.85}>
+          {t.status === 'loading' && (
+            <div className="state-msg">
+              <span className="spinner" aria-hidden="true" />
+              <b>경로 찾는 중</b>
             </div>
-          </div>
-        )}
-        {ready && (
-          <>
-            {t.engine === 'straight' && (
-              <p className="banner banner-amber rc-banner" role="status"><Icon name="alert" size={20} />
-                <span className="grow"><b>경로 서버에 연결하지 못해 목적지 방향(직선)으로 안내해요</b>{t.engineError && <small>{koError(t.engineError)}</small>}</span></p>
-            )}
-            {/* 옆으로 넘기는 경로 카드 (한 장씩) */}
+          )}
+          {t.status === 'error' && (
+            <div className="state-msg">
+              <Icon name="alert" size={28} />
+              <b>{errTitle}</b>
+              <span>{koError(t.error.message)}</span>
+              <div className="btn-row" style={{ width: '100%' }}>
+                <button className="btn btn-primary btn-sm" onClick={() => app.requestRoutes(t.dest, { start: t.start, hour: t.hour })}>다시 시도</button>
+                <button className="btn btn-ghost btn-sm" onClick={toSearch}>다른 목적지 검색</button>
+              </div>
+            </div>
+          )}
+          {ready && t.engine === 'straight' && (
+            <p className="banner banner-amber rc-banner" role="status"><Icon name="alert" size={20} />
+              <span className="grow"><b>경로 서버에 연결하지 못해 목적지 방향(직선)으로 안내해요</b>{t.engineError && <small>{koError(t.engineError)}</small>}</span></p>
+          )}
+          {/* 옆으로 넘기는 경로 카드 (한 장씩) */}
+          {ready && (
             <div className={'rc-strip' + (t.routes.length === 1 ? ' one' : '')} ref={stripRef} onScroll={onStripScroll} role="radiogroup" aria-label="경로 선택"
               onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
               onClickCapture={onClickCapture} onDragStart={e => e.preventDefault()}>
@@ -325,43 +358,38 @@ export default function RouteCompareScreen() {
                   onPick={() => select(r.id)} onInfo={() => setInfo(true)} />
               ))}
             </div>
-            {/* 몇 번째 카드인지 점으로 표시 (누르면 그 카드로). ‹ › 버튼은 마우스를 쓰는 기기에서만 보임 (styles.css) */}
-            {t.routes.length > 1 && (() => {
-              const idx = t.routes.findIndex(r => r.id === t.selectedId);
-              return (
-                <div className="rc-pager">
-                  <button type="button" className={'rc-arrow' + (idx <= 0 ? ' hide' : '')} aria-label="이전 경로" onClick={() => select(t.routes[idx - 1].id)}><Icon name="back" size={18} /></button>
-                  <span className="rc-dots" aria-hidden="true">
-                    {t.routes.map((r, i) => <span key={r.id} className={'rc-dot' + (i === idx ? ' on' : '')} onClick={() => select(r.id)} />)}
-                  </span>
-                  <button type="button" className={'rc-arrow' + (idx >= t.routes.length - 1 ? ' hide' : '')} aria-label="다음 경로" onClick={() => select(t.routes[idx + 1].id)}><Icon name="chevron-right" size={18} /></button>
-                </div>
-              );
-            })()}
-            <div className="route-foot">
-              <div className="share-opt">
-                <label className="check" htmlFor="with-share">
-                  <input id="with-share" type="checkbox" checked={withShare} onChange={e => toggleShare(e.target.checked)} />
-                  <span>출발하면서 위치 공유</span>
-                </label>
-                <p className="small muted">받는 사람: {names || '없음'} · <button type="button" className="link-btn small" onClick={() => app.openGuardianPick('routes')}>보호자 화면에서 변경</button></p>
-              </div>
-              {/* 위치공유를 켰는데 위치 동의를 안 했으면 구현설계서 7.5.8 문구 + '내 정보로' */}
-              {needPerm && (
-                <div className="banner banner-amber" role="alert">
-                  <Icon name="lock" size={22} />
-                  {withShare
-                    ? <div className="grow"><b>위치 수집 동의가 필요해요. 내 정보에서 바꿀 수 있어요</b></div>
-                    : <div className="grow"><b>안내하려면 위치 권한이 필요해요</b><small>권한 없이는 경로만 볼 수 있어요</small></div>}
-                  {withShare && <button className="btn btn-ghost btn-sm" onClick={() => app.go('myinfo')}>내 정보로</button>}
-                  <button className="btn btn-amber btn-sm" onClick={allowPerm}>권한 허용</button>
-                </div>
-              )}
-              <button className="btn btn-primary" onClick={onStart}>{sel ? sel.name + '로 안내 시작' : '안내 시작'}</button>
-            </div>
-          </>
-        )}
+          )}
+        </DragSheet>
       </div>
+
+      {/* 맨 아래 고정: 위치 공유 한 줄 + 안내 시작
+          경로를 찾는 동안에도 미리 보여 둠 → 경로가 나왔을 때 지도 칸 높이가 바뀌지 않아서, 맞춰 둔 지도 범위가 밀리지 않음 */}
+      {t.status !== 'error' && (
+        <div className="route-foot">
+          <div className="share-line">
+            <label className="check" htmlFor="with-share">
+              <input id="with-share" type="checkbox" checked={withShare} onChange={e => toggleShare(e.target.checked)} />
+              <span>출발하면서 위치 공유</span>
+            </label>
+            {/* 받는 사람(보호자 화면에서 체크한 보호자). 누르면 보호자 화면에서 바꾸고 돌아옴 */}
+            <button type="button" className="share-who" aria-label={'받는 사람: ' + (names || '없음') + ' · 보호자 화면에서 변경'} onClick={() => app.openGuardianPick('routes')}>
+              <span>{names || '받는 사람 고르기'}</span><Icon name="chevron-right" size={16} />
+            </button>
+          </div>
+          {/* 위치공유를 켰는데 위치 동의를 안 했으면 구현설계서 7.5.8 문구 + '내 정보로' */}
+          {needPerm && (
+            <div className="banner banner-amber" role="alert">
+              <Icon name="lock" size={22} />
+              {withShare
+                ? <div className="grow"><b>위치 수집 동의가 필요해요. 내 정보에서 바꿀 수 있어요</b></div>
+                : <div className="grow"><b>안내하려면 위치 권한이 필요해요</b><small>권한 없이는 경로만 볼 수 있어요</small></div>}
+              {withShare && <button className="btn btn-ghost btn-sm" onClick={() => app.go('myinfo')}>내 정보로</button>}
+              <button className="btn btn-amber btn-sm" onClick={allowPerm}>권한 허용</button>
+            </div>
+          )}
+          <button className="btn btn-primary" disabled={!ready} onClick={onStart}>{!ready ? '경로 찾는 중…' : sel ? sel.name + '로 안내 시작' : '안내 시작'}</button>
+        </div>
+      )}
       {info && ready && <RiskInfoSheet t={t} onClose={() => setInfo(false)} />}
     </div>
   );

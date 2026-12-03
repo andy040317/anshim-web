@@ -301,9 +301,18 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* 경로 비교: 큰 지도 + 아래 패널(옆으로 넘기는 카드, 위치 공유, 안내 시작) */
-.rc-map .time-pill{position:absolute;left:12px;top:12px;z-index:2;box-shadow:var(--sh-1)}
-.rc-panel{flex-shrink:0;max-height:64%;overflow-y:auto;overscroll-behavior:contain;padding-top:14px;background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;margin-top:-16px;position:relative;z-index:1;box-shadow:var(--sh-up)}
-.rc-panel .state-msg{padding-top:24px}
+/* 경로 비교 (UI 개선 9번: 지도를 넓게) — 맨 위 떠 있는 줄: 뒤로 가기 + 출발 → 도착, 시간 기준 */
+.rc-float{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px var(--gr) 0 var(--gl);pointer-events:none}
+.rc-float>*{pointer-events:auto}
+.rc-float .time-pill{flex-shrink:0;box-shadow:var(--sh-1)}
+.rc-back{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;height:40px;padding:0 14px 0 8px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;box-shadow:var(--sh-1)}
+.rc-back svg{flex-shrink:0}
+.rc-trip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 아래 끌어 올리는 시트: 윗줄(손잡이 + 점)은 얇게 */
+.rc-sheet .dsheet-head{padding-bottom:4px}
+.rc-sheet .dsheet-handle{height:22px}
+.rc-sheet .dsheet-inner{padding:4px 0 12px;gap:10px}
+.rc-sheet .state-msg{padding:16px var(--gr) 8px var(--gl)}
 .rc-banner{margin:0 var(--gr) 12px var(--gl)}
 /* 옆으로 넘기는 카드 줄: 한 장이 86% 너비라 다음 카드가 살짝 보임, 손을 떼면 카드 가운데에 멈춤(scroll-snap) */
 .rc-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 var(--gr) 4px var(--gl);scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -353,7 +362,12 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .bg-accent{background:var(--m-cctv)} .bg-amber{background:var(--amber)} .bg-danger{background:var(--danger-text)}
 .rc-chips{display:flex;flex-wrap:wrap;gap:6px}
 .disclaimer{display:flex;gap:6px;padding:12px var(--gr) 0 var(--gl);font-size:12px;color:var(--text-3)}
-.route-foot{display:flex;flex-direction:column;gap:10px;padding:12px var(--gr) calc(20px + var(--sb)) var(--gl)}
+.route-foot{display:flex;flex-direction:column;gap:10px;padding:10px var(--gr) calc(16px + var(--sb)) var(--gl);background:var(--surface);border-top:1px solid var(--line);position:relative;z-index:6}
+/* 위치 공유 한 줄: 체크 + 받는 사람(누르면 보호자 화면) */
+.share-line{display:flex;align-items:center;gap:8px;min-height:44px}
+.share-line .check{flex:1;min-width:0}
+.share-who{display:inline-flex;align-items:center;gap:2px;min-width:0;max-width:50%;height:36px;padding:0 4px 0 10px;border:0;border-radius:18px;background:var(--surface-2);color:var(--text-2);font-size:13px}
+.share-who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .route-list .note-box{margin:0}
 /* 출발하면서 위치 공유 + 받는 사람 줄 */
 .share-opt{display:flex;flex-direction:column}
@@ -362,15 +376,13 @@ textarea.input{height:auto;padding:12px 14px;line-height:1.6;resize:vertical}
 .share-opt .link-btn{min-height:32px;font-size:12px}
 
 /* 안내 중 */
-.turn-card{box-shadow:var(--sh-2)}
-.turn-top{display:flex;align-items:center;gap:14px}
-.turn-ic{width:52px;height:52px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.turn-text{min-width:0}
-.turn-text b{display:block;font-size:22px;font-weight:700;line-height:1.25}
-.turn-text span{font-size:13px;color:var(--text-2)}
-.turn-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}
-.turn-stats span{display:block;font-size:12px;color:var(--text-2)}
-.turn-stats b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+/* 안내 카드 (UI 개선 9번: 지도를 넓게) — 회전 안내 + 한 줄 요약 */
+.turn-card{box-shadow:var(--sh-2);padding:12px 14px}
+.turn-top{display:flex;align-items:center;gap:12px}
+.turn-ic{width:44px;height:44px;border-radius:12px;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.turn-text{flex:1;min-width:0}
+.turn-text b{display:block;font-size:20px;font-weight:700;line-height:1.25}
+.turn-text span{display:block;font-size:13px;color:var(--text-2);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .banner{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;box-shadow:var(--sh-2)}
 .banner-amber{background:var(--amber-soft);border:1px solid var(--amber);color:var(--text)}
 .banner .grow{flex:1;min-width:0}
@@ -391,15 +403,19 @@ button.next-fac{height:36px;font:inherit;font-size:12px;cursor:pointer}
 .ahead-num{width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#FFFFFF;font:700 12px/1 var(--font-ui)}
 .ahead-num.mk-bg-bell{background:#B8860B} /* 노란색 위 흰 글자가 잘 보이게 조금 어둡게 (지도 번호와 같은 색) */
 .ahead-d{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
-.guide-bottom{background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:14px var(--gr) calc(16px + var(--sb)) var(--gl);display:flex;flex-direction:column;gap:12px}
+.guide-bottom{background:var(--surface);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:12px var(--gr) calc(14px + var(--sb)) var(--gl);display:flex;flex-direction:column;gap:10px}
 .share-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:14px;background:var(--surface-2);border:0;text-align:left;color:var(--text)}
 .share-ic{width:36px;height:36px;border-radius:18px;background:var(--accent-soft);color:var(--accent-text);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .share-ic.sos{background:var(--danger-soft);color:var(--danger-text)}
 .share-row .grow{flex:1;min-width:0}
 .share-row b{display:block;font-size:14px}
 .share-row small{display:block;font-size:12px;color:var(--text-2)}
+/* 안내 화면 아래 위치공유 한 줄 (누르면 위치공유 창) */
+.share-row.slim{min-height:44px;padding:8px 12px;gap:10px;cursor:pointer}
+.share-row.slim .share-ic{width:28px;height:28px;border-radius:14px}
+.share-row.slim>svg{flex-shrink:0;color:var(--text-3)}
 .guide-actions{display:flex;gap:10px}
-.guide-actions .btn{height:60px}
+.guide-actions .btn{height:52px}
 .btn-sos{flex:1.6;flex-direction:column;gap:0;background:var(--danger);color:var(--white)}
 .btn-sos:hover{background:var(--danger-hover)}
 .btn-sos b{font-size:19px;letter-spacing:1px;line-height:1.2}
@@ -633,7 +649,7 @@ body{margin:0}
 .route-list .banner{margin:0}
 
 /* ── 안내 위치 방식 표시 (GuideScreen) ── */
-.guide-mode{display:flex;gap:6px;margin-top:10px}
+.guide-mode{display:flex;gap:6px;margin-top:8px}
 
 /* ── SOS 지도 + 대피 후보 (SosFlow) ── */
 .sos-map{flex:1;min-height:0}
@@ -726,11 +742,12 @@ button.shelter.sel{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px v
 
 /* 경로 비교 카드: 한 장씩 (UI 개선 7번). 점 = 몇 번째 카드, ‹ › = 마우스를 쓰는 기기에서만
    .rc-strip position:relative → 카드 안 화면 읽기용 숨은 글자(.sr-only)가 카드 줄 안에서 잘리게 함
-   (없으면 그 글자 위치가 패널 기준으로 계산돼 패널이 옆으로 넓어지고 오른쪽 모서리가 밀려 보였음) */
-.rc-panel{overflow-x:hidden}
+   (없으면 그 글자 위치가 바깥 상자 기준으로 계산돼 상자가 옆으로 넓어지고 오른쪽 모서리가 밀려 보였음) */
+.rc-sheet .dsheet-body{overflow-x:hidden}
 .rc-strip{position:relative;gap:var(--gr)}
 .rc-strip.dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
 .rc-pager{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px var(--gr) 0 var(--gl)}
+.rc-sheet .rc-pager{padding-top:0;min-height:12px} /* 시트 윗줄 안: 손잡이 바로 아래 */
 .rc-dots{display:flex;gap:6px}
 .rc-dot{width:7px;height:7px;border-radius:4px;background:var(--line-2);cursor:pointer;transition:width .2s}
 .rc-dot.on{width:18px;background:var(--text-2)}
