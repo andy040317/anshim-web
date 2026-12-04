@@ -181,7 +181,10 @@ export default function SosFlow() {
   const shareTop = needPick || sentHere; // 보호자 긴급 공유 카드를 시트 맨 위에 둠
   let shareState;
   if (s.serverFailed || s.shareFailed) shareState = ['st-err', '서버 연결 실패 · 보호자 공유 안 됨. 신고 문안은 준비 완료'];
-  else if (sh) shareState = ['st-ok', '보호자 ' + sh.guardianIds.length + '명에게 긴급 공유 중'];
+    // 일반 위치공유 링크가 긴급 공유로 바뀐 경우: 링크를 이미 받은 보호자가 바로 긴급 화면을 봄 → '공유 중'
+  else if (sh && sh.normalGuardianIds) shareState = ['st-ok', '보호자 ' + sh.guardianIds.length + '명에게 긴급 공유 중'];
+  // 새 링크: 사용자가 문자 앱 등으로 보내야 보호자가 볼 수 있음 (보냈는지는 앱이 알 수 없음) → '준비됨'
+  else if (sh) shareState = ['', '공유 링크 준비됨 · 보호자에게 보내기'];
   else if (needPick) shareState = ['st-err', '보호자 긴급 공유 안 됨 · 받을 보호자를 골라 보내기'];
   else if (!app.guardians.length) shareState = ['muted', '등록된 보호자 없음 · 공유 안 함. 신고 문안은 준비 완료'];
   else shareState = ['muted', '보호자 공유 시작 중…'];
