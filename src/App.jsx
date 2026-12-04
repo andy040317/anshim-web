@@ -488,7 +488,8 @@ export default function App({ onReset }) {
   const searchRoutes = (start, dest, hour, departAt, note) => {
     if (USE_SERVER) {
       if (demoRef.current.routeFail) return Promise.reject({ code: 'NO_ROUTE', message: '이 목적지까지 걷는 길을 찾지 못했어요' });
-      const body = { origin: { lat: start.lat, lng: start.lng }, dest: { lat: dest.lat, lng: dest.lng, name: (dest.name || '목적지').slice(0, 100) }, departAt: toRealTime(departAt) };
+      // departAt: 앱 시계 시각을 그대로 보냄 → 시연 도구로 고른 시간대와 서버가 위험도를 계산하는 시간대가 같아짐
+      const body = { origin: { lat: start.lat, lng: start.lng }, dest: { lat: dest.lat, lng: dest.lng, name: (dest.name || '목적지').slice(0, 100) }, departAt };
       return srv('POST', '/routes', body, { note }).then(out => {
         // 서버가 비교한 후보·판정을 API 기록에 남김 (기록은 최신이 위 → 거꾸로 넣어야 ①②③ 순서)
         [...candidateLines(out)].reverse().forEach(c => pushLog('계산', c.name, 200, c.note));
